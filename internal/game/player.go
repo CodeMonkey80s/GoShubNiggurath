@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"math"
 	"time"
 
 	"lab47v1/internal/config"
@@ -13,6 +14,14 @@ const (
 	// moveDuration is how long the player takes to slide from one tile to the
 	// next. Short enough to feel responsive, long enough to read as motion.
 	moveDuration = 90 * time.Millisecond
+
+	// bumpDuration is how long a wall bump takes to push in and spring back.
+	// Shorter than a full slide so a blocked move reads as a tap, not a walk.
+	bumpDuration = 60 * time.Millisecond
+	// bumpDistance is how far, in tile fractions, the sprite pushes into the
+	// obstacle before bouncing back. Kept well under half a tile so it only
+	// grazes the blocking glyph.
+	bumpDistance = 0.3
 )
 
 // Player is the character controlled by the user.
@@ -27,12 +36,19 @@ type Player struct {
 	elapsed      time.Duration
 	speed        time.Duration
 	animating    bool
+
+	// Bump state. When a move is blocked, the sprite pushes toward the
+	// obstacle (bumpDX, bumpDY) and springs back without changing X/Y.
+	bumpDX, bumpDY int
+	bumpElapsed    time.Duration
+	bumpSpeed      time.Duration
+	bumping        bool
 }
 
 // NewPlayer creates the player and places it on the map cell holding the
 // spawn glyph. The map must contain exactly one spawn glyph.
 func NewPlayer(m *config.Map) (*Player, error) {
-	p := &Player{Name: "shub niggurath", Glyph: '@', speed: moveDuration}
+	p := &Player{Name: "shub niggurath", Glyph: '@', speed: moveDuration, bumpSpeed: bumpDuration}
 
 	found := false
 	for y, line := range m.Grid {
@@ -61,34 +77,71 @@ func (p *Player) moving() bool {
 	return p.animating
 }
 
-// update advances the slide animation by dt.
+// bump starts the wall-bump animation toward (dx, dy). The logical position is
+// unchanged; only the rendered sprite pushes toward the obstacle and springs
+// back to where it started.
+func (p *Player) bump(dx, dy int) {
+	p.bumpDX, p.bumpDY = dx, dy
+	p.bumpElapsed = 0
+	p.bumping = true
+}
+
+// update advances the slide and bump animations by dt.
 func (p *Player) update(dt time.Duration) {
-	if !p.animating {
-		return
+	if p.animating {
+		p.elapsed += dt
+		if p.elapsed >= p.speed {
+			p.animating = false
+		}
 	}
-	p.elapsed += dt
-	if p.elapsed >= p.speed {
-		p.animating = false
+	if p.bumping {
+		p.bumpElapsed += dt
+		if p.bumpElapsed >= p.bumpSpeed {
+			p.bumping = false
+		}
 	}
 }
 
-// renderPosition returns the player's position in tile space, interpolated
-// between the origin and destination tiles while a slide is in progress.
+// renderPosition returns the player's position in tile space. It is
+// interpolated between the origin and destination tiles during a slide and
+// pushed toward the obstacle during a wall bump; otherwise it rests on the
+// logical tile.
 func (p *Player) renderPosition() (float64, float64) {
-	if !p.moving() {
-		return float64(p.X), float64(p.Y)
+	if p.moving() {
+		t := float64(p.elapsed) / float64(p.speed)
+		if t < 0 {
+			t = 0
+		}
+		if t > 1 {
+			t = 1
+		}
+		return float64(p.fromX) + float64(p.X-p.fromX)*t,
+			float64(p.fromY) + float64(p.Y-p.fromY)*t
 	}
 
-	t := float64(p.elapsed) / float64(p.speed)
+	if off := p.bumpOffset(); off != 0 {
+		return float64(p.X) + float64(p.bumpDX)*off,
+			float64(p.Y) + float64(p.bumpDY)*off
+	}
+
+	return float64(p.X), float64(p.Y)
+}
+
+// bumpOffset returns how far, in tile fractions, the sprite is displaced
+// toward the obstacle for the current bump phase. It follows a half sine wave
+// so the push eases in, peaks at the midpoint, and eases back to rest.
+func (p *Player) bumpOffset() float64 {
+	if !p.bumping {
+		return 0
+	}
+	t := float64(p.bumpElapsed) / float64(p.bumpSpeed)
 	if t < 0 {
 		t = 0
 	}
 	if t > 1 {
 		t = 1
 	}
-
-	return float64(p.fromX) + float64(p.X-p.fromX)*t,
-		float64(p.fromY) + float64(p.Y-p.fromY)*t
+	return bumpDistance * math.Sin(math.Pi*t)
 }
 
 // tileAt returns the raw map key, its tile definition and whether the cell is
@@ -109,11 +162,12 @@ func (g *Game) tileAt(x, y int) (rune, config.Tile, bool) {
 }
 
 // movePlayer attempts to move the player by the given offset. Movement is
-// blocked when a slide is already in progress, when the destination is outside
-// the map, or when the destination tile is not passable. The logical position
-// is committed immediately so collisions never observe an in-between state.
+// blocked while a slide or bump is already in progress. When the destination is
+// outside the map or not passable the move is refused and a bump animation
+// plays instead. The logical position is committed immediately on a successful
+// move so collisions never observe an in-between state.
 func (g *Game) movePlayer(dx, dy int) {
-	if g.player.moving() {
+	if g.player.moving() || g.player.bumping {
 		return
 	}
 
@@ -121,6 +175,7 @@ func (g *Game) movePlayer(dx, dy int) {
 
 	_, tile, ok := g.tileAt(x, y)
 	if !ok || !tile.IsWalkable {
+		g.player.bump(dx, dy)
 		return
 	}
 

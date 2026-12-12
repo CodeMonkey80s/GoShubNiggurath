@@ -1,6 +1,7 @@
 package game
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -168,4 +169,83 @@ func TestMovePlayerAnimatesSlide(t *testing.T) {
 	if g.player.X != 2 || g.player.Y != 1 {
 		t.Fatalf("player did not move after the slide: (%d, %d), want (2, 1)", g.player.X, g.player.Y)
 	}
+}
+
+func TestMovePlayerBumpsOnObstacle(t *testing.T) {
+	g := &Game{
+		tiles: testTiles(t),
+		gameMap: &config.Map{
+			Grid: []string{
+				"#####",
+				"#...#",
+				"#####",
+			},
+		},
+		player: &Player{X: 1, Y: 1, speed: moveDuration, bumpSpeed: bumpDuration},
+	}
+
+	// Walking into the wall at (0, 1) refuses the move and starts a bump.
+	g.movePlayer(-1, 0)
+	if g.player.moving() {
+		t.Fatal("blocked move started a slide")
+	}
+	if !g.player.bumping {
+		t.Fatal("blocked move did not start a bump")
+	}
+	if g.player.X != 1 || g.player.Y != 1 {
+		t.Fatalf("logical position changed on a bump: (%d, %d), want (1, 1)", g.player.X, g.player.Y)
+	}
+
+	// At rest the sprite sits exactly on its tile.
+	if fx, fy := g.player.renderPosition(); fx != 1 || fy != 1 {
+		t.Fatalf("render position at bump start = (%v, %v), want (1, 1)", fx, fy)
+	}
+
+	// Halfway through, it has pushed toward the wall and not yet sprung back.
+	g.player.update(bumpDuration / 2)
+	want := 1 - bumpDistance
+	if fx, fy := g.player.renderPosition(); !nearlyEqual(fx, want) || fy != 1 {
+		t.Fatalf("render position at bump peak = (%v, %v), want (~%v, 1)", fx, fy, want)
+	}
+
+	// The bump plays out and the sprite springs back to its tile.
+	g.player.update(bumpDuration / 2)
+	if g.player.bumping {
+		t.Fatal("bump still in progress after its duration")
+	}
+	if fx, fy := g.player.renderPosition(); fx != 1 || fy != 1 {
+		t.Fatalf("render position after bump = (%v, %v), want (1, 1)", fx, fy)
+	}
+
+	// Once settled, movement is possible again.
+	g.movePlayer(1, 0)
+	if g.player.X != 2 || g.player.Y != 1 {
+		t.Fatalf("player did not move after the bump: (%d, %d), want (2, 1)", g.player.X, g.player.Y)
+	}
+}
+
+func TestMovePlayerIgnoresInputDuringBump(t *testing.T) {
+	g := &Game{
+		tiles: testTiles(t),
+		gameMap: &config.Map{
+			Grid: []string{
+				"#####",
+				"#...#",
+				"#####",
+			},
+		},
+		player: &Player{X: 1, Y: 1, speed: moveDuration, bumpSpeed: bumpDuration},
+	}
+
+	g.movePlayer(-1, 0) // bump into the wall
+	g.movePlayer(1, 0)  // ignored while bumping
+	if g.player.X != 1 || g.player.Y != 1 {
+		t.Fatalf("player moved during a bump: (%d, %d), want (1, 1)", g.player.X, g.player.Y)
+	}
+}
+
+// nearlyEqual reports whether a and b differ by less than a small epsilon,
+// used for bump positions derived from trigonometry.
+func nearlyEqual(a, b float64) bool {
+	return math.Abs(a-b) < 1e-9
 }
