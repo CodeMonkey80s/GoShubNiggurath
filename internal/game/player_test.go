@@ -1,0 +1,171 @@
+package game
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"lab47v1/internal/config"
+)
+
+func testTiles(t *testing.T) *config.TileSet {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "tiles.toml")
+	data := `
+[tile."#"]
+is_walkable = false
+
+[tile."."]
+is_walkable = true
+`
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatalf("writing test tiles: %v", err)
+	}
+
+	tiles, err := config.LoadTiles(path)
+	if err != nil {
+		t.Fatalf("loading test tiles: %v", err)
+	}
+	return tiles
+}
+
+func TestNewPlayerSpawnsOnSpawnGlyph(t *testing.T) {
+	m := &config.Map{
+		Name: "test",
+		Grid: []string{
+			"#####",
+			"#.<.#",
+			"#####",
+		},
+	}
+
+	p, err := NewPlayer(m)
+	if err != nil {
+		t.Fatalf("NewPlayer: %v", err)
+	}
+
+	if p.X != 2 || p.Y != 1 {
+		t.Errorf("spawn = (%d, %d), want (2, 1)", p.X, p.Y)
+	}
+	if p.Name != "shub niggurath" {
+		t.Errorf("name = %q, want %q", p.Name, "shub niggurath")
+	}
+	if p.Glyph != '@' {
+		t.Errorf("glyph = %q, want %q", p.Glyph, '@')
+	}
+}
+
+func TestNewPlayerMissingSpawnGlyph(t *testing.T) {
+	m := &config.Map{Name: "test", Grid: []string{"###", "#.#", "###"}}
+
+	if _, err := NewPlayer(m); err == nil {
+		t.Fatal("NewPlayer succeeded without a spawn glyph, want error")
+	}
+}
+
+func TestNewPlayerMultipleSpawnGlyphs(t *testing.T) {
+	m := &config.Map{Name: "test", Grid: []string{"#<#", "#<#", "###"}}
+
+	if _, err := NewPlayer(m); err == nil {
+		t.Fatal("NewPlayer succeeded with multiple spawn glyphs, want error")
+	}
+}
+
+func TestMovePlayer(t *testing.T) {
+	g := &Game{
+		tiles: testTiles(t),
+		gameMap: &config.Map{
+			Grid: []string{
+				"#####",
+				"#...#",
+				"#####",
+			},
+		},
+		player: &Player{X: 2, Y: 1, speed: moveDuration},
+	}
+
+	g.movePlayer(-1, 0)
+	g.player.update(moveDuration)
+	if g.player.X != 1 || g.player.Y != 1 {
+		t.Fatalf("after walking left: (%d, %d), want (1, 1)", g.player.X, g.player.Y)
+	}
+
+	// Walls and the map border must block movement.
+	g.movePlayer(-1, 0)
+	g.movePlayer(0, -1)
+	g.movePlayer(0, 1)
+	if g.player.X != 1 || g.player.Y != 1 {
+		t.Fatalf("player moved into a wall: (%d, %d), want (1, 1)", g.player.X, g.player.Y)
+	}
+
+	// Jumping outside the map is also blocked.
+	g.movePlayer(0, -5)
+	if g.player.X != 1 || g.player.Y != 1 {
+		t.Fatalf("player moved out of bounds: (%d, %d), want (1, 1)", g.player.X, g.player.Y)
+	}
+}
+
+func TestMovePlayerBlocksUndefinedTiles(t *testing.T) {
+	g := &Game{
+		tiles:   testTiles(t),
+		gameMap: &config.Map{Grid: []string{"#####", "#?..#", "#####"}},
+		player:  &Player{X: 2, Y: 1, speed: moveDuration},
+	}
+
+	g.movePlayer(-1, 0)
+	if g.player.X != 2 || g.player.Y != 1 {
+		t.Fatalf("player walked onto an undefined tile: (%d, %d), want (2, 1)", g.player.X, g.player.Y)
+	}
+	if g.player.moving() {
+		t.Fatal("blocked move started a slide")
+	}
+}
+
+func TestMovePlayerAnimatesSlide(t *testing.T) {
+	g := &Game{
+		tiles:   testTiles(t),
+		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		player:  &Player{X: 2, Y: 1, speed: moveDuration},
+	}
+
+	g.movePlayer(-1, 0)
+	if !g.player.moving() {
+		t.Fatal("slide was not started")
+	}
+	if g.player.X != 1 || g.player.Y != 1 {
+		t.Fatalf("logical position = (%d, %d), want (1, 1)", g.player.X, g.player.Y)
+	}
+
+	// The sprite starts on the origin tile.
+	if fx, fy := g.player.renderPosition(); fx != 2 || fy != 1 {
+		t.Fatalf("render position at start = (%v, %v), want (2, 1)", fx, fy)
+	}
+
+	// Halfway through, it sits exactly between the two tiles.
+	g.player.update(moveDuration / 2)
+	if fx, fy := g.player.renderPosition(); fx != 1.5 || fy != 1 {
+		t.Fatalf("render position at half = (%v, %v), want (1.5, 1)", fx, fy)
+	}
+
+	// Further input is ignored while sliding.
+	g.movePlayer(1, 0)
+	if g.player.X != 1 || g.player.Y != 1 {
+		t.Fatalf("player moved mid-slide: (%d, %d), want (1, 1)", g.player.X, g.player.Y)
+	}
+
+	// Once the slide completes, the sprite rests on the destination tile and
+	// movement is possible again.
+	g.player.update(moveDuration)
+	if g.player.moving() {
+		t.Fatal("slide still in progress after its duration")
+	}
+	if fx, fy := g.player.renderPosition(); fx != 1 || fy != 1 {
+		t.Fatalf("render position at end = (%v, %v), want (1, 1)", fx, fy)
+	}
+
+	g.movePlayer(1, 0)
+	if g.player.X != 2 || g.player.Y != 1 {
+		t.Fatalf("player did not move after the slide: (%d, %d), want (2, 1)", g.player.X, g.player.Y)
+	}
+}

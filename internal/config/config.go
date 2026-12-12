@@ -28,6 +28,8 @@ type Config struct {
 	ThemeSecondary      string `toml:"theme_secondary"`
 	ThemeSecondaryShade string `toml:"theme_secondary_shade"`
 
+	PlayerColor string `toml:"player_color"`
+
 	OptionMapAlwaysExplored bool `toml:"option_map_always_explored"`
 	OptionMapAlwaysVisible  bool `toml:"option_map_always_visible"`
 }

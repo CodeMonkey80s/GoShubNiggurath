@@ -16,5 +16,7 @@ theme_primary_shade 	= "#000000"
 theme_secondary 		= "#000000"
 theme_secondary_shade 	= "#000000"
 
+player_color = "#faa307"
+
 option_map_always_explored = true
 option_map_always_visible = true

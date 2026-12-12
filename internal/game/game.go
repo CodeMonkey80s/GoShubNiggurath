@@ -4,7 +4,9 @@ package game
 import (
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
+	"time"
 
 	"github.com/veandco/go-sdl2/sdl"
 
@@ -24,11 +26,13 @@ type Game struct {
 	cfg     *config.Config
 	tiles   *config.TileSet
 	gameMap *config.Map
+	player  *Player
 
-	window   *sdl.Window
-	renderer *sdl.Renderer
-	font     *Font
-	overlay  *sdl.Texture
+	window      *sdl.Window
+	renderer    *sdl.Renderer
+	font        *Font
+	overlay     *sdl.Texture
+	playerColor sdl.Color
 
 	scale int32
 }
@@ -57,6 +61,12 @@ func Run(configPath string) error {
 		return err
 	}
 
+	player, err := NewPlayer(gameMap)
+	if err != nil {
+		return err
+	}
+	logger.Info("player spawned", "name", player.Name, "x", player.X, "y", player.Y)
+
 	logConfig(logger, cfg)
 
 	mapWidth := 0
@@ -69,7 +79,7 @@ func Run(configPath string) error {
 		"map_size", fmt.Sprintf("%dx%d", mapWidth, len(gameMap.Grid)),
 	)
 
-	g, err := newGame(logger, cfg, tiles, gameMap)
+	g, err := newGame(logger, cfg, tiles, gameMap, player)
 	if err != nil {
 		return err
 	}
@@ -94,6 +104,7 @@ func logConfig(logger *slog.Logger, cfg *config.Config) {
 			"primary_shade", cfg.ThemePrimaryShade,
 			"secondary", cfg.ThemeSecondary,
 			"secondary_shade", cfg.ThemeSecondaryShade,
+			"player_color", cfg.PlayerColor,
 		),
 		slog.Group("options",
 			"map_always_explored", cfg.OptionMapAlwaysExplored,
@@ -105,7 +116,7 @@ func logConfig(logger *slog.Logger, cfg *config.Config) {
 	)
 }
 
-func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gameMap *config.Map) (*Game, error) {
+func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gameMap *config.Map, player *Player) (*Game, error) {
 	if err := sdl.Init(sdl.INIT_VIDEO); err != nil {
 		return nil, fmt.Errorf("initializing SDL: %w", err)
 	}
@@ -113,7 +124,17 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 	// Smooth the integer/fractional upscale of the logical surface.
 	sdl.SetHint(sdl.HINT_RENDER_SCALE_QUALITY, "nearest")
 
-	g := &Game{logger: logger, cfg: cfg, tiles: tiles, gameMap: gameMap}
+	g := &Game{logger: logger, cfg: cfg, tiles: tiles, gameMap: gameMap, player: player}
+
+	g.playerColor = colorWhite
+	if cfg.PlayerColor != "" {
+		c, err := parseHexColor(cfg.PlayerColor)
+		if err != nil {
+			logger.Warn("invalid player color, using white", "player_color", cfg.PlayerColor, "error", err)
+		} else {
+			g.playerColor = c
+		}
+	}
 
 	windowFlags := uint32(sdl.WINDOW_SHOWN)
 	if cfg.Fullscreen {
@@ -130,6 +151,12 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 	if err != nil {
 		g.Close()
 		return nil, fmt.Errorf("creating window: %w", err)
+	}
+
+	// Hide the OS cursor for the whole session; Close restores it.
+	if _, err := sdl.ShowCursor(sdl.DISABLE); err != nil {
+		g.Close()
+		return nil, fmt.Errorf("hiding cursor: %w", err)
 	}
 
 	g.renderer, err = sdl.CreateRenderer(g.window, -1, sdl.RENDERER_ACCELERATED)
@@ -231,11 +258,14 @@ func (g *Game) Close() {
 		_ = g.window.Destroy()
 		g.window = nil
 	}
+	// Restore the cursor so the desktop is usable after the game exits.
+	_, _ = sdl.ShowCursor(sdl.ENABLE)
 	sdl.Quit()
 }
 
 // run is the main loop. ESC or closing the window quits.
 func (g *Game) run() error {
+	last := sdl.GetTicks64()
 	running := true
 	for running {
 		for event := sdl.PollEvent(); event != nil; event = sdl.PollEvent() {
@@ -243,11 +273,32 @@ func (g *Game) run() error {
 			case *sdl.QuitEvent:
 				running = false
 			case *sdl.KeyboardEvent:
-				if e.Type == sdl.KEYDOWN && e.Keysym.Sym == sdl.K_ESCAPE {
+				if e.Type != sdl.KEYDOWN {
+					continue
+				}
+				// Ignore OS-generated key repeats so holding a key does not
+				// keep the player moving.
+				if e.Repeat != 0 {
+					continue
+				}
+				switch e.Keysym.Sym {
+				case sdl.K_ESCAPE:
 					running = false
+				case sdl.K_h, sdl.K_LEFT:
+					g.movePlayer(-1, 0)
+				case sdl.K_l, sdl.K_RIGHT:
+					g.movePlayer(1, 0)
+				case sdl.K_k, sdl.K_UP:
+					g.movePlayer(0, -1)
+				case sdl.K_j, sdl.K_DOWN:
+					g.movePlayer(0, 1)
 				}
 			}
 		}
+
+		now := sdl.GetTicks64()
+		g.player.update(time.Duration(now-last) * time.Millisecond)
+		last = now
 
 		if err := g.render(); err != nil {
 			return err
@@ -278,6 +329,10 @@ func (g *Game) render() error {
 		}
 	}
 
+	if err := g.drawPlayer(); err != nil {
+		return err
+	}
+
 	if g.overlay != nil {
 		// Composite the CRT overlay 1:1 in window coordinates so the lines
 		// stay crisp regardless of the logical-surface upscale.
@@ -298,15 +353,6 @@ func (g *Game) render() error {
 }
 
 func (g *Game) drawTile(col, row int, key rune) error {
-	tileWidth := g.font.cellWidth
-	tileHeight := g.font.cellHeight
-	dest := sdl.Rect{
-		X: int32(col) * tileWidth,
-		Y: int32(row) * tileHeight,
-		W: tileWidth,
-		H: tileHeight,
-	}
-
 	glyph := key
 	var fg, bg sdl.Color
 
@@ -322,6 +368,34 @@ func (g *Game) drawTile(col, row int, key rune) error {
 		bg = colorBlack
 	}
 
+	return g.drawGlyph(col, row, glyph, fg, bg)
+}
+
+// drawPlayer renders the player glyph over the map, interpolated between
+// tiles while a slide is in progress. No background is filled: the map tile
+// beneath must stay visible as the sprite passes over it.
+func (g *Game) drawPlayer() error {
+	fx, fy := g.player.renderPosition()
+	dest := sdl.Rect{
+		X: int32(math.Round(fx * float64(g.font.cellWidth))),
+		Y: int32(math.Round(fy * float64(g.font.cellHeight))),
+		W: g.font.cellWidth,
+		H: g.font.cellHeight,
+	}
+
+	return g.blitGlyph(dest, g.player.Glyph, g.playerColor)
+}
+
+func (g *Game) drawGlyph(col, row int, glyph rune, fg, bg sdl.Color) error {
+	tileWidth := g.font.cellWidth
+	tileHeight := g.font.cellHeight
+	dest := sdl.Rect{
+		X: int32(col) * tileWidth,
+		Y: int32(row) * tileHeight,
+		W: tileWidth,
+		H: tileHeight,
+	}
+
 	if err := g.renderer.SetDrawColor(bg.R, bg.G, bg.B, bg.A); err != nil {
 		return err
 	}
@@ -329,6 +403,13 @@ func (g *Game) drawTile(col, row int, key rune) error {
 		return err
 	}
 
+	return g.blitGlyph(dest, glyph, fg)
+}
+
+// blitGlyph copies a single glyph from the font atlas into dest, tinted with
+// fg. The atlas has a transparent background, so whatever was drawn before
+// stays visible around the glyph.
+func (g *Game) blitGlyph(dest sdl.Rect, glyph rune, fg sdl.Color) error {
 	src, ok := g.font.srcRect(glyph)
 	if !ok {
 		src, _ = g.font.srcRect('?')

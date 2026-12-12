@@ -11,12 +11,12 @@ bg = "#111111"
 name = "ground"
 is_walkable = true
 is_transparent = true
-fg = "#141414"
+fg = "#131313"
 bg = "#111111"
 
 [tile."Y"]
 name = "terminal"
-is_walkable = false
+is_walkable = true
 is_transparent = true
 fg = "#008000"
 bg = "#111111"
@@ -58,7 +58,7 @@ bg = "#111111"
 
 [tile."L"]
 name = "locker"
-is_walkable = false
+is_walkable = true
 is_transparent = true
 fg = "#3f37c9"
 bg = "#111111"
