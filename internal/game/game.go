@@ -34,6 +34,11 @@ type Game struct {
 	overlay     *sdl.Texture
 	playerColor sdl.Color
 
+	scene       scene
+	overlayTint sdl.Color
+
+	themeColors map[string]sdl.Color
+
 	scale int32
 }
 
@@ -110,6 +115,9 @@ func logConfig(logger *slog.Logger, cfg *config.Config) {
 			"map_always_explored", cfg.OptionMapAlwaysExplored,
 			"map_always_visible", cfg.OptionMapAlwaysVisible,
 		),
+		slog.Group("scenes",
+			"overlay_tint", cfg.OverlayTint,
+		),
 		slog.Group("world",
 			"map_path", cfg.MapPath,
 		),
@@ -124,7 +132,7 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 	// Smooth the integer/fractional upscale of the logical surface.
 	sdl.SetHint(sdl.HINT_RENDER_SCALE_QUALITY, "nearest")
 
-	g := &Game{logger: logger, cfg: cfg, tiles: tiles, gameMap: gameMap, player: player}
+	g := &Game{logger: logger, cfg: cfg, tiles: tiles, gameMap: gameMap, player: player, scene: sceneTitle}
 
 	g.playerColor = colorWhite
 	if cfg.PlayerColor != "" {
@@ -135,6 +143,18 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 			g.playerColor = c
 		}
 	}
+
+	g.overlayTint = defaultOverlayTint
+	if cfg.OverlayTint != "" {
+		c, err := parseHexColorRGBA(cfg.OverlayTint)
+		if err != nil {
+			logger.Warn("invalid overlay tint, using default", "overlay_tint", cfg.OverlayTint, "error", err)
+		} else {
+			g.overlayTint = c
+		}
+	}
+
+	g.themeColors = buildThemeColors(cfg, logger)
 
 	windowFlags := uint32(sdl.WINDOW_SHOWN)
 	if cfg.Fullscreen {
@@ -281,17 +301,8 @@ func (g *Game) run() error {
 				if e.Repeat != 0 {
 					continue
 				}
-				switch e.Keysym.Sym {
-				case sdl.K_ESCAPE:
+				if g.handleKey(e.Keysym.Sym) {
 					running = false
-				case sdl.K_h, sdl.K_LEFT:
-					g.movePlayer(-1, 0)
-				case sdl.K_l, sdl.K_RIGHT:
-					g.movePlayer(1, 0)
-				case sdl.K_k, sdl.K_UP:
-					g.movePlayer(0, -1)
-				case sdl.K_j, sdl.K_DOWN:
-					g.movePlayer(0, 1)
 				}
 			}
 		}
@@ -331,6 +342,17 @@ func (g *Game) render() error {
 
 	if err := g.drawPlayer(); err != nil {
 		return err
+	}
+
+	switch g.scene {
+	case sceneTitle:
+		if err := g.drawTitleScreen(); err != nil {
+			return err
+		}
+	case sceneDeath:
+		if err := g.drawDeathScreen(); err != nil {
+			return err
+		}
 	}
 
 	if g.overlay != nil {

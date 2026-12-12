@@ -1,0 +1,136 @@
+package game
+
+import (
+	"log/slog"
+	"unicode/utf8"
+
+	"github.com/veandco/go-sdl2/sdl"
+
+	"lab47v1/internal/config"
+)
+
+// Theme color names. These match the theme_* keys in config.toml and are the
+// names usable in rich-text color tags.
+const (
+	themePrimary        = "theme_primary"
+	themePrimaryShade   = "theme_primary_shade"
+	themeSecondary      = "theme_secondary"
+	themeSecondaryShade = "theme_secondary_shade"
+)
+
+// Default theme colors, used when a theme_* value is empty or invalid. They
+// reproduce the original look: white body, grey separator, orange title
+// accent and blood-red death accent.
+var (
+	colorGrey     = sdl.Color{R: 128, G: 128, B: 128, A: 255}
+	colorOrange   = sdl.Color{R: 255, G: 127, B: 0, A: 255}
+	colorBloodRed = sdl.Color{R: 138, G: 7, B: 7, A: 255}
+)
+
+// buildThemeColors resolves the configured theme_* colors into an sdl.Color map
+// keyed by their tag name. Empty or invalid values fall back to the defaults.
+func buildThemeColors(cfg *config.Config, logger *slog.Logger) map[string]sdl.Color {
+	return map[string]sdl.Color{
+		themePrimary:        themeColor(cfg.ThemePrimary, colorWhite, themePrimary, logger),
+		themePrimaryShade:   themeColor(cfg.ThemePrimaryShade, colorGrey, themePrimaryShade, logger),
+		themeSecondary:      themeColor(cfg.ThemeSecondary, colorOrange, themeSecondary, logger),
+		themeSecondaryShade: themeColor(cfg.ThemeSecondaryShade, colorBloodRed, themeSecondaryShade, logger),
+	}
+}
+
+// themeColor parses a single configured theme color, warning and falling back
+// to fallback when the value is empty or invalid.
+func themeColor(hex string, fallback sdl.Color, name string, logger *slog.Logger) sdl.Color {
+	if hex == "" {
+		return fallback
+	}
+	c, err := parseHexColor(hex)
+	if err != nil {
+		logger.Warn("invalid theme color, using fallback", "color", name, "value", hex, "error", err)
+		return fallback
+	}
+	return c
+}
+
+// richTextSegment is one contiguous run of text sharing a single color.
+type richTextSegment struct {
+	color sdl.Color
+	text  string
+}
+
+// parseRichText splits a formatted string into colored segments.
+//
+// Format: {name} colors the text that follows until the next tag. Text before
+// any tag uses defaultColor. An unknown name falls back to defaultColor; a
+// stray '}' or an unterminated '{' is rendered literally.
+func parseRichText(text string, defaultColor sdl.Color, resolve func(string) (sdl.Color, bool)) []richTextSegment {
+	var segments []richTextSegment
+	current := defaultColor
+	var buf []rune
+
+	flush := func() {
+		if len(buf) == 0 {
+			return
+		}
+		segments = append(segments, richTextSegment{color: current, text: string(buf)})
+		buf = nil
+	}
+
+	runes := []rune(text)
+	for i := 0; i < len(runes); i++ {
+		switch runes[i] {
+		case '{':
+			end := -1
+			for j := i + 1; j < len(runes); j++ {
+				if runes[j] == '}' {
+					end = j
+					break
+				}
+			}
+			if end < 0 {
+				buf = append(buf, '{')
+				continue
+			}
+			flush()
+			if c, ok := resolve(string(runes[i+1 : end])); ok {
+				current = c
+			} else {
+				current = defaultColor
+			}
+			i = end
+		case '}':
+			buf = append(buf, '}')
+		default:
+			buf = append(buf, runes[i])
+		}
+	}
+	flush()
+
+	return segments
+}
+
+// resolveTextColor maps a theme color name to its configured color.
+func (g *Game) resolveTextColor(name string) (sdl.Color, bool) {
+	c, ok := g.themeColors[name]
+	return c, ok
+}
+
+// drawRichText renders a formatted string (see parseRichText) centered
+// horizontally on the vertically centered row.
+func (g *Game) drawRichText(text string) error {
+	segments := parseRichText(text, g.themeColors[themePrimary], g.resolveTextColor)
+
+	width := 0
+	for _, s := range segments {
+		width += utf8.RuneCountInString(s.text)
+	}
+
+	x := float64(viewportCols-width) / 2
+	for _, s := range segments {
+		if err := g.drawText(s.text, x, s.color); err != nil {
+			return err
+		}
+		x += float64(utf8.RuneCountInString(s.text))
+	}
+	return nil
+}

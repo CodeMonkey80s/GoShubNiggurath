@@ -18,6 +18,8 @@ type Config struct {
 	ScanlinesTint     string `toml:"scanlines_tint"`
 	ScanlinesVignette bool   `toml:"scanlines_vignette"`
 
+	OverlayTint string `toml:"overlay_tint"`
+
 	AssetBitmapFontPath string `toml:"asset_bitmap_font_path"`
 	AssetTilesPath      string `toml:"asset_tiles_path"`
 
