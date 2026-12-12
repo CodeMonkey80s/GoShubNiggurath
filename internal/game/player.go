@@ -46,9 +46,11 @@ type Player struct {
 }
 
 // NewPlayer creates the player and places it on the map cell holding the
-// spawn glyph. The map must contain exactly one spawn glyph.
-func NewPlayer(m *config.Map) (*Player, error) {
-	p := &Player{Name: "shub niggurath", Glyph: '@', speed: moveDuration, bumpSpeed: bumpDuration}
+// spawn glyph. The map must contain exactly one spawn glyph. The player's
+// name is generated from seed, which the caller draws from the game-start
+// random source.
+func NewPlayer(m *config.Map, seed int64) (*Player, error) {
+	p := &Player{Name: newName(seed), Glyph: '@', speed: moveDuration, bumpSpeed: bumpDuration}
 
 	found := false
 	for y, line := range m.Grid {

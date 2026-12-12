@@ -66,7 +66,9 @@ func Run(configPath string) error {
 		return err
 	}
 
-	player, err := NewPlayer(gameMap)
+	// The player's name is generated once at game start from a random seed.
+	seed := time.Now().UnixNano()
+	player, err := NewPlayer(gameMap, seed)
 	if err != nil {
 		return err
 	}

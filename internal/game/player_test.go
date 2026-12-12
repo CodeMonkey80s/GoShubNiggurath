@@ -4,6 +4,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"lab47v1/internal/config"
@@ -41,7 +42,7 @@ func TestNewPlayerSpawnsOnSpawnGlyph(t *testing.T) {
 		},
 	}
 
-	p, err := NewPlayer(m)
+	p, err := NewPlayer(m, 1)
 	if err != nil {
 		t.Fatalf("NewPlayer: %v", err)
 	}
@@ -49,8 +50,8 @@ func TestNewPlayerSpawnsOnSpawnGlyph(t *testing.T) {
 	if p.X != 2 || p.Y != 1 {
 		t.Errorf("spawn = (%d, %d), want (2, 1)", p.X, p.Y)
 	}
-	if p.Name != "shub niggurath" {
-		t.Errorf("name = %q, want %q", p.Name, "shub niggurath")
+	if !strings.HasPrefix(p.Name, "Shub-") {
+		t.Errorf("name = %q, want prefix %q", p.Name, "Shub-")
 	}
 	if p.Glyph != '@' {
 		t.Errorf("glyph = %q, want %q", p.Glyph, '@')
@@ -60,7 +61,7 @@ func TestNewPlayerSpawnsOnSpawnGlyph(t *testing.T) {
 func TestNewPlayerMissingSpawnGlyph(t *testing.T) {
 	m := &config.Map{Name: "test", Grid: []string{"###", "#.#", "###"}}
 
-	if _, err := NewPlayer(m); err == nil {
+	if _, err := NewPlayer(m, 1); err == nil {
 		t.Fatal("NewPlayer succeeded without a spawn glyph, want error")
 	}
 }
@@ -68,7 +69,7 @@ func TestNewPlayerMissingSpawnGlyph(t *testing.T) {
 func TestNewPlayerMultipleSpawnGlyphs(t *testing.T) {
 	m := &config.Map{Name: "test", Grid: []string{"#<#", "#<#", "###"}}
 
-	if _, err := NewPlayer(m); err == nil {
+	if _, err := NewPlayer(m, 1); err == nil {
 		t.Fatal("NewPlayer succeeded with multiple spawn glyphs, want error")
 	}
 }

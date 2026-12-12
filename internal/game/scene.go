@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/veandco/go-sdl2/sdl"
@@ -51,13 +52,14 @@ func (g *Game) handleKey(sym sdl.Keycode) bool {
 	return false
 }
 
-// drawTitleScreen renders the black tint overlay and the colored title over
-// the map beneath it.
+// drawTitleScreen renders the black tint overlay and the colored title with
+// the player's generated name over the map beneath it.
 func (g *Game) drawTitleScreen() error {
 	if err := g.drawSceneTint(); err != nil {
 		return err
 	}
-	return g.drawRichText("{theme_primary}Lab47{theme_primary_shade}:{theme_secondary}Shub-Niggurath")
+	s := fmt.Sprintf("{theme_primary}Lab47{theme_primary_shade}:{theme_secondary_shade}%s", g.player.Name)
+	return g.drawRichText(s)
 }
 
 // drawDeathScreen renders the black tint overlay and the colored death text
@@ -90,9 +92,15 @@ func (g *Game) drawSceneTint() error {
 // row, tinted with color, advancing one glyph cell per rune. Runes missing
 // from the atlas fall back to '?', matching tile rendering.
 func (g *Game) drawText(text string, x float64, color sdl.Color) error {
-	y := float64(viewportRows) / 2
+	return g.drawTextRow(text, x, float64(viewportRows)/2, color)
+}
+
+// drawTextRow blits text starting at tile column x on the given tile row,
+// tinted with color, advancing one glyph cell per rune. Runes missing from the
+// atlas fall back to '?', matching tile rendering.
+func (g *Game) drawTextRow(text string, x, row float64, color sdl.Color) error {
 	dest := sdl.Rect{
-		Y: int32(math.Round(y * float64(g.font.cellHeight))),
+		Y: int32(math.Round(row * float64(g.font.cellHeight))),
 		W: g.font.cellWidth,
 		H: g.font.cellHeight,
 	}
