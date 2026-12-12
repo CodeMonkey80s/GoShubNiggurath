@@ -15,10 +15,10 @@ grid = [
 	"##################│0...............0│###########",
 	"##################│0...┌────...────╥┘###########",
 	"##################│0...│...........║############",
-	"##################└┐...│...........║############",
-	"###########┌───┐###│...│.....L.....║############",
-	"##########┌┘[<]└───┘...╞═══════════╝############",
-	"##########│............│########################",
+	"##################└┐...│.....L.....║############",
+	"###########┌───┐###│...│...........║############",
+	"##########┌┘[<]└───┘...╞═══╕000╒═══╝############",
+	"##########│............│###└───┘################",
 	"##########│............│########################",
 	"##########│............│########################",
 	"##########╘════════╕00╒╛########################",
@@ -29,3 +29,25 @@ grid = [
 	"################################################",
 	"################################################",
 ]
+
+[elevators]
+"<" = "-"
+">" = "drowned-corridor"
+
+# Each [[pods]] block is one spawner rule. Pod cells ("0" tiles) not matched
+# by any block never spawn anything.
+[[pods]]
+# Randomly activate 3 of the map's pod cells when the map loads (0 = all).
+count = 3
+# What this pod can spawn; one is picked at random per spawn.
+monsters = ["Bloater"]
+# Each pod spawns at most this many monsters before it is spent (0 = unlimited).
+total = 1
+
+[pods.trigger]
+# Once the conditions below hold, a pod spawns with this probability per turn.
+chance = 0.5
+# The pod must see the player...
+line_of_sight = true
+# ...who must be within this many tiles.
+range = 8

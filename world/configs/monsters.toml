@@ -1,0 +1,20 @@
+[monster."B"]
+name = "Bloater"
+dmg = 1
+hp = 3
+speed = 50
+fg = "#6a994e"
+
+[monster."F"]
+name = "Mindflyer"
+dmg = 2
+hp = 2
+speed = 200
+fg = "#480ca8"
+
+[monster."C"]
+name = "Caustic"
+dmg = 1
+hp = 1
+speed = 100
+fg = "#007200"

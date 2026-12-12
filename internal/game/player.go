@@ -146,21 +146,21 @@ func (p *Player) bumpOffset() float64 {
 	return bumpDistance * math.Sin(math.Pi*t)
 }
 
-// tileAt returns the raw map key, its tile definition and whether the cell is
-// inside the map.
-func (g *Game) tileAt(x, y int) (rune, config.Tile, bool) {
+// tileAt returns the tile definition for the cell (x, y) and whether the cell
+// is inside the map.
+func (g *Game) tileAt(x, y int) (config.Tile, bool) {
 	if y < 0 || y >= len(g.gameMap.Grid) {
-		return 0, config.Tile{}, false
+		return config.Tile{}, false
 	}
 
 	row := []rune(g.gameMap.Grid[y])
 	if x < 0 || x >= len(row) {
-		return 0, config.Tile{}, false
+		return config.Tile{}, false
 	}
 
 	key := row[x]
 	tile, ok := g.tiles.Lookup(string(key))
-	return key, tile, ok
+	return tile, ok
 }
 
 // movePlayer attempts to move the player by the given offset. Movement is
@@ -173,9 +173,21 @@ func (g *Game) movePlayer(dx, dy int) {
 		return
 	}
 
+	// Every move attempt advances a turn, so pods roll to spawn and monsters
+	// gain energy even when the move is blocked.
+	g.advanceTurn()
+
 	x, y := g.player.X+dx, g.player.Y+dy
 
-	_, tile, ok := g.tileAt(x, y)
+	// Moving onto a monster attacks it: the monster takes one damage and the
+	// player stays put with a bump animation.
+	if m := g.monsterAt(x, y); m != nil {
+		g.attackMonster(m)
+		g.player.bump(dx, dy)
+		return
+	}
+
+	tile, ok := g.tileAt(x, y)
 	if !ok || !tile.IsWalkable {
 		g.player.bump(dx, dy)
 		return

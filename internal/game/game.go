@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"math/rand"
 	"os"
 	"time"
 
@@ -23,10 +24,19 @@ var (
 type Game struct {
 	logger *slog.Logger
 
-	cfg     *config.Config
-	tiles   *config.TileSet
-	gameMap *config.Map
-	player  *Player
+	cfg         *config.Config
+	tiles       *config.TileSet
+	gameMap     *config.Map
+	monsterDefs *config.MonsterSet
+	podSystem   *podSystem
+	player      *Player
+
+	// World state.
+	turn       int
+	rng        *rand.Rand
+	monsters   []*monster
+	monsterPos map[pos]*monster
+	floaters   []*floater
 
 	window      *sdl.Window
 	renderer    *sdl.Renderer
@@ -57,6 +67,11 @@ func Run(configPath string) error {
 		return err
 	}
 
+	monsterDefs, err := config.LoadMonsters(cfg.AssetMonstersPath)
+	if err != nil {
+		return err
+	}
+
 	gameMap, err := config.LoadMap(cfg.MapPath)
 	if err != nil {
 		return err
@@ -82,11 +97,12 @@ func Run(configPath string) error {
 	}
 	logger.Info("assets loaded",
 		"tiles", tiles.Len(),
+		"monsters", monsterDefs.Len(),
 		"map", gameMap.Name,
 		"map_size", fmt.Sprintf("%dx%d", mapWidth, len(gameMap.Grid)),
 	)
 
-	g, err := newGame(logger, cfg, tiles, gameMap, player)
+	g, err := newGame(logger, cfg, tiles, gameMap, monsterDefs, player)
 	if err != nil {
 		return err
 	}
@@ -105,6 +121,7 @@ func logConfig(logger *slog.Logger, cfg *config.Config) {
 		slog.Group("assets",
 			"bitmap_font_path", cfg.AssetBitmapFontPath,
 			"tiles_path", cfg.AssetTilesPath,
+			"monsters_path", cfg.AssetMonstersPath,
 		),
 		slog.Group("theme",
 			"primary", cfg.ThemePrimary,
@@ -126,7 +143,14 @@ func logConfig(logger *slog.Logger, cfg *config.Config) {
 	)
 }
 
-func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gameMap *config.Map, player *Player) (*Game, error) {
+func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gameMap *config.Map, monsterDefs *config.MonsterSet, player *Player) (*Game, error) {
+	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
+
+	podSystem, err := newPodSystem(gameMap, monsterDefs, rng)
+	if err != nil {
+		return nil, err
+	}
+
 	if err := sdl.Init(sdl.INIT_VIDEO); err != nil {
 		return nil, fmt.Errorf("initializing SDL: %w", err)
 	}
@@ -134,7 +158,18 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 	// Smooth the integer/fractional upscale of the logical surface.
 	sdl.SetHint(sdl.HINT_RENDER_SCALE_QUALITY, "nearest")
 
-	g := &Game{logger: logger, cfg: cfg, tiles: tiles, gameMap: gameMap, player: player, scene: sceneTitle}
+	g := &Game{
+		logger:      logger,
+		cfg:         cfg,
+		tiles:       tiles,
+		gameMap:     gameMap,
+		monsterDefs: monsterDefs,
+		podSystem:   podSystem,
+		player:      player,
+		rng:         rng,
+		monsterPos:  make(map[pos]*monster),
+		scene:       sceneTitle,
+	}
 
 	g.playerColor = colorWhite
 	if cfg.PlayerColor != "" {
@@ -163,7 +198,6 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		windowFlags = sdl.WINDOW_FULLSCREEN_DESKTOP
 	}
 
-	var err error
 	g.window, err = sdl.CreateWindow(
 		"lab47v1",
 		sdl.WINDOWPOS_CENTERED, sdl.WINDOWPOS_CENTERED,
@@ -310,8 +344,11 @@ func (g *Game) run() error {
 		}
 
 		now := sdl.GetTicks64()
-		g.player.update(time.Duration(now-last) * time.Millisecond)
+		dt := time.Duration(now-last) * time.Millisecond
 		last = now
+
+		g.player.update(dt)
+		g.update(dt)
 
 		if err := g.render(); err != nil {
 			return err
@@ -322,6 +359,36 @@ func (g *Game) run() error {
 	}
 
 	return nil
+}
+
+// update advances the frame-based animations (monster hit flashes and floating
+// damage numbers) by dt.
+func (g *Game) update(dt time.Duration) {
+	for _, m := range g.monsters {
+		if m.hitFor > 0 {
+			m.hitFor -= dt
+			if m.hitFor < 0 {
+				m.hitFor = 0
+			}
+		}
+	}
+	g.updateFloaters(dt)
+}
+
+// advanceTurn moves the world forward by one game turn. It is called on every
+// player move attempt. Pods roll to spawn, and every monster accumulates
+// energy toward its next action according to its speed.
+func (g *Game) advanceTurn() {
+	g.turn++
+	g.tickPods()
+
+	for _, m := range g.monsters {
+		m.energy += m.def.Speed
+		for m.energy >= energyPerAction {
+			m.energy -= energyPerAction
+			// TODO: enemy AI acts here (movement, attacks). Skipped for now.
+		}
+	}
 }
 
 func (g *Game) render() error {
@@ -342,8 +409,20 @@ func (g *Game) render() error {
 		}
 	}
 
+	for _, m := range g.monsters {
+		if err := g.drawMonster(m); err != nil {
+			return err
+		}
+	}
+
 	if err := g.drawPlayer(); err != nil {
 		return err
+	}
+
+	for _, f := range g.floaters {
+		if err := g.drawFloater(f); err != nil {
+			return err
+		}
 	}
 
 	switch g.scene {
@@ -434,11 +513,20 @@ func (g *Game) drawGlyph(col, row int, glyph rune, fg, bg sdl.Color) error {
 // fg. The atlas has a transparent background, so whatever was drawn before
 // stays visible around the glyph.
 func (g *Game) blitGlyph(dest sdl.Rect, glyph rune, fg sdl.Color) error {
+	return g.blitGlyphAlpha(dest, glyph, fg, 255)
+}
+
+// blitGlyphAlpha is blitGlyph with an explicit alpha, used for fading effects
+// such as floating damage numbers.
+func (g *Game) blitGlyphAlpha(dest sdl.Rect, glyph rune, fg sdl.Color, alpha uint8) error {
 	src, ok := g.font.srcRect(glyph)
 	if !ok {
 		src, _ = g.font.srcRect('?')
 	}
 	if err := g.font.texture.SetColorMod(fg.R, fg.G, fg.B); err != nil {
+		return err
+	}
+	if err := g.font.texture.SetAlphaMod(alpha); err != nil {
 		return err
 	}
 	return g.renderer.Copy(g.font.texture, &src, &dest)

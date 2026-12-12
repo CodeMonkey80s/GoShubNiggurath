@@ -22,6 +22,7 @@ type Config struct {
 
 	AssetBitmapFontPath string `toml:"asset_bitmap_font_path"`
 	AssetTilesPath      string `toml:"asset_tiles_path"`
+	AssetMonstersPath   string `toml:"asset_monsters_path"`
 
 	MapPath string `toml:"map_path"`
 

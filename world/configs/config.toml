@@ -10,9 +10,11 @@ scanlines_vignette = true
 overlay_tint = "#000000F0"
 
 #asset_bitmap_font_path = "world/assets/bitmap-font-8x8-unscii-fantasy.png"
+#asset_bitmap_font_path = "world/assets/bitmap-font-8x8-unscii-mcr.png"
 asset_bitmap_font_path = "world/assets/bitmap-font-8x8-unscii.png"
 
 asset_tiles_path = "world/configs/tiles.toml"
+asset_monsters_path = "world/configs/monsters.toml"
 map_path = "world/maps/drowned-office.toml"
 
 # Rich-text theme colors, referenced by name in the title/death strings

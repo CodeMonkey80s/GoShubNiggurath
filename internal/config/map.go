@@ -7,10 +7,66 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-// Map is a rectangular grid of tile keys.
+// Map is a rectangular grid of tile keys plus any spawner pods declared for it.
 type Map struct {
 	Name string   `toml:"name"`
 	Grid []string `toml:"grid"`
+
+	Pods []PodRule `toml:"pods"`
+}
+
+// PodRule describes a monster spawner bound to one or more pod cells. Each
+// [[pods]] entry in a map file becomes one PodRule. A pod cell not matched by
+// any rule never spawns.
+type PodRule struct {
+	// Glyph selects which map cells this rule applies to. It defaults to "0"
+	// when omitted.
+	Glyph string `toml:"glyph"`
+	// Count is how many matching pod cells are chosen at random to become live
+	// spawners when the map loads. 0 means every matching pod cell.
+	Count int `toml:"count"`
+	// Monsters is the list of monsters this pod may spawn. One is chosen at
+	// random per spawn; a single-element list always spawns that monster.
+	Monsters []string `toml:"monsters"`
+	// Total caps how many monsters a single pod may spawn before it is spent.
+	// 0 means unlimited.
+	Total int `toml:"total"`
+	// Trigger is the set of conditions that must all hold for a pod to spawn.
+	// A nil Trigger means the pod never spawns.
+	Trigger *Trigger `toml:"trigger"`
+}
+
+// Trigger is the set of conditions that must all hold on a turn before a pod
+// attempts to spawn. Conditions left unset are disabled.
+type Trigger struct {
+	// Chance is the per-turn probability of spawning once the other conditions
+	// hold. It defaults to 1.0 (always) when omitted.
+	Chance *float64 `toml:"chance"`
+	// Range requires the player to be within this many tiles of the pod. 0
+	// disables the distance gate.
+	Range int `toml:"range"`
+	// LineOfSight requires the pod to see the player.
+	LineOfSight bool `toml:"line_of_sight"`
+	// Cooldown is the minimum number of turns between a pod's spawn attempts.
+	// 0 disables the delay.
+	Cooldown int `toml:"cooldown"`
+	// MinTurn and MaxTurn bound when the pod may spawn by turn number. 0
+	// disables the bound (turns are 1-based).
+	MinTurn int `toml:"min_turn"`
+	MaxTurn int `toml:"max_turn"`
+	// MaxAlive stops the pod from spawning while this many monsters from the
+	// same rule are already alive. 0 disables the cap.
+	MaxAlive int `toml:"max_alive"`
+}
+
+// SpawnChance returns the probability a pod spawns once its other trigger
+// conditions hold. It defaults to 1.0 when chance is unset. The result is only
+// meaningful for a non-nil Trigger; a nil Trigger means the pod never spawns.
+func (t *Trigger) SpawnChance() float64 {
+	if t == nil || t.Chance == nil {
+		return 1.0
+	}
+	return *t.Chance
 }
 
 // LoadMap reads and decodes a map definition from a TOML file.
@@ -25,5 +81,58 @@ func LoadMap(path string) (*Map, error) {
 		return nil, fmt.Errorf("parsing map file %q: %w", path, err)
 	}
 
+	if err := validatePods(&m); err != nil {
+		return nil, err
+	}
+
 	return &m, nil
+}
+
+// validatePods applies defaults and rejects malformed pod rules.
+func validatePods(m *Map) error {
+	for i := range m.Pods {
+		pod := &m.Pods[i]
+
+		if pod.Glyph == "" {
+			pod.Glyph = "0"
+		}
+		if len(pod.Monsters) == 0 {
+			return fmt.Errorf("map %q: pods[%d] must list at least one monster", m.Name, i)
+		}
+		if pod.Count < 0 {
+			return fmt.Errorf("map %q: pods[%d] has negative count %d", m.Name, i, pod.Count)
+		}
+		if pod.Total < 0 {
+			return fmt.Errorf("map %q: pods[%d] has negative total %d", m.Name, i, pod.Total)
+		}
+		if err := validateTrigger(m.Name, i, pod.Trigger); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateTrigger(name string, i int, t *Trigger) error {
+	if t == nil {
+		return nil
+	}
+	if t.Chance != nil && (*t.Chance < 0 || *t.Chance > 1) {
+		return fmt.Errorf("map %q: pods[%d].trigger.chance %v out of range [0, 1]", name, i, *t.Chance)
+	}
+	if t.Range < 0 {
+		return fmt.Errorf("map %q: pods[%d].trigger.range must not be negative", name, i)
+	}
+	if t.Cooldown < 0 {
+		return fmt.Errorf("map %q: pods[%d].trigger.cooldown must not be negative", name, i)
+	}
+	if t.MinTurn < 0 {
+		return fmt.Errorf("map %q: pods[%d].trigger.min_turn must not be negative", name, i)
+	}
+	if t.MaxTurn < 0 {
+		return fmt.Errorf("map %q: pods[%d].trigger.max_turn must not be negative", name, i)
+	}
+	if t.MaxAlive < 0 {
+		return fmt.Errorf("map %q: pods[%d].trigger.max_alive must not be negative", name, i)
+	}
+	return nil
 }

@@ -1,0 +1,77 @@
+package game
+
+import (
+	"math"
+	"time"
+
+	"github.com/veandco/go-sdl2/sdl"
+)
+
+// Floater animation: a damage number rises one tile and fades out over its
+// lifetime.
+const (
+	floaterLife = 500 * time.Millisecond
+	floaterRise = 1.0 // tiles risen over the full lifetime
+)
+
+// floater is a short-lived floating text (e.g. the "1" damage number) that
+// rises from a monster and fades away.
+type floater struct {
+	text  string
+	color sdl.Color
+	x, y  float64 // start position in tile space
+	age   time.Duration
+	life  time.Duration
+}
+
+// spawnFloater adds a floating text at the given cell.
+func (g *Game) spawnFloater(x, y int, text string, color sdl.Color) {
+	g.floaters = append(g.floaters, &floater{
+		text:  text,
+		color: color,
+		x:     float64(x) + 0.25,
+		y:     float64(y) + 0.25,
+		life:  floaterLife,
+	})
+}
+
+// updateFloaters advances each floater and drops the expired ones.
+func (g *Game) updateFloaters(dt time.Duration) {
+	alive := g.floaters[:0]
+	for _, f := range g.floaters {
+		f.age += dt
+		if f.age < f.life {
+			alive = append(alive, f)
+		}
+	}
+	g.floaters = alive
+}
+
+// drawFloater renders a floater at its current risen position with fading
+// alpha.
+func (g *Game) drawFloater(f *floater) error {
+	t := float64(f.age) / float64(f.life)
+	if t < 0 {
+		t = 0
+	}
+	if t > 1 {
+		t = 1
+	}
+
+	x := f.x
+	y := f.y - floaterRise*t
+	alpha := uint8(255 * (1 - t))
+
+	dest := sdl.Rect{
+		X: int32(math.Round(x * float64(g.font.cellWidth))),
+		Y: int32(math.Round(y * float64(g.font.cellHeight))),
+		W: g.font.cellWidth,
+		H: g.font.cellHeight,
+	}
+
+	r := '?'
+	if f.text != "" {
+		r = []rune(f.text)[0]
+	}
+	return g.blitGlyphAlpha(dest, r, f.color, alpha)
+}
