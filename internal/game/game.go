@@ -1,0 +1,348 @@
+// Package game wires together the game systems and drives the SDL main loop.
+package game
+
+import (
+	"fmt"
+	"log/slog"
+	"os"
+
+	"github.com/veandco/go-sdl2/sdl"
+
+	"lab47v1/internal/config"
+)
+
+var (
+	colorWhite  = sdl.Color{R: 255, G: 255, B: 255, A: 255}
+	colorBlack  = sdl.Color{R: 0, G: 0, B: 0, A: 255}
+	colorYellow = sdl.Color{R: 255, G: 255, B: 0, A: 255}
+)
+
+// Game owns the SDL resources and drives the main loop.
+type Game struct {
+	logger *slog.Logger
+
+	cfg     *config.Config
+	tiles   *config.TileSet
+	gameMap *config.Map
+
+	window   *sdl.Window
+	renderer *sdl.Renderer
+	font     *Font
+	overlay  *sdl.Texture
+
+	scale int32
+}
+
+// Run boots the game, runs the main loop and always releases resources.
+func Run(configPath string) error {
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	slog.SetDefault(logger)
+
+	cfg, err := config.Load(configPath)
+	if err != nil {
+		return err
+	}
+
+	tiles, err := config.LoadTiles(cfg.AssetTilesPath)
+	if err != nil {
+		return err
+	}
+
+	gameMap, err := config.LoadMap(cfg.MapPath)
+	if err != nil {
+		return err
+	}
+
+	if err := validateMap(gameMap); err != nil {
+		return err
+	}
+
+	logConfig(logger, cfg)
+
+	mapWidth := 0
+	if len(gameMap.Grid) > 0 {
+		mapWidth = len([]rune(gameMap.Grid[0]))
+	}
+	logger.Info("assets loaded",
+		"tiles", tiles.Len(),
+		"map", gameMap.Name,
+		"map_size", fmt.Sprintf("%dx%d", mapWidth, len(gameMap.Grid)),
+	)
+
+	g, err := newGame(logger, cfg, tiles, gameMap)
+	if err != nil {
+		return err
+	}
+	defer g.Close()
+
+	return g.run()
+}
+
+func logConfig(logger *slog.Logger, cfg *config.Config) {
+	logger.Info("configuration loaded",
+		slog.Group("resolution",
+			"width", cfg.ResolutionWidth,
+			"height", cfg.ResolutionHeight,
+			"fullscreen", cfg.Fullscreen,
+		),
+		slog.Group("assets",
+			"bitmap_font_path", cfg.AssetBitmapFontPath,
+			"tiles_path", cfg.AssetTilesPath,
+		),
+		slog.Group("theme",
+			"primary", cfg.ThemePrimary,
+			"primary_shade", cfg.ThemePrimaryShade,
+			"secondary", cfg.ThemeSecondary,
+			"secondary_shade", cfg.ThemeSecondaryShade,
+		),
+		slog.Group("options",
+			"map_always_explored", cfg.OptionMapAlwaysExplored,
+			"map_always_visible", cfg.OptionMapAlwaysVisible,
+		),
+		slog.Group("world",
+			"map_path", cfg.MapPath,
+		),
+	)
+}
+
+func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gameMap *config.Map) (*Game, error) {
+	if err := sdl.Init(sdl.INIT_VIDEO); err != nil {
+		return nil, fmt.Errorf("initializing SDL: %w", err)
+	}
+
+	// Smooth the integer/fractional upscale of the logical surface.
+	sdl.SetHint(sdl.HINT_RENDER_SCALE_QUALITY, "nearest")
+
+	g := &Game{logger: logger, cfg: cfg, tiles: tiles, gameMap: gameMap}
+
+	windowFlags := uint32(sdl.WINDOW_SHOWN)
+	if cfg.Fullscreen {
+		windowFlags = sdl.WINDOW_FULLSCREEN_DESKTOP
+	}
+
+	var err error
+	g.window, err = sdl.CreateWindow(
+		"lab47v1",
+		sdl.WINDOWPOS_CENTERED, sdl.WINDOWPOS_CENTERED,
+		cfg.ResolutionWidth, cfg.ResolutionHeight,
+		windowFlags,
+	)
+	if err != nil {
+		g.Close()
+		return nil, fmt.Errorf("creating window: %w", err)
+	}
+
+	g.renderer, err = sdl.CreateRenderer(g.window, -1, sdl.RENDERER_ACCELERATED)
+	if err != nil {
+		g.Close()
+		return nil, fmt.Errorf("creating renderer: %w", err)
+	}
+
+	// Render in the configured resolution; SDL scales the logical surface to
+	// the actual window (the desktop resolution when fullscreen).
+	if err := g.renderer.SetLogicalSize(cfg.ResolutionWidth, cfg.ResolutionHeight); err != nil {
+		g.Close()
+		return nil, fmt.Errorf("setting logical size: %w", err)
+	}
+
+	g.scale = computeScale(cfg)
+
+	g.font, err = loadFont(g.renderer, cfg.AssetBitmapFontPath, g.scale)
+	if err != nil {
+		g.Close()
+		return nil, err
+	}
+
+	if cfg.Scanlines {
+		tint, err := scanlineColor(cfg)
+		if err != nil {
+			g.Close()
+			return nil, err
+		}
+		winWidth, winHeight := g.window.GetSize()
+		g.overlay, err = createGlassOverlay(g.renderer, winWidth, winHeight, tint, cfg.ScanlinesVignette)
+		if err != nil {
+			g.Close()
+			return nil, err
+		}
+	}
+
+	width, height := g.window.GetSize()
+	g.logger.Info("window created",
+		"width",
+		width,
+		"height",
+		height,
+		"fullscreen",
+		cfg.Fullscreen,
+		"scale",
+		g.scale,
+		"scanlines",
+		cfg.Scanlines,
+	)
+
+	return g, nil
+}
+
+// computeScale derives the integer pixel scale that maps one 8x8 glyph into
+// the configured resolution (e.g. 1920 / (48*8) = 5, i.e. 40x40 tiles).
+func computeScale(cfg *config.Config) int32 {
+	scaleX := cfg.ResolutionWidth / (viewportCols * glyphWidth)
+	scaleY := cfg.ResolutionHeight / (viewportRows * glyphHeight)
+	scale := scaleX
+	if scaleY < scale {
+		scale = scaleY
+	}
+	if scale < 1 {
+		scale = 1
+	}
+	return scale
+}
+
+// validateMap enforces that the map is exactly viewportCols x viewportRows.
+func validateMap(m *config.Map) error {
+	if len(m.Grid) != viewportRows {
+		return fmt.Errorf("invalid map %q: has %d rows, want %d", m.Name, len(m.Grid), viewportRows)
+	}
+	for i, line := range m.Grid {
+		if cols := len([]rune(line)); cols != viewportCols {
+			return fmt.Errorf("invalid map %q: row %d has %d columns, want %d", m.Name, i, cols, viewportCols)
+		}
+	}
+	return nil
+}
+
+// Close releases SDL resources in reverse order of creation. It is safe to
+// call multiple times.
+func (g *Game) Close() {
+	if g.overlay != nil {
+		_ = g.overlay.Destroy()
+		g.overlay = nil
+	}
+	if g.font != nil {
+		g.font.Destroy()
+		g.font = nil
+	}
+	if g.renderer != nil {
+		_ = g.renderer.Destroy()
+		g.renderer = nil
+	}
+	if g.window != nil {
+		_ = g.window.Destroy()
+		g.window = nil
+	}
+	sdl.Quit()
+}
+
+// run is the main loop. ESC or closing the window quits.
+func (g *Game) run() error {
+	running := true
+	for running {
+		for event := sdl.PollEvent(); event != nil; event = sdl.PollEvent() {
+			switch e := event.(type) {
+			case *sdl.QuitEvent:
+				running = false
+			case *sdl.KeyboardEvent:
+				if e.Type == sdl.KEYDOWN && e.Keysym.Sym == sdl.K_ESCAPE {
+					running = false
+				}
+			}
+		}
+
+		if err := g.render(); err != nil {
+			return err
+		}
+		g.renderer.Present()
+
+		sdl.Delay(16)
+	}
+
+	return nil
+}
+
+func (g *Game) render() error {
+	if err := g.renderer.SetDrawColor(0, 0, 0, 255); err != nil {
+		return err
+	}
+	if err := g.renderer.Clear(); err != nil {
+		return err
+	}
+
+	for row, line := range g.gameMap.Grid {
+		col := 0
+		for _, key := range line {
+			if err := g.drawTile(col, row, key); err != nil {
+				return err
+			}
+			col++
+		}
+	}
+
+	if g.overlay != nil {
+		// Composite the CRT overlay 1:1 in window coordinates so the lines
+		// stay crisp regardless of the logical-surface upscale.
+		if err := g.renderer.SetLogicalSize(0, 0); err != nil {
+			return err
+		}
+		w, h := g.window.GetSize()
+		dst := sdl.Rect{W: w, H: h}
+		if err := g.renderer.Copy(g.overlay, nil, &dst); err != nil {
+			return err
+		}
+		if err := g.renderer.SetLogicalSize(g.cfg.ResolutionWidth, g.cfg.ResolutionHeight); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (g *Game) drawTile(col, row int, key rune) error {
+	tileWidth := g.font.cellWidth
+	tileHeight := g.font.cellHeight
+	dest := sdl.Rect{
+		X: int32(col) * tileWidth,
+		Y: int32(row) * tileHeight,
+		W: tileWidth,
+		H: tileHeight,
+	}
+
+	glyph := key
+	var fg, bg sdl.Color
+
+	if tile, ok := g.tiles.Lookup(string(key)); ok {
+		if tile.Glyph != "" {
+			glyph = []rune(tile.Glyph)[0]
+		}
+		fg = g.tileColor(tile.Fg, colorWhite)
+		bg = g.tileColor(tile.Bg, colorBlack)
+	} else {
+		glyph = '?'
+		fg = colorYellow
+		bg = colorBlack
+	}
+
+	if err := g.renderer.SetDrawColor(bg.R, bg.G, bg.B, bg.A); err != nil {
+		return err
+	}
+	if err := g.renderer.FillRect(&dest); err != nil {
+		return err
+	}
+
+	src, ok := g.font.srcRect(glyph)
+	if !ok {
+		src, _ = g.font.srcRect('?')
+	}
+	if err := g.font.texture.SetColorMod(fg.R, fg.G, fg.B); err != nil {
+		return err
+	}
+	return g.renderer.Copy(g.font.texture, &src, &dest)
+}
+
+func (g *Game) tileColor(hex string, fallback sdl.Color) sdl.Color {
+	c, err := parseHexColor(hex)
+	if err != nil {
+		return fallback
+	}
+	return c
+}

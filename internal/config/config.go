@@ -1,0 +1,48 @@
+// Package config loads the game configuration from a TOML file.
+package config
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/BurntSushi/toml"
+)
+
+// Config holds every setting read from config.toml.
+type Config struct {
+	ResolutionWidth  int32 `toml:"resolution_width"`
+	ResolutionHeight int32 `toml:"resolution_height"`
+	Fullscreen       bool  `toml:"fullscreen"`
+
+	Scanlines         bool   `toml:"scanlines"`
+	ScanlinesTint     string `toml:"scanlines_tint"`
+	ScanlinesVignette bool   `toml:"scanlines_vignette"`
+
+	AssetBitmapFontPath string `toml:"asset_bitmap_font_path"`
+	AssetTilesPath      string `toml:"asset_tiles_path"`
+
+	MapPath string `toml:"map_path"`
+
+	ThemePrimary        string `toml:"theme_primary"`
+	ThemePrimaryShade   string `toml:"theme_primary_shade"`
+	ThemeSecondary      string `toml:"theme_secondary"`
+	ThemeSecondaryShade string `toml:"theme_secondary_shade"`
+
+	OptionMapAlwaysExplored bool `toml:"option_map_always_explored"`
+	OptionMapAlwaysVisible  bool `toml:"option_map_always_visible"`
+}
+
+// Load reads and decodes the TOML configuration file at path.
+func Load(path string) (*Config, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("reading config file %q: %w", path, err)
+	}
+
+	var cfg Config
+	if err := toml.Unmarshal(data, &cfg); err != nil {
+		return nil, fmt.Errorf("parsing config file %q: %w", path, err)
+	}
+
+	return &cfg, nil
+}

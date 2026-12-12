@@ -1,0 +1,170 @@
+[tile."#"]
+name = "wall"
+#glyph = "█"
+glyph = "▓"
+is_walkable = false
+is_transparent = false
+fg = "#ced4da"
+bg = "#111111"
+
+[tile."."]
+name = "ground"
+is_walkable = true
+is_transparent = true
+fg = "#141414"
+bg = "#111111"
+
+[tile."Y"]
+name = "terminal"
+is_walkable = false
+is_transparent = true
+fg = "#008000"
+bg = "#111111"
+
+[tile."0"]
+name = "pod"
+is_walkable = true
+is_transparent = true
+fg = "#4cc9f0"
+bg = "#111111"
+
+[tile.">"]
+name = "exit"
+is_walkable = true
+is_transparent = true
+fg = "#c6ac8f"
+bg = "#111111"
+
+[tile."<"]
+name = "exit"
+is_walkable = true
+is_transparent = true
+fg = "#c6ac8f"
+bg = "#111111"
+
+[tile."]"]
+name = "mechanism"
+is_walkable = false
+is_transparent = true
+fg = "#c6ac8f"
+bg = "#111111"
+
+[tile."["]
+name = "mechanism"
+is_walkable = false
+is_transparent = true
+fg = "#c6ac8f"
+bg = "#111111"
+
+[tile."L"]
+name = "locker"
+is_walkable = false
+is_transparent = true
+fg = "#3f37c9"
+bg = "#111111"
+
+# plastic walls (cp437 box drawing)
+[tile."─"]
+name = "plastic wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"
+
+[tile."│"]
+name = "plastic wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"
+
+[tile."┌"]
+name = "plastic wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"
+
+[tile."┐"]
+name = "plastic wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"
+
+[tile."└"]
+name = "plastic wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"
+
+[tile."┘"]
+name = "plastic wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"
+
+[tile."═"]
+name = "plastic wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"
+
+[tile."║"]
+name = "plastic wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"
+
+[tile."╒"]
+name = "plastic wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"
+
+[tile."╕"]
+name = "plastic wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"
+
+[tile."╘"]
+name = "plastic wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"
+
+[tile."╛"]
+name = "plastic wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"
+
+[tile."╝"]
+name = "plastic wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"
+
+[tile."╞"]
+name = "plastic wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"
+
+[tile."╥"]
+name = "plastic wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"

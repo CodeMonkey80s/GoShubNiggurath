@@ -1,0 +1,20 @@
+resolution_width = 1920
+resolution_height = 1080
+fullscreen = true
+scanlines = true
+scanlines_tint = "#0000006b"
+scanlines_vignette = true
+
+#asset_bitmap_font_path = "world/assets/bitmap-font-8x8-unscii-fantasy.png"
+asset_bitmap_font_path = "world/assets/bitmap-font-8x8-unscii.png"
+
+asset_tiles_path = "world/configs/tiles.toml"
+map_path = "world/maps/drowned-office.toml"
+
+theme_primary 			= "#000000"
+theme_primary_shade 	= "#000000"
+theme_secondary 		= "#000000"
+theme_secondary_shade 	= "#000000"
+
+option_map_always_explored = true
+option_map_always_visible = true
