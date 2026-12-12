@@ -4,7 +4,7 @@ name = "wall"
 glyph = "▓"
 is_walkable = false
 is_transparent = false
-fg = "#ced4da"
+fg = "#444444"
 bg = "#111111"
 
 [tile."."]
@@ -31,15 +31,15 @@ fg = "#4cc9f0"
 bg = "#111111"
 
 [tile.">"]
-glyph = "►"
+glyph = "Ω"
 name = "exit"
 is_walkable = true
 is_transparent = true
-fg = "#c6ac8f"
+fg = "#e36414"
 bg = "#111111"
 
 [tile."<"]
-glyph = "◄"
+glyph = "_"
 name = "exit"
 is_walkable = true
 is_transparent = true

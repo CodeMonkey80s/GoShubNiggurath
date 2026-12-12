@@ -46,9 +46,11 @@ type Game struct {
 
 	scene       scene
 	overlayTint sdl.Color
+	hudTint     sdl.Color
 
 	themeColors map[string]sdl.Color
 
+	hud   hudMode
 	scale int32
 }
 
@@ -128,14 +130,21 @@ func logConfig(logger *slog.Logger, cfg *config.Config) {
 			"primary_shade", cfg.ThemePrimaryShade,
 			"secondary", cfg.ThemeSecondary,
 			"secondary_shade", cfg.ThemeSecondaryShade,
+			"health", cfg.ThemeHealth,
+			"health_shade", cfg.ThemeHealthShade,
+			"action", cfg.ThemeAction,
+			"action_shade", cfg.ThemeActionShade,
 			"player_color", cfg.PlayerColor,
 		),
 		slog.Group("options",
 			"map_always_explored", cfg.OptionMapAlwaysExplored,
 			"map_always_visible", cfg.OptionMapAlwaysVisible,
+			"hud_mode", cfg.HudMode,
+			"hud_current_only", cfg.OptionHudCurrentOnly,
 		),
 		slog.Group("scenes",
 			"overlay_tint", cfg.OverlayTint,
+			"hud_tint", cfg.HudTint,
 		),
 		slog.Group("world",
 			"map_path", cfg.MapPath,
@@ -169,6 +178,7 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		rng:         rng,
 		monsterPos:  make(map[pos]*monster),
 		scene:       sceneTitle,
+		hud:         parseHudMode(cfg.HudMode),
 	}
 
 	g.playerColor = colorWhite
@@ -188,6 +198,16 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 			logger.Warn("invalid overlay tint, using default", "overlay_tint", cfg.OverlayTint, "error", err)
 		} else {
 			g.overlayTint = c
+		}
+	}
+
+	g.hudTint = defaultHudTint
+	if cfg.HudTint != "" {
+		c, err := parseHexColorRGBA(cfg.HudTint)
+		if err != nil {
+			logger.Warn("invalid hud tint, using default", "hud_tint", cfg.HudTint, "error", err)
+		} else {
+			g.hudTint = c
 		}
 	}
 
@@ -428,6 +448,10 @@ func (g *Game) render() error {
 	switch g.scene {
 	case sceneTitle:
 		if err := g.drawTitleScreen(); err != nil {
+			return err
+		}
+	case scenePlaying:
+		if err := g.drawHUD(); err != nil {
 			return err
 		}
 	case sceneDeath:

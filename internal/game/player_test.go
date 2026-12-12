@@ -58,6 +58,29 @@ func TestNewPlayerSpawnsOnSpawnGlyph(t *testing.T) {
 	}
 }
 
+func TestNewPlayerInitialVitals(t *testing.T) {
+	m := &config.Map{
+		Name: "test",
+		Grid: []string{
+			"#####",
+			"#.<.#",
+			"#####",
+		},
+	}
+
+	p, err := NewPlayer(m, 1)
+	if err != nil {
+		t.Fatalf("NewPlayer: %v", err)
+	}
+
+	if p.HP != 3 || p.MaxHP != 5 {
+		t.Errorf("health = %d/%d, want 3/5", p.HP, p.MaxHP)
+	}
+	if p.AP != 2 || p.MaxAP != 3 {
+		t.Errorf("action points = %d/%d, want 2/3", p.AP, p.MaxAP)
+	}
+}
+
 func TestNewPlayerMissingSpawnGlyph(t *testing.T) {
 	m := &config.Map{Name: "test", Grid: []string{"###", "#.#", "###"}}
 

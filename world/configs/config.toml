@@ -9,6 +9,10 @@ scanlines_vignette = true
 # transparent the overlay is (00 = fully transparent, ff = fully opaque).
 overlay_tint = "#000000F0"
 
+# Tint drawn behind the HUD strip at the bottom of the viewport. The alpha
+# byte controls how transparent the bar is.
+hud_tint = "#00000044"
+
 #asset_bitmap_font_path = "world/assets/bitmap-font-8x8-unscii-fantasy.png"
 #asset_bitmap_font_path = "world/assets/bitmap-font-8x8-unscii-mcr.png"
 asset_bitmap_font_path = "world/assets/bitmap-font-8x8-unscii.png"
@@ -20,11 +24,29 @@ map_path = "world/maps/drowned-office.toml"
 # Rich-text theme colors, referenced by name in the title/death strings
 # ({theme_primary} ... {theme_primary_shade} ...).
 theme_primary 			= "#ffffff"  # white      - body text
-theme_primary_shade 	= "#808080"  # grey       - ":" separator
-theme_secondary 		= "#ff7f00"  # orange     - title accent
-theme_secondary_shade 	= "#8a0707"  # blood red  - death accent
+theme_primary_shade 	= "#888888"  # grey       - ":" separator
+theme_secondary 		= "#ff3030"  # orange     - title accent
+theme_secondary_shade 	= "#111111"  # blood red  - death accent
 
-player_color = "#faa307"
+# HUD vitals bars. The bright color fills the current points; the shadowy
+# color fills the maximum points behind them. Health is drawn as hearts and
+# action points as suns.
+theme_health 			= "#f8f9fa"  # bright blood   - current health points
+theme_health_shade 		= "#9d0208"  # shadowy blood  - maximum health points
+theme_action 			= "#e9ecef"  # bright blue    - current action points
+theme_action_shade 		= "#007200"  # shadowy blue   - maximum action points
+
+player_color = "#7b2cbf"
+
+# HUD layout:
+#   "centered"        - both bars together, centered
+#   "split"           - health on the left, actions on the right
+#   "health_centered" - health centered, actions immediately after it
+hud_mode = "health_centered"
+
+# When true, the HUD shows only the current points, hiding the shadowy maximum
+# glyphs behind them.
+option_hud_current_only = true
 
 option_map_always_explored = true
 option_map_always_visible = true

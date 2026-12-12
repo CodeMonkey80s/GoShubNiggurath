@@ -38,7 +38,7 @@ grid = [
 # by any block never spawn anything.
 [[pods]]
 # Randomly activate 3 of the map's pod cells when the map loads (0 = all).
-count = 3
+count = 5
 # What this pod can spawn; one is picked at random per spawn.
 monsters = ["Bloater"]
 # Each pod spawns at most this many monsters before it is spent (0 = unlimited).
@@ -48,6 +48,6 @@ total = 1
 # Once the conditions below hold, a pod spawns with this probability per turn.
 chance = 0.5
 # The pod must see the player...
-line_of_sight = true
+line_of_sight = false
 # ...who must be within this many tiles.
-range = 8
+range = 10

@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"math"
 
 	"github.com/veandco/go-sdl2/sdl"
@@ -58,8 +57,8 @@ func (g *Game) drawTitleScreen() error {
 	if err := g.drawSceneTint(); err != nil {
 		return err
 	}
-	s := fmt.Sprintf("{theme_primary}Lab47{theme_primary_shade}:{theme_secondary_shade}%s", g.player.Name)
-	return g.drawRichText(s)
+	//s := fmt.Sprintf("{theme_primary}Lab47{theme_primary_shade}:{theme_secondary_shade}%s", g.player.Name)
+	return g.drawRichText("{theme_secondary_shade}────────────────────[ {theme_primary}Lab{theme_primary_shade}47{theme_secondary_shade} ]────────────────────")
 }
 
 // drawDeathScreen renders the black tint overlay and the colored death text
@@ -68,7 +67,7 @@ func (g *Game) drawDeathScreen() error {
 	if err := g.drawSceneTint(); err != nil {
 		return err
 	}
-	return g.drawRichText("{theme_primary}Died{theme_primary_shade}:{theme_secondary_shade}Suicide")
+	return g.drawRichText("{theme_primary}Disconnected{theme_secondary}_")
 }
 
 // drawSceneTint fills the whole logical surface with the configured overlay

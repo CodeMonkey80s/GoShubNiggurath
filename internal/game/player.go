@@ -22,6 +22,13 @@ const (
 	// obstacle before bouncing back. Kept well under half a tile so it only
 	// grazes the blocking glyph.
 	bumpDistance = 0.3
+
+	// Starting vitals. Health and action points begin below their maximums so
+	// the HUD reads as partially drained from the first frame.
+	initialHP    = 3
+	initialMaxHP = 5
+	initialAP    = 2
+	initialMaxAP = 3
 )
 
 // Player is the character controlled by the user.
@@ -29,6 +36,11 @@ type Player struct {
 	Name  string
 	Glyph rune
 	X, Y  int
+
+	// Vitals shown in the HUD. HP and AP are current values; MaxHP and MaxAP
+	// are the caps they can never exceed.
+	HP, MaxHP int
+	AP, MaxAP int
 
 	// Animation state. X/Y always hold the destination tile; the sprite is
 	// interpolated from (fromX, fromY) to (X, Y) over speed.
@@ -50,7 +62,12 @@ type Player struct {
 // name is generated from seed, which the caller draws from the game-start
 // random source.
 func NewPlayer(m *config.Map, seed int64) (*Player, error) {
-	p := &Player{Name: newName(seed), Glyph: '@', speed: moveDuration, bumpSpeed: bumpDuration}
+	p := &Player{
+		Name: newName(seed), Glyph: '@',
+		HP: initialHP, MaxHP: initialMaxHP,
+		AP: initialAP, MaxAP: initialMaxAP,
+		speed: moveDuration, bumpSpeed: bumpDuration,
+	}
 
 	found := false
 	for y, line := range m.Grid {
