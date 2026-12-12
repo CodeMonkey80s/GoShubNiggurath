@@ -15,6 +15,7 @@ fg = "#131313"
 bg = "#111111"
 
 [tile."Y"]
+glyph = "¶"
 name = "terminal"
 is_walkable = true
 is_transparent = true
@@ -22,6 +23,7 @@ fg = "#008000"
 bg = "#111111"
 
 [tile."0"]
+glyph = "Θ"
 name = "pod"
 is_walkable = true
 is_transparent = true
@@ -29,6 +31,7 @@ fg = "#4cc9f0"
 bg = "#111111"
 
 [tile.">"]
+glyph = "►"
 name = "exit"
 is_walkable = true
 is_transparent = true
@@ -36,6 +39,7 @@ fg = "#c6ac8f"
 bg = "#111111"
 
 [tile."<"]
+glyph = "◄"
 name = "exit"
 is_walkable = true
 is_transparent = true

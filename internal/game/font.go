@@ -122,36 +122,14 @@ func (f *Font) srcRect(r rune) (sdl.Rect, bool) {
 }
 
 // glyphIndex maps a rune to its cell index in the CP437-ordered atlas.
-// ASCII characters map directly; the extended set is resolved via cp437.
+// ASCII characters map directly; the extended set is resolved via the
+// glyphsCp437 table in glyphs.go.
 func glyphIndex(r rune) int {
 	if r < 128 {
 		return int(r)
 	}
-	if idx, ok := cp437[r]; ok {
+	if idx, ok := glyphIndexByRune[r]; ok {
 		return idx
 	}
 	return -1
-}
-
-// cp437 maps the non-ASCII code points used by the unscii bitmap font to
-// their CP437 glyph-cell index.
-var cp437 = map[rune]int{
-	// box drawing (light)
-	'─': 0xC4, '│': 0xB3, '┌': 0xDA, '┐': 0xBF,
-	'└': 0xC0, '┘': 0xD9, '├': 0xC3, '┤': 0xB4,
-	'┬': 0xC2, '┴': 0xC1, '┼': 0xC5,
-	// box drawing (double)
-	'═': 0xCD, '║': 0xBA, '╔': 0xC9, '╗': 0xBB,
-	'╚': 0xC8, '╝': 0xBC, '╠': 0xCC, '╣': 0xB9,
-	'╦': 0xCB, '╩': 0xCA, '╬': 0xCE,
-	// box drawing (single/double mixes)
-	'╒': 0xD5, '╓': 0xD6, '╕': 0xB8, '╖': 0xB7,
-	'╘': 0xD4, '╙': 0xD3, '╛': 0xBE, '╜': 0xBD,
-	'╞': 0xC6, '╟': 0xC7, '╡': 0xB5, '╢': 0xB6,
-	'╤': 0xD1, '╥': 0xD2, '╧': 0xCF, '╨': 0xD0,
-	'╫': 0xD7, '╪': 0xD8,
-	// block elements
-	'█': 0xDB, '▀': 0xDF, '▄': 0xDC, '▌': 0xDD, '▐': 0xDE,
-	// shades
-	'░': 0xB0, '▒': 0xB1, '▓': 0xB2,
 }
