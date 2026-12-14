@@ -277,20 +277,25 @@ func TestRealWorldResolves(t *testing.T) {
 }
 
 func TestAdvanceTurnEnergy(t *testing.T) {
-	fast := &monster{def: config.Monster{Speed: 200}}
-	normal := &monster{def: config.Monster{Speed: 100}}
-	slow := &monster{def: config.Monster{Speed: 50}}
+	fast := &monster{def: config.Monster{Speed: 200}, energy: newTurnMeter(200)}
+	normal := &monster{def: config.Monster{Speed: 100}, energy: newTurnMeter(100)}
+	slow := &monster{def: config.Monster{Speed: 50}, energy: newTurnMeter(50)}
+	player := &Player{energy: newTurnMeter(playerSpeed)}
 
-	g := &Game{monsters: []*monster{fast, normal, slow}}
+	g := &Game{player: player, monsters: []*monster{fast, normal, slow}}
 
 	g.advanceTurn() // turn 1
 	// fast gains 200 -> acts twice -> 0; normal acts once -> 0; slow gains 50.
-	if fast.energy != 0 || normal.energy != 0 || slow.energy != 50 {
-		t.Fatalf("after 1 turn: fast=%d normal=%d slow=%d, want 0/0/50", fast.energy, normal.energy, slow.energy)
+	if fast.energy.amount != 0 || normal.energy.amount != 0 || slow.energy.amount != 50 {
+		t.Fatalf("after 1 turn: fast=%d normal=%d slow=%d, want 0/0/50",
+			fast.energy.amount, normal.energy.amount, slow.energy.amount)
+	}
+	if !player.energy.ready() {
+		t.Fatal("player should be ready after gaining Normal speed")
 	}
 
 	g.advanceTurn() // turn 2
-	if slow.energy != 0 {
-		t.Fatalf("slow energy after 2 turns = %d, want 0", slow.energy)
+	if slow.energy.amount != 0 {
+		t.Fatalf("slow energy after 2 turns = %d, want 0", slow.energy.amount)
 	}
 }

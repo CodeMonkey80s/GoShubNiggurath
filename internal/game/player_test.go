@@ -20,6 +20,7 @@ is_walkable = false
 
 [tile."."]
 is_walkable = true
+is_transparent = true
 `
 	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
 		t.Fatalf("writing test tiles: %v", err)
@@ -120,6 +121,39 @@ func TestNewPlayerMultipleSpawnGlyphs(t *testing.T) {
 	}
 }
 
+func TestWaitPlayerConsumesTurn(t *testing.T) {
+	g := &Game{
+		tiles:   testTiles(t),
+		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		player: &Player{
+			X: 2, Y: 1, HP: 3,
+			speed: moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+
+	g.waitPlayer()
+	if g.turn != 1 {
+		t.Fatalf("turn = %d, want 1", g.turn)
+	}
+	if g.player.X != 2 || g.player.Y != 1 {
+		t.Fatalf("player position = (%d, %d), want (2, 1)", g.player.X, g.player.Y)
+	}
+	if g.player.moving() || g.player.bumping {
+		t.Fatal("wait should not start an animation")
+	}
+	if g.player.energy.amount != energyPerAction {
+		t.Fatalf("player energy after wait = %d, want %d", g.player.energy.amount, energyPerAction)
+	}
+
+	// Input is ignored while a slide is in progress.
+	g.player.animating = true
+	g.waitPlayer()
+	if g.turn != 1 {
+		t.Fatalf("turn advanced during slide: %d, want 1", g.turn)
+	}
+}
+
 func TestMovePlayer(t *testing.T) {
 	g := &Game{
 		tiles: testTiles(t),
@@ -130,7 +164,7 @@ func TestMovePlayer(t *testing.T) {
 				"#####",
 			},
 		},
-		player: &Player{X: 2, Y: 1, speed: moveDuration},
+		player: &Player{X: 2, Y: 1, speed: moveDuration, energy: turnMeter{speed: playerSpeed, amount: energyPerAction}},
 	}
 
 	g.movePlayer(-1, 0)
@@ -158,7 +192,7 @@ func TestMovePlayerBlocksUndefinedTiles(t *testing.T) {
 	g := &Game{
 		tiles:   testTiles(t),
 		gameMap: &config.Map{Grid: []string{"#####", "#?..#", "#####"}},
-		player:  &Player{X: 2, Y: 1, speed: moveDuration},
+		player:  &Player{X: 2, Y: 1, speed: moveDuration, energy: turnMeter{speed: playerSpeed, amount: energyPerAction}},
 	}
 
 	g.movePlayer(-1, 0)
@@ -174,7 +208,7 @@ func TestMovePlayerAnimatesSlide(t *testing.T) {
 	g := &Game{
 		tiles:   testTiles(t),
 		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
-		player:  &Player{X: 2, Y: 1, speed: moveDuration},
+		player:  &Player{X: 2, Y: 1, speed: moveDuration, energy: turnMeter{speed: playerSpeed, amount: energyPerAction}},
 	}
 
 	g.movePlayer(-1, 0)
@@ -228,7 +262,7 @@ func TestMovePlayerBumpsOnObstacle(t *testing.T) {
 				"#####",
 			},
 		},
-		player: &Player{X: 1, Y: 1, speed: moveDuration, bumpSpeed: bumpDuration},
+		player: &Player{X: 1, Y: 1, speed: moveDuration, bumpSpeed: bumpDuration, energy: turnMeter{speed: playerSpeed, amount: energyPerAction}},
 	}
 
 	// Walking into the wall at (0, 1) refuses the move and starts a bump.
@@ -281,7 +315,7 @@ func TestMovePlayerIgnoresInputDuringBump(t *testing.T) {
 				"#####",
 			},
 		},
-		player: &Player{X: 1, Y: 1, speed: moveDuration, bumpSpeed: bumpDuration},
+		player: &Player{X: 1, Y: 1, speed: moveDuration, bumpSpeed: bumpDuration, energy: turnMeter{speed: playerSpeed, amount: energyPerAction}},
 	}
 
 	g.movePlayer(-1, 0) // bump into the wall

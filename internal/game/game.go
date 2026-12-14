@@ -383,6 +383,7 @@ func (g *Game) run() error {
 // damage numbers) by dt.
 func (g *Game) update(dt time.Duration) {
 	for _, m := range g.monsters {
+		m.update(dt)
 		if m.hitFor > 0 {
 			m.hitFor -= dt
 			if m.hitFor < 0 {
@@ -394,17 +395,26 @@ func (g *Game) update(dt time.Duration) {
 }
 
 // advanceTurn moves the world forward by one game turn. It is called on every
-// player move attempt. Pods roll to spawn, and every monster accumulates
-// energy toward its next action according to its speed.
+// player move attempt. Pods roll to spawn, and every movable entity
+// accumulates energy toward its next action according to its speed.
 func (g *Game) advanceTurn() {
 	g.turn++
 	g.tickPods()
 
+	// The player starts ready and gains Normal speed each turn, restoring the
+	// action spent on this turn's keypress.
+	g.player.energy.advance()
+
 	for _, m := range g.monsters {
-		m.energy += m.def.Speed
-		for m.energy >= energyPerAction {
-			m.energy -= energyPerAction
-			// TODO: enemy AI acts here (movement, attacks). Skipped for now.
+		if g.scene == sceneDeath {
+			break
+		}
+		m.energy.advance()
+		for range m.energy.drain() {
+			if g.scene == sceneDeath {
+				break
+			}
+			g.actMonster(m)
 		}
 	}
 }

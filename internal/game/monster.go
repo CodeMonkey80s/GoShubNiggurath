@@ -1,18 +1,13 @@
 package game
 
 import (
+	"math"
 	"time"
 
 	"github.com/veandco/go-sdl2/sdl"
 
 	"lab47v1/internal/config"
 )
-
-// energyPerAction is the energy an entity must accumulate before it can act.
-// The player gains exactly this much per turn (a fixed 100% speed); monsters
-// gain their configured Speed each turn, so a 200% monster acts twice per turn
-// and a 50% monster acts once every two turns.
-const energyPerAction = 100
 
 // hitFlashDuration is how long a monster stays tinted bloody red after a hit.
 const hitFlashDuration = 200 * time.Millisecond
@@ -38,7 +33,28 @@ type monster struct {
 
 	// energy accumulates def.Speed each turn; the monster acts once it reaches
 	// energyPerAction.
-	energy int
+	energy turnMeter
+
+	// Animation state, matching Player. x/y always hold the destination tile;
+	// the sprite is interpolated from (fromX, fromY) over speed.
+	fromX, fromY int
+	elapsed      time.Duration
+	speed        time.Duration
+	animating    bool
+
+	// Bump state, matching Player. A blocked move or attack pushes the sprite
+	// toward (bumpDX, bumpDY) and springs back without changing x/y.
+	bumpDX, bumpDY int
+	bumpElapsed    time.Duration
+	bumpSpeed      time.Duration
+	bumping        bool
+
+	// AI state. target is the cell the monster is moving toward; hasTarget is
+	// false until one is chosen. pursuing is true while the monster currently
+	// sees and chases the player.
+	target    pos
+	hasTarget bool
+	pursuing  bool
 
 	color  sdl.Color
 	hitFor time.Duration // remaining hit-flash time
@@ -58,11 +74,16 @@ func (g *Game) spawnMonster(def config.Monster, x, y int) *monster {
 	}
 
 	m := &monster{
-		def:   def,
-		x:     x,
-		y:     y,
-		hp:    def.HP,
-		color: color,
+		def:       def,
+		x:         x,
+		y:         y,
+		fromX:     x,
+		fromY:     y,
+		hp:        def.HP,
+		energy:    newTurnMeter(def.Speed),
+		speed:     moveDuration,
+		bumpSpeed: bumpDuration,
+		color:     color,
 	}
 	g.monsters = append(g.monsters, m)
 	g.monsterPos[pos{x: x, y: y}] = m
@@ -97,8 +118,76 @@ func (g *Game) removeMonster(m *monster) {
 	}
 }
 
-// drawMonster renders the monster glyph over its cell. A background fill masks
-// the pod glyph beneath so the monster reads as occupying the tile.
+// moving reports whether a slide is still in progress.
+func (m *monster) moving() bool {
+	return m.animating
+}
+
+// bump starts the bump animation toward (dx, dy), mirroring Player.bump.
+func (m *monster) bump(dx, dy int) {
+	m.bumpDX, m.bumpDY = dx, dy
+	m.bumpElapsed = 0
+	m.bumping = true
+}
+
+// update advances the monster's slide and bump animations by dt.
+func (m *monster) update(dt time.Duration) {
+	if m.animating {
+		m.elapsed += dt
+		if m.elapsed >= m.speed {
+			m.animating = false
+		}
+	}
+	if m.bumping {
+		m.bumpElapsed += dt
+		if m.bumpElapsed >= m.bumpSpeed {
+			m.bumping = false
+		}
+	}
+}
+
+// renderPosition returns the monster's position in tile space, interpolated
+// during a slide and displaced during a bump, matching Player.renderPosition.
+func (m *monster) renderPosition() (float64, float64) {
+	if m.moving() {
+		t := float64(m.elapsed) / float64(m.speed)
+		if t < 0 {
+			t = 0
+		}
+		if t > 1 {
+			t = 1
+		}
+		return float64(m.fromX) + float64(m.x-m.fromX)*t,
+			float64(m.fromY) + float64(m.y-m.fromY)*t
+	}
+
+	if off := m.bumpOffset(); off != 0 {
+		return float64(m.x) + float64(m.bumpDX)*off,
+			float64(m.y) + float64(m.bumpDY)*off
+	}
+
+	return float64(m.x), float64(m.y)
+}
+
+// bumpOffset returns how far, in tile fractions, the sprite is displaced for
+// the current bump phase (a half sine wave, matching Player.bumpOffset).
+func (m *monster) bumpOffset() float64 {
+	if !m.bumping {
+		return 0
+	}
+	t := float64(m.bumpElapsed) / float64(m.bumpSpeed)
+	if t < 0 {
+		t = 0
+	}
+	if t > 1 {
+		t = 1
+	}
+	return bumpDistance * math.Sin(math.Pi*t)
+}
+
+// drawMonster renders the monster glyph over its cell. While sliding or
+// bumping it blits transparently at the interpolated position, like the
+// player; at rest a background fill masks any pod glyph beneath.
 func (g *Game) drawMonster(m *monster) error {
 	color := m.color
 	if m.hitFor > 0 {
@@ -110,5 +199,20 @@ func (g *Game) drawMonster(m *monster) error {
 		glyph = []rune(m.def.Glyph)[0]
 	}
 
-	return g.drawGlyph(m.x, m.y, glyph, color, colorBlack)
+	if m.animating || m.bumping {
+		fx, fy := m.renderPosition()
+		dest := sdl.Rect{
+			X: int32(math.Round(fx * float64(g.font.cellWidth))),
+			Y: int32(math.Round(fy * float64(g.font.cellHeight))),
+			W: g.font.cellWidth,
+			H: g.font.cellHeight,
+		}
+		return g.blitGlyph(dest, glyph, color)
+	}
+
+	bg := colorBlack
+	if tile, ok := g.tileAt(m.x, m.y); ok {
+		bg = g.tileColor(tile.Bg, colorBlack)
+	}
+	return g.drawGlyph(m.x, m.y, glyph, color, bg)
 }

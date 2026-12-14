@@ -83,6 +83,10 @@ type Player struct {
 	bumpElapsed    time.Duration
 	bumpSpeed      time.Duration
 	bumping        bool
+
+	// energy tracks the player's Normal-speed turn meter. The player starts
+	// ready and regains exactly the action it spends each turn.
+	energy turnMeter
 }
 
 // NewPlayer creates the player and places it on the map cell holding the
@@ -99,6 +103,7 @@ func NewPlayer(m *config.Map, seed int64) (*Player, error) {
 			abilityStomp:  true,
 		},
 		speed: moveDuration, bumpSpeed: bumpDuration,
+		energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
 	}
 
 	found := false
@@ -212,6 +217,19 @@ func (g *Game) tileAt(x, y int) (config.Tile, bool) {
 	return tile, ok
 }
 
+// waitPlayer consumes one player action and advances the world without moving
+// the player. Like movement, it is ignored while a slide or bump is playing.
+func (g *Game) waitPlayer() {
+	if g.player.moving() || g.player.bumping {
+		return
+	}
+	if !g.player.energy.spend() {
+		g.advanceTurn()
+		return
+	}
+	g.advanceTurn()
+}
+
 // movePlayer attempts to move the player by the given offset. Movement is
 // blocked while a slide or bump is already in progress. When the destination is
 // outside the map or not passable the move is refused and a bump animation
@@ -222,28 +240,34 @@ func (g *Game) movePlayer(dx, dy int) {
 		return
 	}
 
-	// Every move attempt advances a turn, so pods roll to spawn and monsters
-	// gain energy even when the move is blocked.
-	g.advanceTurn()
+	// One keypress is one player action. If a future slow effect leaves the
+	// player without energy, let time advance until it can act again.
+	if !g.player.energy.spend() {
+		g.advanceTurn()
+		return
+	}
 
 	x, y := g.player.X+dx, g.player.Y+dy
 
-	// Moving onto a monster attacks it: the monster takes one damage and the
-	// player stays put with a bump animation.
+	// Resolve the player's action before monsters take their turns.
 	if m := g.monsterAt(x, y); m != nil {
+		// Moving onto a monster attacks it: the monster takes one damage and
+		// the player stays put with a bump animation.
 		g.attackMonster(m)
 		g.player.bump(dx, dy)
-		return
+	} else {
+		tile, ok := g.tileAt(x, y)
+		if !ok || !tile.IsWalkable {
+			g.player.bump(dx, dy)
+		} else {
+			g.player.fromX, g.player.fromY = g.player.X, g.player.Y
+			g.player.X, g.player.Y = x, y
+			g.player.elapsed = 0
+			g.player.animating = true
+		}
 	}
 
-	tile, ok := g.tileAt(x, y)
-	if !ok || !tile.IsWalkable {
-		g.player.bump(dx, dy)
-		return
-	}
-
-	g.player.fromX, g.player.fromY = g.player.X, g.player.Y
-	g.player.X, g.player.Y = x, y
-	g.player.elapsed = 0
-	g.player.animating = true
+	// Every move attempt (including a blocked one) advances a turn, so pods
+	// roll to spawn and monsters act after the player.
+	g.advanceTurn()
 }
