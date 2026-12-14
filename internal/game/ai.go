@@ -20,14 +20,14 @@ func (g *Game) actMonster(m *monster) {
 	playerPos := pos{x: g.player.X, y: g.player.Y}
 	if g.hasLineOfSight(m.x, m.y, g.player.X, g.player.Y) {
 		if !m.pursuing {
-			g.spawnFloater(m.x, m.y, "!", colorOrange)
+			g.spawnMonsterFloater(m, "!", colorOrange)
 			m.pursuing = true
 		}
 		m.target = playerPos
 		m.hasTarget = true
 	} else {
 		if m.pursuing {
-			g.spawnFloater(m.x, m.y, "?", colorOrange)
+			g.spawnMonsterFloater(m, "?", colorOrange)
 			m.pursuing = false
 			m.hasTarget = false
 		}

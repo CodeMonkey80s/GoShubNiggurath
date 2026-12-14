@@ -20,8 +20,11 @@ type floater struct {
 	text  string
 	color sdl.Color
 	x, y  float64 // start position in tile space
-	age   time.Duration
-	life  time.Duration
+	// anchor, when set, makes the floater follow this monster's rendered
+	// position instead of using the fixed x/y start position.
+	anchor *monster
+	age    time.Duration
+	life   time.Duration
 }
 
 // spawnFloater adds a floating text at the given cell.
@@ -32,6 +35,17 @@ func (g *Game) spawnFloater(x, y int, text string, color sdl.Color) {
 		x:     float64(x) + 0.25,
 		y:     float64(y) + 0.25,
 		life:  floaterLife,
+	})
+}
+
+// spawnMonsterFloater adds a floating text anchored above a monster so it
+// stays over the monster even if the monster moves during the same turn.
+func (g *Game) spawnMonsterFloater(m *monster, text string, color sdl.Color) {
+	g.floaters = append(g.floaters, &floater{
+		text:   text,
+		color:  color,
+		anchor: m,
+		life:   floaterLife,
 	})
 }
 
@@ -58,8 +72,12 @@ func (g *Game) drawFloater(f *floater) error {
 		t = 1
 	}
 
-	x := f.x
-	y := f.y - floaterRise*t
+	x, y := f.x, f.y
+	if f.anchor != nil {
+		ax, ay := f.anchor.renderPosition()
+		x, y = ax+0.25, ay+0.25
+	}
+	y -= floaterRise * t
 	alpha := uint8(255 * (1 - t))
 
 	dest := sdl.Rect{
