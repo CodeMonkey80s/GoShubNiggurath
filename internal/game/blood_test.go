@@ -81,6 +81,49 @@ func TestKilledMonsterLeavesCorpseAndBloodCross(t *testing.T) {
 	}
 }
 
+func TestBloodDisabledSkipsSplashesAndBloodiedState(t *testing.T) {
+	player := &Player{X: 2, Y: 2, HP: 1}
+	g := newBloodTestGame(t, player)
+	g.bloodDisabled = true
+	g.turn = 1
+
+	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 2, Speed: 100}, 3, 2)
+	g.attackMonster(m)
+	if m.hp != 1 {
+		t.Fatalf("hp = %d, want 1", m.hp)
+	}
+	if m.bloodiedUntil != 0 || g.isBloodied(m.bloodiedUntil) {
+		t.Fatal("monster should not be bloodied when blood is disabled")
+	}
+	if g.isBloody(3, 2) {
+		t.Fatal("monster tile was bloodied when blood is disabled")
+	}
+
+	g.attackMonster(m)
+	if !g.hasCorpse(3, 2) {
+		t.Fatal("dead monster should still leave a corpse")
+	}
+	if g.isBloody(3, 2) {
+		t.Fatal("corpse tile was bloodied when blood is disabled")
+	}
+	for _, d := range defaultBloodSplashDirections {
+		if g.isBloody(3+d.x, 2+d.y) {
+			t.Fatalf("neighbour (%d, %d) was bloodied when blood is disabled", 3+d.x, 2+d.y)
+		}
+	}
+
+	g.attackPlayer()
+	if player.HP != 0 {
+		t.Fatalf("player HP = %d, want 0", player.HP)
+	}
+	if player.bloodiedUntil != 0 || g.isBloodied(player.bloodiedUntil) {
+		t.Fatal("player should not be bloodied when blood is disabled")
+	}
+	if g.isBloody(2, 2) {
+		t.Fatal("player tile was bloodied when blood is disabled")
+	}
+}
+
 func TestBloodSplashEmptyDisablesNeighbours(t *testing.T) {
 	offsets, invalid := parseBloodSplash("")
 	if len(invalid) != 0 || offsets == nil || len(offsets) != 0 {

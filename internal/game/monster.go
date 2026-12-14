@@ -109,7 +109,9 @@ func (g *Game) attackMonster(m *monster) {
 	case m.hp == 1:
 		// Player attacks resolve before advanceTurn increments g.turn, so the
 		// hit belongs to the upcoming turn.
-		m.bloodiedUntil = g.turn + 1 + bloodiedTurns
+		if !g.bloodDisabled {
+			m.bloodiedUntil = g.turn + 1 + bloodiedTurns
+		}
 		g.splashBlood(m.x, m.y)
 	}
 }

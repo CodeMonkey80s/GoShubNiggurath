@@ -43,6 +43,9 @@ player_color = "#7b2cbf"
 
 # Blood colors. Bright is used for bloodied entities, blood splatter glyphs and
 # corpses; dim is used as the background of bloodied tiles.
+# Set blood_enabled = false to disable tile splashes and bloodied entities;
+# corpses still render in bright red.
+blood_enabled = false
 blood_bright = "#880000"
 blood_dim = "#220000"
 

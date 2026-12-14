@@ -22,8 +22,12 @@ var (
 )
 
 // isBloodied reports whether an entity whose bloodied timer expires at
-// untilTurn is still bright red on the current game turn.
+// untilTurn is still bright red on the current game turn. Bloodied entities
+// are disabled when blood splashing is turned off.
 func (g *Game) isBloodied(untilTurn int) bool {
+	if g.bloodDisabled {
+		return false
+	}
 	return g.turn < untilTurn
 }
 
@@ -50,8 +54,12 @@ func (g *Game) isBloody(x, y int) bool {
 	return g.bloody[pos{x: x, y: y}]
 }
 
-// splashBlood permanently marks an in-bounds tile as bloody.
+// splashBlood permanently marks an in-bounds tile as bloody. It is a no-op
+// when blood splashing is disabled.
 func (g *Game) splashBlood(x, y int) {
+	if g.bloodDisabled {
+		return
+	}
 	if _, ok := g.tileAt(x, y); !ok {
 		return
 	}
@@ -116,10 +124,25 @@ func (g *Game) bloodSplashOffsets() []pos {
 // splashBloodCross splashes blood on (x, y) and the configured cardinal
 // neighbours around it.
 func (g *Game) splashBloodCross(x, y int) {
+	if g.bloodDisabled {
+		return
+	}
 	g.splashBlood(x, y)
 	for _, d := range g.bloodSplashOffsets() {
 		g.splashBlood(x+d.x, y+d.y)
 	}
+}
+
+// corpseBackgroundColor returns the background for a corpse tile: dim blood
+// normally, or the tile's normal background when blood is disabled.
+func (g *Game) corpseBackgroundColor(x, y int) sdl.Color {
+	if !g.bloodDisabled {
+		return g.bloodDimColor()
+	}
+	if tile, ok := g.tileAt(x, y); ok {
+		return g.tileColor(tile.Bg, colorBlack)
+	}
+	return colorBlack
 }
 
 // placeCorpse marks an in-bounds tile as holding a monster corpse.

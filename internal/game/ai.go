@@ -71,7 +71,9 @@ func (g *Game) actMonster(m *monster) {
 // scene.
 func (g *Game) attackPlayer() {
 	g.player.HP--
-	g.player.bloodiedUntil = g.turn + bloodiedTurns
+	if !g.bloodDisabled {
+		g.player.bloodiedUntil = g.turn + bloodiedTurns
+	}
 	g.splashBlood(g.player.X, g.player.Y)
 	g.spawnFloater(g.player.X, g.player.Y, "1", g.bloodBrightColor())
 	if g.player.HP <= 0 {

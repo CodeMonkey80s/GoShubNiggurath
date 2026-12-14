@@ -42,14 +42,15 @@ type Game struct {
 	bloody  map[pos]bool
 	corpses map[pos]bool
 
-	window      *sdl.Window
-	renderer    *sdl.Renderer
-	font        *Font
-	overlay     *sdl.Texture
-	playerColor sdl.Color
-	bloodBright sdl.Color
-	bloodDim    sdl.Color
-	bloodSplash []pos
+	window        *sdl.Window
+	renderer      *sdl.Renderer
+	font          *Font
+	overlay       *sdl.Texture
+	playerColor   sdl.Color
+	bloodBright   sdl.Color
+	bloodDim      sdl.Color
+	bloodSplash   []pos
+	bloodDisabled bool
 
 	scene       scene
 	overlayTint sdl.Color
@@ -124,6 +125,10 @@ func logConfig(logger *slog.Logger, cfg *config.Config) {
 	if cfg.BloodSplash != nil {
 		bloodSplash = *cfg.BloodSplash
 	}
+	bloodEnabled := true
+	if cfg.BloodEnabled != nil {
+		bloodEnabled = *cfg.BloodEnabled
+	}
 
 	logger.Info("configuration loaded",
 		slog.Group("resolution",
@@ -148,6 +153,7 @@ func logConfig(logger *slog.Logger, cfg *config.Config) {
 			"action", cfg.ThemeAction,
 			"action_shade", cfg.ThemeActionShade,
 			"player_color", cfg.PlayerColor,
+			"blood_enabled", bloodEnabled,
 			"blood_bright", cfg.BloodBright,
 			"blood_dim", cfg.BloodDim,
 			"blood_splash", bloodSplash,
@@ -214,6 +220,10 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		} else {
 			g.bloodDim = c
 		}
+	}
+
+	if cfg.BloodEnabled != nil && !*cfg.BloodEnabled {
+		g.bloodDisabled = true
 	}
 
 	if cfg.BloodSplash != nil {
@@ -483,7 +493,7 @@ func (g *Game) render() error {
 	}
 
 	for p := range g.corpses {
-		if err := g.drawGlyph(p.x, p.y, corpseGlyph, g.bloodBrightColor(), g.bloodDimColor()); err != nil {
+		if err := g.drawGlyph(p.x, p.y, corpseGlyph, g.bloodBrightColor(), g.corpseBackgroundColor(p.x, p.y)); err != nil {
 			return err
 		}
 	}
