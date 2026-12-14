@@ -14,7 +14,7 @@ func TestTurnMeterChartSchedule(t *testing.T) {
 	slow := newTurnMeter(50)
 
 	got := [3][]int{}
-	for turn := 0; turn < 4; turn++ {
+	for range 4 {
 		fast.advance()
 		normal.advance()
 		slow.advance()

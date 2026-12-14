@@ -74,7 +74,7 @@ func (g *Game) drawHUD() error {
 // order.
 func (g *Game) enabledAbilities() []int {
 	ids := make([]int, 0, abilityCount)
-	for id := 0; id < abilityCount; id++ {
+	for id := range abilityCount {
 		if g.player.Abilities[id] {
 			ids = append(ids, id)
 		}
@@ -135,7 +135,7 @@ func (g *Game) drawVitalsBar(x, row float64, current, max int, fromRight bool, b
 		current = max
 	}
 
-	for i := 0; i < max; i++ {
+	for i := range max {
 		if err := g.blitGlyphAt(x+float64(i), row, hudPointGlyph, shadow); err != nil {
 			return err
 		}

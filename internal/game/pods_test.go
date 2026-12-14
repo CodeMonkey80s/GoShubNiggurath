@@ -9,8 +9,6 @@ import (
 	"lab47v1/internal/config"
 )
 
-func floatPtr(f float64) *float64 { return &f }
-
 // testMonsters loads a small monster set for spawn tests.
 func testMonsters(t *testing.T) *config.MonsterSet {
 	t.Helper()
@@ -153,7 +151,7 @@ func TestTickPodsSpawnsMonster(t *testing.T) {
 		Glyph:    "0",
 		Monsters: []string{"Bloater"},
 		Total:    1,
-		Trigger:  &config.Trigger{Chance: floatPtr(1.0)},
+		Trigger:  &config.Trigger{Chance: new(1.0)},
 	}})
 
 	g.advanceTurn()
@@ -175,7 +173,7 @@ func TestTickPodsCooldown(t *testing.T) {
 	g := newPodTestGame(t, []config.PodRule{{
 		Glyph:    "0",
 		Monsters: []string{"Bloater"},
-		Trigger:  &config.Trigger{Chance: floatPtr(1.0), Cooldown: 2},
+		Trigger:  &config.Trigger{Chance: new(1.0), Cooldown: 2},
 	}})
 
 	g.advanceTurn() // turn 1: spawns

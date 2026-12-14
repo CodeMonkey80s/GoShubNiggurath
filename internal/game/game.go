@@ -361,10 +361,7 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 func computeScale(cfg *config.Config) int32 {
 	scaleX := cfg.ResolutionWidth / (viewportCols * glyphWidth)
 	scaleY := cfg.ResolutionHeight / (viewportRows * glyphHeight)
-	scale := scaleX
-	if scaleY < scale {
-		scale = scaleY
-	}
+	scale := min(scaleY, scaleX)
 	if scale < 1 {
 		scale = 1
 	}

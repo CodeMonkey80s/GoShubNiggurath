@@ -8,7 +8,7 @@ import (
 
 func TestGenerateNamePrefix(t *testing.T) {
 	r := rand.New(rand.NewSource(1))
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		name := GenerateName(r)
 		if !strings.HasPrefix(name, "Shub-") {
 			t.Fatalf("name = %q, want prefix %q", name, "Shub-")

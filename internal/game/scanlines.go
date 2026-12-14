@@ -33,13 +33,13 @@ func createGlassOverlay(renderer *sdl.Renderer, w, h int32, tint sdl.Color, vign
 	pixels := make([]byte, int(w)*int(h)*4)
 	scan := float64(tint.A) / 255.0
 
-	for y := int32(0); y < h; y++ {
+	for y := range h {
 		rowScan := 0.0
 		if y%3 == 0 {
 			rowScan = scan
 		}
 		dy := (float64(y) - float64(h)/2) / (float64(h) / 2)
-		for x := int32(0); x < w; x++ {
+		for x := range w {
 			alpha := rowScan
 			if vignette {
 				dx := (float64(x) - float64(w)/2) / (float64(w) / 2)

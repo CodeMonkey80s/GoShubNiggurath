@@ -100,7 +100,7 @@ func TestNewPlayerEnabledAbilities(t *testing.T) {
 		t.Fatalf("NewPlayer: %v", err)
 	}
 
-	for id := 0; id < abilityCount; id++ {
+	for id := range abilityCount {
 		want := id == abilityMutate || id == abilityPrey || id == abilityTeleport || id == abilityRegenerate
 		if p.Abilities[id] != want {
 			t.Errorf("ability %d enabled = %v, want %v", id, p.Abilities[id], want)

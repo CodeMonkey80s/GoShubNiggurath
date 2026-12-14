@@ -54,13 +54,13 @@ func loadFont(renderer *sdl.Renderer, path string, scale int32) (*Font, error) {
 		return nil, fmt.Errorf("locking font surface: %w", err)
 	}
 	src := rgba.Pixels()
-	for y := 0; y < srcH; y++ {
-		for x := 0; x < srcW; x++ {
+	for y := range srcH {
+		for x := range srcW {
 			// ARGB8888 is stored B,G,R,A in memory on little-endian.
 			// The font is grayscale, so any channel indicates the glyph.
 			opaque := src[(y*srcW+x)*4+2] > 0
-			for dy := 0; dy < s; dy++ {
-				for dx := 0; dx < s; dx++ {
+			for dy := range s {
+				for dx := range s {
 					di := ((y*s+dy)*dstW + (x*s + dx)) * 4
 					if opaque {
 						pixels[di+0] = 255 // B

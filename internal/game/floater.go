@@ -27,10 +27,7 @@ func indicatorFontScale(baseScale int32, size float64) int32 {
 	if size > 1 {
 		size = 1
 	}
-	scale := int32(math.Round(float64(baseScale) * size))
-	if scale < 1 {
-		scale = 1
-	}
+	scale := max(int32(math.Round(float64(baseScale)*size)), 1)
 	if scale > baseScale {
 		scale = baseScale
 	}

@@ -352,10 +352,7 @@ func (g *Game) regeneratePlayer() {
 		g.advanceTurn()
 		return
 	}
-	healed := g.player.MaxHP - g.player.HP
-	if healed < 0 {
-		healed = 0
-	}
+	healed := max(g.player.MaxHP-g.player.HP, 0)
 	g.player.AP -= cost
 	g.player.HP = g.player.MaxHP
 	g.player.healFor = healFlashDuration
