@@ -32,6 +32,8 @@ type Config struct {
 	ThemePrimaryShade   string `toml:"theme_primary_shade"`
 	ThemeSecondary      string `toml:"theme_secondary"`
 	ThemeSecondaryShade string `toml:"theme_secondary_shade"`
+	ThemeTetrary        string `toml:"theme_tetrary"`
+	ThemeTetraryShade   string `toml:"theme_tetrary_shade"`
 
 	ThemeHealth       string `toml:"theme_health"`
 	ThemeHealthShade  string `toml:"theme_health_shade"`

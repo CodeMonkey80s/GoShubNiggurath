@@ -2,7 +2,6 @@ package game
 
 import (
 	"math"
-	"unicode/utf8"
 
 	"github.com/veandco/go-sdl2/sdl"
 )
@@ -19,9 +18,6 @@ const (
 	sceneDeath
 	sceneWin
 )
-
-// colorWin is the green used for the win screen text.
-var colorWin = sdl.Color{R: 0, G: 255, B: 0, A: 255}
 
 // defaultOverlayTint is used when overlay_tint is not set: 70% black.
 var defaultOverlayTint = sdl.Color{R: 0, G: 0, B: 0, A: 179}
@@ -75,8 +71,7 @@ func (g *Game) drawTitleScreen() error {
 	if err := g.drawSceneTint(); err != nil {
 		return err
 	}
-	//s := fmt.Sprintf("{theme_primary}Lab47{theme_primary_shade}:{theme_secondary_shade}%s", g.player.Name)
-	return g.drawRichText("{theme_secondary_shade}────────────────────[ {theme_primary}Lab{theme_primary_shade}47{theme_secondary_shade} ]────────────────────")
+	return g.drawRichText("{theme_tetrary_shade}────────────────────[ {theme_primary}Lab{theme_primary_shade}47{theme_tetrary_shade} ]────────────────────")
 }
 
 // drawDeathScreen renders the black tint overlay and the colored death text
@@ -85,7 +80,7 @@ func (g *Game) drawDeathScreen() error {
 	if err := g.drawSceneTint(); err != nil {
 		return err
 	}
-	return g.drawRichText("{theme_primary}Disconnected{theme_secondary}_")
+	return g.drawRichText("{theme_primary}Died{theme_secondary}_")
 }
 
 // drawWinScreen renders the tint overlay and the green escaped text over the
@@ -94,9 +89,7 @@ func (g *Game) drawWinScreen() error {
 	if err := g.drawSceneTint(); err != nil {
 		return err
 	}
-	const text = "escaped_"
-	x := float64(viewportCols-utf8.RuneCountInString(text)) / 2
-	return g.drawText(text, x, colorWin)
+	return g.drawRichText("{theme_primary}Escaped{theme_secondary}_")
 }
 
 // drawSceneTint fills the whole logical surface with the configured overlay

@@ -32,7 +32,7 @@ grid = [
 
 [elevators]
 "<" = "-"
-">" = "drowned-corridor"
+">" = "win"
 
 # Each [[pods]] block is one spawner rule. Pod cells ("0" tiles) not matched
 # by any block never spawn anything.

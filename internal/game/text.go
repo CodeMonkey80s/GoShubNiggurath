@@ -16,6 +16,8 @@ const (
 	themePrimaryShade   = "theme_primary_shade"
 	themeSecondary      = "theme_secondary"
 	themeSecondaryShade = "theme_secondary_shade"
+	themeTetrary        = "theme_tetrary"
+	themeTetraryShade   = "theme_tetrary_shade"
 
 	themeHealth       = "theme_health"
 	themeHealthShade  = "theme_health_shade"
@@ -33,6 +35,8 @@ var (
 	colorGrey          = sdl.Color{R: 128, G: 128, B: 128, A: 255}
 	colorOrange        = sdl.Color{R: 255, G: 127, B: 0, A: 255}
 	colorBloodRed      = sdl.Color{R: 138, G: 7, B: 7, A: 255}
+	colorTetrary       = sdl.Color{R: 68, G: 68, B: 68, A: 255}
+	colorTetraryShade  = sdl.Color{R: 17, G: 17, B: 17, A: 255}
 	colorBrightBlood   = sdl.Color{R: 255, G: 48, B: 48, A: 255}
 	colorShadowBlood   = sdl.Color{R: 90, G: 13, B: 13, A: 255}
 	colorBrightAbility = sdl.Color{R: 255, G: 238, B: 238, A: 255}
@@ -49,6 +53,8 @@ func buildThemeColors(cfg *config.Config, logger *slog.Logger) map[string]sdl.Co
 		themePrimaryShade:   themeColor(cfg.ThemePrimaryShade, colorGrey, themePrimaryShade, logger),
 		themeSecondary:      themeColor(cfg.ThemeSecondary, colorOrange, themeSecondary, logger),
 		themeSecondaryShade: themeColor(cfg.ThemeSecondaryShade, colorBloodRed, themeSecondaryShade, logger),
+		themeTetrary:        themeColor(cfg.ThemeTetrary, colorTetrary, themeTetrary, logger),
+		themeTetraryShade:   themeColor(cfg.ThemeTetraryShade, colorTetraryShade, themeTetraryShade, logger),
 		themeHealth:         themeColor(cfg.ThemeHealth, colorBrightBlood, themeHealth, logger),
 		themeHealthShade:    themeColor(cfg.ThemeHealthShade, colorShadowBlood, themeHealthShade, logger),
 		themeAbility:        themeColor(cfg.ThemeAbility, colorBrightAbility, themeAbility, logger),

@@ -26,7 +26,9 @@ map_path = "world/maps/drowned-office.toml"
 theme_primary 			= "#ffffff"  # white      - body text
 theme_primary_shade 	= "#888888"  # grey       - ":" separator
 theme_secondary 		= "#ff3030"  # orange     - title accent
-theme_secondary_shade 	= "#111111"  # blood red  - death accent
+theme_secondary_shade 	= "#440000"  # blood red  - death accent
+theme_tetrary 			= "#444444"  
+theme_tetrary_shade 	= "#111111"  
 
 # HUD. Health and action points are drawn as squares: the bright color fills
 # the current points and the shadowy color fills the maximum points behind

@@ -7,14 +7,14 @@ fg = "#6a994e"
 
 [monster."F"]
 name = "Mindflyer"
-dmg = 2
-hp = 2
+dmg = 1
+hp = 1
 speed = 200
-fg = "#480ca8"
+fg = "#f15bb5"
 
 [monster."C"]
 name = "Caustic"
 dmg = 1
 hp = 1
 speed = 100
-fg = "#007200"
+fg = "#00b4d8"

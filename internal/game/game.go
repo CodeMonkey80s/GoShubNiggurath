@@ -151,6 +151,8 @@ func logConfig(logger *slog.Logger, cfg *config.Config) {
 			"primary_shade", cfg.ThemePrimaryShade,
 			"secondary", cfg.ThemeSecondary,
 			"secondary_shade", cfg.ThemeSecondaryShade,
+			"tetrary", cfg.ThemeTetrary,
+			"tetrary_shade", cfg.ThemeTetraryShade,
 			"health", cfg.ThemeHealth,
 			"health_shade", cfg.ThemeHealthShade,
 			"ability", cfg.ThemeAbility,
@@ -533,6 +535,14 @@ func (g *Game) render() error {
 		}
 	}
 
+	// Draw the HUD before prey vision's tint so it is dimmed along with the
+	// rest of the scene.
+	if g.scene == scenePlaying {
+		if err := g.drawHUD(); err != nil {
+			return err
+		}
+	}
+
 	// Prey vision dims the whole scene like the title and death screens, then
 	// redraws monsters above the tint as health numbers.
 	if g.preyVision {
@@ -549,10 +559,6 @@ func (g *Game) render() error {
 	switch g.scene {
 	case sceneTitle:
 		if err := g.drawTitleScreen(); err != nil {
-			return err
-		}
-	case scenePlaying:
-		if err := g.drawHUD(); err != nil {
 			return err
 		}
 	case sceneDeath:
