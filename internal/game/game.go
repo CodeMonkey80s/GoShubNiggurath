@@ -42,9 +42,8 @@ type Game struct {
 	bloody  map[pos]bool
 	corpses map[pos]bool
 
-	// Teleport target marked with t, if any.
-	teleportTarget    pos
-	hasTeleportTarget bool
+	// visited marks cells the player has stood on, used as teleport targets.
+	visited map[pos]bool
 
 	window        *sdl.Window
 	renderer      *sdl.Renderer
@@ -207,8 +206,10 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		monsterPos:  make(map[pos]*monster),
 		bloody:      make(map[pos]bool),
 		corpses:     make(map[pos]bool),
+		visited:     make(map[pos]bool),
 		scene:       sceneTitle,
 	}
+	g.visit(player.X, player.Y)
 
 	g.bloodBright = colorBloodyRed
 	if cfg.BloodBright != "" {
@@ -525,10 +526,6 @@ func (g *Game) render() error {
 		}
 	}
 
-	if err := g.drawTeleportTarget(); err != nil {
-		return err
-	}
-
 	if err := g.drawPlayer(); err != nil {
 		return err
 	}
@@ -630,33 +627,6 @@ func (g *Game) drawPlayer() error {
 	}
 
 	return g.blitGlyphAlpha(dest, g.player.Glyph, color, g.player.renderAlpha())
-}
-
-// teleportTargetTint is a subtle yellow illumination drawn over the tile
-// marked for teleport.
-var teleportTargetTint = sdl.Color{R: 230, G: 210, B: 70, A: 64}
-
-// drawTeleportTarget illuminates the marked teleport target cell.
-func (g *Game) drawTeleportTarget() error {
-	if !g.hasTeleportTarget {
-		return nil
-	}
-	dest := sdl.Rect{
-		X: int32(g.teleportTarget.x) * g.font.cellWidth,
-		Y: int32(g.teleportTarget.y) * g.font.cellHeight,
-		W: g.font.cellWidth,
-		H: g.font.cellHeight,
-	}
-	if err := g.renderer.SetDrawBlendMode(sdl.BLENDMODE_BLEND); err != nil {
-		return err
-	}
-	if err := g.renderer.SetDrawColor(teleportTargetTint.R, teleportTargetTint.G, teleportTargetTint.B, teleportTargetTint.A); err != nil {
-		return err
-	}
-	if err := g.renderer.FillRect(&dest); err != nil {
-		return err
-	}
-	return g.renderer.SetDrawBlendMode(sdl.BLENDMODE_NONE)
 }
 
 func (g *Game) drawGlyph(col, row int, glyph rune, fg, bg sdl.Color) error {

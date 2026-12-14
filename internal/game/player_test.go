@@ -2,6 +2,7 @@ package game
 
 import (
 	"math"
+	"math/rand"
 	"os"
 	"path/filepath"
 	"strings"
@@ -423,57 +424,17 @@ func TestConsumePlayerIgnoredDuringSlide(t *testing.T) {
 	}
 }
 
-func TestTeleportPlayerMarksCurrentTileForFree(t *testing.T) {
+func TestTeleportPlayerTeleportsToVisitedTileAndFades(t *testing.T) {
 	g := &Game{
-		player: &Player{
-			X: 2, Y: 1, AP: 3, MaxAP: 3,
-			Abilities: [abilityCount]bool{abilityTeleport: true},
-			speed:     moveDuration, bumpSpeed: bumpDuration,
-			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
-		},
-	}
-
-	g.teleportPlayer()
-	if !g.hasTeleportTarget || g.teleportTarget != (pos{x: 2, y: 1}) {
-		t.Fatalf("target = (%d, %d) set=%v, want (2, 1) set=true",
-			g.teleportTarget.x, g.teleportTarget.y, g.hasTeleportTarget)
-	}
-	if g.player.AP != 3 || g.turn != 0 || g.player.teleporting {
-		t.Fatalf("marking changed state: AP=%d turn=%d teleporting=%v",
-			g.player.AP, g.turn, g.player.teleporting)
-	}
-}
-
-func TestTeleportPlayerOnMarkedTileIsNoop(t *testing.T) {
-	g := &Game{
-		player: &Player{
-			X: 2, Y: 1, AP: 3, MaxAP: 3,
-			Abilities: [abilityCount]bool{abilityTeleport: true},
-			speed:     moveDuration, bumpSpeed: bumpDuration,
-			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
-		},
-		teleportTarget:    pos{x: 2, y: 1},
-		hasTeleportTarget: true,
-	}
-
-	g.teleportPlayer()
-	if g.player.X != 2 || g.player.Y != 1 || g.player.AP != 3 || g.turn != 0 ||
-		g.player.teleporting || !g.hasTeleportTarget {
-		t.Fatalf("standing on target was not a no-op: pos=(%d,%d) AP=%d turn=%d teleporting=%v target=%v",
-			g.player.X, g.player.Y, g.player.AP, g.turn, g.player.teleporting, g.hasTeleportTarget)
-	}
-}
-
-func TestTeleportPlayerTeleportsAndFades(t *testing.T) {
-	g := &Game{
+		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		rng:     rand.New(rand.NewSource(1)),
+		visited: map[pos]bool{{x: 3, y: 1}: true},
 		player: &Player{
 			X: 1, Y: 1, AP: 3, MaxAP: 3,
 			Abilities: [abilityCount]bool{abilityTeleport: true},
 			speed:     moveDuration, bumpSpeed: bumpDuration,
 			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
 		},
-		teleportTarget:    pos{x: 3, y: 1},
-		hasTeleportTarget: true,
 	}
 
 	g.teleportPlayer()
@@ -485,9 +446,6 @@ func TestTeleportPlayerTeleportsAndFades(t *testing.T) {
 	}
 	if !g.player.teleporting {
 		t.Fatal("teleport fade was not started")
-	}
-	if g.hasTeleportTarget {
-		t.Fatal("teleport target was not reset")
 	}
 	if g.player.energy.amount != energyPerAction {
 		t.Fatalf("energy = %d, want %d", g.player.energy.amount, energyPerAction)
@@ -533,25 +491,74 @@ func TestTeleportPlayerTeleportsAndFades(t *testing.T) {
 	}
 }
 
+func TestTeleportPlayerSelectsPreviouslyVisitedTilePseudoRandomly(t *testing.T) {
+	g := &Game{
+		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		rng:     rand.New(rand.NewSource(1)),
+		visited: map[pos]bool{
+			{x: 1, y: 1}: true,
+			{x: 2, y: 1}: true,
+			{x: 3, y: 1}: true,
+		},
+		player: &Player{
+			X: 2, Y: 1, AP: 3, MaxAP: 3,
+			Abilities: [abilityCount]bool{abilityTeleport: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+
+	got, ok := g.randomVisitedTile(pos{x: 2, y: 1})
+	if !ok || (got != (pos{x: 1, y: 1}) && got != (pos{x: 3, y: 1})) {
+		t.Fatalf("randomVisitedTile = (%d, %d) ok=%v, want visited tile other than (2, 1)",
+			got.x, got.y, ok)
+	}
+}
+
+func TestTeleportPlayerWithNoOtherVisitedTileIsNoop(t *testing.T) {
+	g := &Game{
+		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		rng:     rand.New(rand.NewSource(1)),
+		visited: map[pos]bool{{x: 2, y: 1}: true},
+		player: &Player{
+			X: 2, Y: 1, AP: 3, MaxAP: 3,
+			Abilities: [abilityCount]bool{abilityTeleport: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+
+	g.teleportPlayer()
+	if g.player.X != 2 || g.player.Y != 1 || g.player.AP != 3 || g.turn != 0 ||
+		g.player.teleporting {
+		t.Fatalf("teleported with no other visited tile: pos=(%d,%d) AP=%d turn=%d teleporting=%v",
+			g.player.X, g.player.Y, g.player.AP, g.turn, g.player.teleporting)
+	}
+}
+
 func TestTeleportPlayerRequiresAPAndEnabledAbility(t *testing.T) {
 	g := &Game{
+		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		rng:     rand.New(rand.NewSource(1)),
+		visited: map[pos]bool{{x: 3, y: 1}: true},
 		player: &Player{
 			X: 1, Y: 1, AP: 1, MaxAP: 3,
 			Abilities: [abilityCount]bool{abilityTeleport: true},
 			speed:     moveDuration, bumpSpeed: bumpDuration,
 			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
 		},
-		teleportTarget:    pos{x: 3, y: 1},
-		hasTeleportTarget: true,
 	}
 
 	g.teleportPlayer()
-	if g.player.X != 1 || g.player.Y != 1 || g.player.AP != 1 || g.turn != 0 || !g.hasTeleportTarget {
-		t.Fatalf("teleported without AP: pos=(%d,%d) AP=%d turn=%d target=%v",
-			g.player.X, g.player.Y, g.player.AP, g.turn, g.hasTeleportTarget)
+	if g.player.X != 1 || g.player.Y != 1 || g.player.AP != 1 || g.turn != 0 || g.player.teleporting {
+		t.Fatalf("teleported without AP: pos=(%d,%d) AP=%d turn=%d teleporting=%v",
+			g.player.X, g.player.Y, g.player.AP, g.turn, g.player.teleporting)
 	}
 
 	disabled := &Game{
+		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		rng:     rand.New(rand.NewSource(1)),
+		visited: map[pos]bool{{x: 3, y: 1}: true},
 		player: &Player{
 			X: 1, Y: 1, AP: 3, MaxAP: 3,
 			speed: moveDuration, bumpSpeed: bumpDuration,
@@ -559,24 +566,25 @@ func TestTeleportPlayerRequiresAPAndEnabledAbility(t *testing.T) {
 		},
 	}
 	disabled.teleportPlayer()
-	if disabled.hasTeleportTarget {
-		t.Fatal("disabled teleport marked a target")
+	if disabled.player.X != 1 || disabled.player.Y != 1 || disabled.player.AP != 3 || disabled.turn != 0 {
+		t.Fatalf("disabled teleport changed state: pos=(%d,%d) AP=%d turn=%d",
+			disabled.player.X, disabled.player.Y, disabled.player.AP, disabled.turn)
 	}
 }
 
 func TestTeleportPlayerKillsMonsterAtTarget(t *testing.T) {
 	g := &Game{
-		tiles:   testTiles(t),
-		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		tiles:      testTiles(t),
+		gameMap:    &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		rng:        rand.New(rand.NewSource(1)),
+		visited:    map[pos]bool{{x: 3, y: 1}: true},
+		monsterPos: make(map[pos]*monster),
 		player: &Player{
 			X: 1, Y: 1, AP: 3, MaxAP: 3,
 			Abilities: [abilityCount]bool{abilityTeleport: true},
 			speed:     moveDuration, bumpSpeed: bumpDuration,
 			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
 		},
-		monsterPos:        make(map[pos]*monster),
-		teleportTarget:    pos{x: 3, y: 1},
-		hasTeleportTarget: true,
 	}
 	m := g.spawnMonster(config.Monster{Glyph: "m", HP: 5}, 3, 1)
 
@@ -605,13 +613,17 @@ func TestMovePlayer(t *testing.T) {
 				"#####",
 			},
 		},
-		player: &Player{X: 2, Y: 1, speed: moveDuration, energy: turnMeter{speed: playerSpeed, amount: energyPerAction}},
+		player:  &Player{X: 2, Y: 1, speed: moveDuration, energy: turnMeter{speed: playerSpeed, amount: energyPerAction}},
+		visited: map[pos]bool{{x: 2, y: 1}: true},
 	}
 
 	g.movePlayer(-1, 0)
 	g.player.update(moveDuration)
 	if g.player.X != 1 || g.player.Y != 1 {
 		t.Fatalf("after walking left: (%d, %d), want (1, 1)", g.player.X, g.player.Y)
+	}
+	if !g.visited[pos{x: 1, y: 1}] {
+		t.Fatal("walked-onto tile was not marked visited")
 	}
 
 	// Walls and the map border must block movement.

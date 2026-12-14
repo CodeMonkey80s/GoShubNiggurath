@@ -1,6 +1,7 @@
 package game
 
 import (
+	"math/rand"
 	"testing"
 
 	"github.com/veandco/go-sdl2/sdl"
@@ -119,9 +120,12 @@ func TestScenePlayingSpaceExitsPreyVisionWithoutConsumingCorpse(t *testing.T) {
 	}
 }
 
-func TestScenePlayingTeleportKeyMarksTarget(t *testing.T) {
+func TestScenePlayingTeleportKeyTeleportsImmediately(t *testing.T) {
 	g := &Game{
-		scene: scenePlaying,
+		scene:   scenePlaying,
+		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		rng:     rand.New(rand.NewSource(1)),
+		visited: map[pos]bool{{x: 3, y: 1}: true},
 		player: &Player{
 			X: 2, Y: 1, AP: 3, MaxAP: 3,
 			Abilities: [abilityCount]bool{abilityTeleport: true},
@@ -133,9 +137,9 @@ func TestScenePlayingTeleportKeyMarksTarget(t *testing.T) {
 	if g.handleKey(sdl.K_t) {
 		t.Fatal("t during play reported quit")
 	}
-	if !g.hasTeleportTarget || g.teleportTarget != (pos{x: 2, y: 1}) || g.turn != 0 {
-		t.Fatalf("t did not mark target: target=(%d,%d) set=%v turn=%d",
-			g.teleportTarget.x, g.teleportTarget.y, g.hasTeleportTarget, g.turn)
+	if g.player.X != 3 || g.player.Y != 1 || g.player.AP != 1 || g.turn != 1 {
+		t.Fatalf("t did not teleport: pos=(%d,%d) AP=%d turn=%d",
+			g.player.X, g.player.Y, g.player.AP, g.turn)
 	}
 }
 

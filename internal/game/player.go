@@ -379,11 +379,38 @@ func (g *Game) consumePlayer() {
 	g.waitPlayer()
 }
 
-// teleportPlayer handles the Teleport ability. The first press marks the
-// player's current tile as the target for free. A second press teleports the
-// player back to that tile, spending the ability's AP cost and one turn,
-// killing any monster on the destination, and clearing the target. Pressing t
-// while already standing on the target is a no-op.
+// visit marks a tile as visited so it can be selected as a teleport target.
+func (g *Game) visit(x, y int) {
+	if g.visited == nil {
+		g.visited = make(map[pos]bool)
+	}
+	g.visited[pos{x: x, y: y}] = true
+}
+
+// randomVisitedTile picks a pseudo-random previously visited tile other than
+// from. It returns false when no such tile exists.
+func (g *Game) randomVisitedTile(from pos) (pos, bool) {
+	if g.rng == nil || g.gameMap == nil {
+		return pos{}, false
+	}
+	var cells []pos
+	for y, line := range g.gameMap.Grid {
+		for x := range []rune(line) {
+			p := pos{x: x, y: y}
+			if p != from && g.visited[p] {
+				cells = append(cells, p)
+			}
+		}
+	}
+	if len(cells) == 0 {
+		return pos{}, false
+	}
+	return cells[g.rng.Intn(len(cells))], true
+}
+
+// teleportPlayer handles the Teleport ability, immediately teleporting the
+// player to a pseudo-random previously visited tile. It spends the ability's
+// AP cost and one turn, and kills any monster on the destination.
 func (g *Game) teleportPlayer() {
 	if g.player.moving() || g.player.bumping || g.player.teleporting {
 		return
@@ -391,18 +418,13 @@ func (g *Game) teleportPlayer() {
 	if !g.player.Abilities[abilityTeleport] {
 		return
 	}
+	if !abilityAvailable(abilityTeleport, g.player.AP, g.player.MaxAP) {
+		return
+	}
 
 	current := pos{x: g.player.X, y: g.player.Y}
-	if !g.hasTeleportTarget {
-		g.teleportTarget = current
-		g.hasTeleportTarget = true
-		return
-	}
-	target := g.teleportTarget
-	if target == current {
-		return
-	}
-	if !abilityAvailable(abilityTeleport, g.player.AP, g.player.MaxAP) {
+	target, ok := g.randomVisitedTile(current)
+	if !ok {
 		return
 	}
 	if !g.player.energy.spend() {
@@ -418,8 +440,7 @@ func (g *Game) teleportPlayer() {
 	g.player.X, g.player.Y = target.x, target.y
 	g.player.teleportElapsed = 0
 	g.player.teleporting = true
-	g.hasTeleportTarget = false
-	g.teleportTarget = pos{}
+	g.visit(target.x, target.y)
 	g.advanceTurn()
 }
 
@@ -457,6 +478,7 @@ func (g *Game) movePlayer(dx, dy int) {
 			g.player.X, g.player.Y = x, y
 			g.player.elapsed = 0
 			g.player.animating = true
+			g.visit(x, y)
 		}
 	}
 
