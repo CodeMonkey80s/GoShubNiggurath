@@ -27,9 +27,33 @@ const (
 	// the HUD reads as partially drained from the first frame.
 	initialHP    = 3
 	initialMaxHP = 5
-	initialAP    = 2
+	initialAP    = 1
 	initialMaxAP = 3
 )
+
+// Ability numbers shown in the HUD, matching the keys in the design doc.
+const (
+	abilityMutate = iota
+	abilityStomp
+	abilityPrey
+	abilityTeleport
+	abilityBleat
+	abilityFrenzy
+	abilityRegenerate
+	abilityCount
+)
+
+// abilityCosts is the AP cost of each ability. Mutate (0) has no AP cost; it
+// is available only when AP is full, so its entry is zero here.
+var abilityCosts = [abilityCount]int{
+	abilityMutate:     0,
+	abilityStomp:      1,
+	abilityPrey:       1,
+	abilityTeleport:   2,
+	abilityBleat:      2,
+	abilityFrenzy:     2,
+	abilityRegenerate: 3,
+}
 
 // Player is the character controlled by the user.
 type Player struct {
@@ -41,6 +65,10 @@ type Player struct {
 	// are the caps they can never exceed.
 	HP, MaxHP int
 	AP, MaxAP int
+
+	// Abilities marks which ability numbers are enabled for the player,
+	// indexed by ability ID.
+	Abilities [abilityCount]bool
 
 	// Animation state. X/Y always hold the destination tile; the sprite is
 	// interpolated from (fromX, fromY) to (X, Y) over speed.
@@ -66,6 +94,10 @@ func NewPlayer(m *config.Map, seed int64) (*Player, error) {
 		Name: newName(seed), Glyph: '@',
 		HP: initialHP, MaxHP: initialMaxHP,
 		AP: initialAP, MaxAP: initialMaxAP,
+		Abilities: [abilityCount]bool{
+			abilityMutate: true,
+			abilityStomp:  true,
+		},
 		speed: moveDuration, bumpSpeed: bumpDuration,
 	}
 

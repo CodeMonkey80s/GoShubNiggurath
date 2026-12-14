@@ -33,16 +33,15 @@ type Config struct {
 	ThemeSecondary      string `toml:"theme_secondary"`
 	ThemeSecondaryShade string `toml:"theme_secondary_shade"`
 
-	ThemeHealth      string `toml:"theme_health"`
-	ThemeHealthShade string `toml:"theme_health_shade"`
-	ThemeAction      string `toml:"theme_action"`
-	ThemeActionShade string `toml:"theme_action_shade"`
+	ThemeHealth       string `toml:"theme_health"`
+	ThemeHealthShade  string `toml:"theme_health_shade"`
+	ThemeAbility      string `toml:"theme_ability"`
+	ThemeAbilityShade string `toml:"theme_ability_shade"`
+	ThemeAction       string `toml:"theme_action"`
+	ThemeActionShade  string `toml:"theme_action_shade"`
 
 	PlayerColor string `toml:"player_color"`
 
-	HudMode string `toml:"hud_mode"`
-
-	OptionHudCurrentOnly    bool `toml:"option_hud_current_only"`
 	OptionMapAlwaysExplored bool `toml:"option_map_always_explored"`
 	OptionMapAlwaysVisible  bool `toml:"option_map_always_visible"`
 }

@@ -17,24 +17,28 @@ const (
 	themeSecondary      = "theme_secondary"
 	themeSecondaryShade = "theme_secondary_shade"
 
-	themeHealth      = "theme_health"
-	themeHealthShade = "theme_health_shade"
-	themeAction      = "theme_action"
-	themeActionShade = "theme_action_shade"
+	themeHealth       = "theme_health"
+	themeHealthShade  = "theme_health_shade"
+	themeAbility      = "theme_ability"
+	themeAbilityShade = "theme_ability_shade"
+	themeAction       = "theme_action"
+	themeActionShade  = "theme_action_shade"
 )
 
 // Default theme colors, used when a theme_* value is empty or invalid. They
 // reproduce the original look: white body, grey separator, orange title
-// accent and blood-red death accent. Health and action bars add bright and
-// shadowy blood/blue shades for the HUD.
+// accent and blood-red death accent. Health, ability and action HUD elements
+// add bright and shadowy shades.
 var (
-	colorGrey        = sdl.Color{R: 128, G: 128, B: 128, A: 255}
-	colorOrange      = sdl.Color{R: 255, G: 127, B: 0, A: 255}
-	colorBloodRed    = sdl.Color{R: 138, G: 7, B: 7, A: 255}
-	colorBrightBlood = sdl.Color{R: 255, G: 48, B: 48, A: 255}
-	colorShadowBlood = sdl.Color{R: 90, G: 13, B: 13, A: 255}
-	colorBrightBlue  = sdl.Color{R: 51, G: 153, B: 255, A: 255}
-	colorShadowBlue  = sdl.Color{R: 13, G: 42, B: 90, A: 255}
+	colorGrey          = sdl.Color{R: 128, G: 128, B: 128, A: 255}
+	colorOrange        = sdl.Color{R: 255, G: 127, B: 0, A: 255}
+	colorBloodRed      = sdl.Color{R: 138, G: 7, B: 7, A: 255}
+	colorBrightBlood   = sdl.Color{R: 255, G: 48, B: 48, A: 255}
+	colorShadowBlood   = sdl.Color{R: 90, G: 13, B: 13, A: 255}
+	colorBrightAbility = sdl.Color{R: 255, G: 238, B: 238, A: 255}
+	colorShadowAbility = sdl.Color{R: 204, G: 187, B: 187, A: 255}
+	colorBrightBlue    = sdl.Color{R: 51, G: 153, B: 255, A: 255}
+	colorShadowBlue    = sdl.Color{R: 13, G: 42, B: 90, A: 255}
 )
 
 // buildThemeColors resolves the configured theme_* colors into an sdl.Color map
@@ -47,6 +51,8 @@ func buildThemeColors(cfg *config.Config, logger *slog.Logger) map[string]sdl.Co
 		themeSecondaryShade: themeColor(cfg.ThemeSecondaryShade, colorBloodRed, themeSecondaryShade, logger),
 		themeHealth:         themeColor(cfg.ThemeHealth, colorBrightBlood, themeHealth, logger),
 		themeHealthShade:    themeColor(cfg.ThemeHealthShade, colorShadowBlood, themeHealthShade, logger),
+		themeAbility:        themeColor(cfg.ThemeAbility, colorBrightAbility, themeAbility, logger),
+		themeAbilityShade:   themeColor(cfg.ThemeAbilityShade, colorShadowAbility, themeAbilityShade, logger),
 		themeAction:         themeColor(cfg.ThemeAction, colorBrightBlue, themeAction, logger),
 		themeActionShade:    themeColor(cfg.ThemeActionShade, colorShadowBlue, themeActionShade, logger),
 	}

@@ -28,25 +28,18 @@ theme_primary_shade 	= "#888888"  # grey       - ":" separator
 theme_secondary 		= "#ff3030"  # orange     - title accent
 theme_secondary_shade 	= "#111111"  # blood red  - death accent
 
-# HUD vitals bars. The bright color fills the current points; the shadowy
-# color fills the maximum points behind them. Health is drawn as hearts and
-# action points as suns.
-theme_health 			= "#f8f9fa"  # bright blood   - current health points
-theme_health_shade 		= "#9d0208"  # shadowy blood  - maximum health points
-theme_action 			= "#e9ecef"  # bright blue    - current action points
-theme_action_shade 		= "#007200"  # shadowy blue   - maximum action points
+# HUD. Health and action points are drawn as squares: the bright color fills
+# the current points and the shadowy color fills the maximum points behind
+# them. Enabled abilities are drawn as numbers, bright when usable and shaded
+# otherwise.
+theme_health 			= "#ff0000"  # bright blood   - current health points
+theme_health_shade 		= "#440000"  # shadowy blood  - maximum health points
+theme_ability           = "#eeeeee"
+theme_ability_shade     = "#666666"
+theme_action 			= "#00ffff"  # bright blue    - current action points
+theme_action_shade 		= "#004444"  # shadowy blue   - maximum action points
 
 player_color = "#7b2cbf"
-
-# HUD layout:
-#   "centered"        - both bars together, centered
-#   "split"           - health on the left, actions on the right
-#   "health_centered" - health centered, actions immediately after it
-hud_mode = "health_centered"
-
-# When true, the HUD shows only the current points, hiding the shadowy maximum
-# glyphs behind them.
-option_hud_current_only = true
 
 option_map_always_explored = true
 option_map_always_visible = true

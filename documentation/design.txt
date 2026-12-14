@@ -1,0 +1,95 @@
+
+#! =====================================================================================================================
+#! Project: "Lab47" 
+#! =====================================================================================================================
+
+Lab47 the roguelike game
+               
+#! =====================================================================================================================
+
+"Reduce the scope, stick to the plan.", Atomic Habits
+
+#! =====================================================================================================================
+
+#& Lore
+#& ---------------------------------------------------------------------------------------------------------------------
+You are Shub-Niggurath's N-th dark young. An immense, black tree-like horror, covered with writhing tentacles, multiple
+mouths, and cloven hooves.
+
+You are trapped in an underground biolaboratory. It has sterile rooms and twisted corridors filled, bio-pods that spawn
+strange monsters. You must find a way out.
+
+You are constantly hungry, and you must consume corpses to survive.
+Eating corpses gives You ability points. 
+
+For simplicity, we will call her Shub from now on.
+
+#& Generic Game Features
+#& ---------------------------------------------------------------------------------------------------------------------
+
+- Lovecraftian
+- Minimalistic UI
+- Micro-rogue gameplay loop and fighting mechanics (ability-focused)
+- Game should feel like a retro roguelike in an infinite dungeon
+- Dungeon should be repeatable, visually similar rooms, with occasional break in the design
+- Dungeon should resemble a sterile rooms and corridors, a labyrinth, well-lit, but filled with hideous monsters
+- Dungeon should sometimes feel like unfinished, f.ex: a corridor that leads to nowhere
+
+#& Technical:
+#& ---------------------------------------------------------------------------------------------------------------------
+
+Resolution:     1920x1080 (scaled to desktop resolution)
+Viewport:       48x27
+Bitmap:         8x8 (bitmap), 40px tile
+Map:            48x27 (maximum size of map, always the same)
+
+Map should be always visible. Modal elements should be displayed on the map with tint (background shade).
+
+#& Keybindings
+#& ---------------------------------------------------------------------------------------------------------------------
+
+hjkl            - movement (or attack in that direction)
+enter           - consume corpse
+x               - examine surroundings (prints information about surround tiles/monsters)
+X               - examine level (prints verbose information about the tiles/monsters on the level)
+
+#& Shub Characteristics
+#& ---------------------------------------------------------------------------------------------------------------------
+
+*** Basic Characteristics
+fov             - should we use limited fov?
+health points   - how much damage can Shub receive
+action points   - how much action points can be spent on abilities
+
+*** HUD
+■■■ 0123456 ■■■
+
+Key   Cost
+0      -      - ability: mutate       -- enable further Shub mutations (improved abilities)
+1      1      - ability: stomp        -- stun enemies around for N turns
+2      1      - ability: prey         -- shows enemies hp 
+3      2      - ability: teleport     -- teleport to where last healed
+4      2      - ability: bleat        -- enemies are scared for N turns
+5      2      - ability: frenzy       -- Shub attacks with her all tentacles enemies around
+6      3      - ability: regenerate   -- Shub regenerates (hp depends on the skill level)
+
+Mutate is available when Shub has certain number of ap (3ap, 7ap, 15ap)
+Each corpse consumed +1ap (consuming corpse when ap is at [level] does not do anything)
+Each ability cost -1ap.
+
+Maximum number of hp is 9.
+Maximum number of ap is [level]
+
+
+#& Game Loop
+#& ---------------------------------------------------------------------------------------------------------------------
+
+#! =====================================================================================================================
+
+#& Resources:
+#& ---------------------------------------------------------------------------------------------------------------------
+
+# Colors
+https://coolors.co/palettes/trending
+
+#! =====================================================================================================================

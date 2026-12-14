@@ -1,40 +1,55 @@
 package game
 
-import (
-	"testing"
+import "testing"
 
-	"lab47v1/internal/config"
-)
+func TestEnabledAbilities(t *testing.T) {
+	g := &Game{player: &Player{}}
+	g.player.Abilities[abilityMutate] = true
+	g.player.Abilities[abilityStomp] = true
 
-func TestParseHudMode(t *testing.T) {
-	tests := []struct {
-		name string
-		in   string
-		want hudMode
-	}{
-		{name: "centered explicit", in: "centered", want: hudCentered},
-		{name: "split", in: "split", want: hudSplit},
-		{name: "health centered", in: "health_centered", want: hudHealthCentered},
-		{name: "empty defaults to centered", in: "", want: hudCentered},
-		{name: "unknown defaults to centered", in: "sideways", want: hudCentered},
+	got := g.enabledAbilities()
+	want := []int{abilityMutate, abilityStomp}
+	if len(got) != len(want) {
+		t.Fatalf("enabled abilities = %v, want %v", got, want)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := parseHudMode(tt.in); got != tt.want {
-				t.Errorf("parseHudMode(%q) = %v, want %v", tt.in, got, tt.want)
-			}
-		})
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("enabled abilities = %v, want %v", got, want)
+		}
+	}
+
+	g.player.Abilities[abilityPrey] = true
+	g.player.Abilities[abilityStomp] = false
+	got = g.enabledAbilities()
+	want = []int{abilityMutate, abilityPrey}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("enabled abilities = %v, want %v", got, want)
 	}
 }
 
-func TestHudBarWidth(t *testing.T) {
-	g := &Game{cfg: &config.Config{OptionHudCurrentOnly: true}}
-	if got := g.hudBarWidth(3, 5); got != 3 {
-		t.Errorf("current-only width = %d, want 3", got)
+func TestAbilityAvailable(t *testing.T) {
+	tests := []struct {
+		name  string
+		id    int
+		ap    int
+		maxAP int
+		want  bool
+	}{
+		{name: "mutate at full AP", id: abilityMutate, ap: 3, maxAP: 3, want: true},
+		{name: "mutate below full AP", id: abilityMutate, ap: 2, maxAP: 3, want: false},
+		{name: "stomp affordable", id: abilityStomp, ap: 1, maxAP: 3, want: true},
+		{name: "stomp unaffordable", id: abilityStomp, ap: 0, maxAP: 3, want: false},
+		{name: "regenerate affordable", id: abilityRegenerate, ap: 3, maxAP: 3, want: true},
+		{name: "regenerate unaffordable", id: abilityRegenerate, ap: 2, maxAP: 3, want: false},
+		{name: "invalid ability", id: abilityCount, ap: 3, maxAP: 3, want: false},
 	}
 
-	g.cfg.OptionHudCurrentOnly = false
-	if got := g.hudBarWidth(3, 5); got != 5 {
-		t.Errorf("full width = %d, want 5", got)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := abilityAvailable(tt.id, tt.ap, tt.maxAP); got != tt.want {
+				t.Errorf("abilityAvailable(%d, %d, %d) = %v, want %v",
+					tt.id, tt.ap, tt.maxAP, got, tt.want)
+			}
+		})
 	}
 }

@@ -50,7 +50,6 @@ type Game struct {
 
 	themeColors map[string]sdl.Color
 
-	hud   hudMode
 	scale int32
 }
 
@@ -132,6 +131,8 @@ func logConfig(logger *slog.Logger, cfg *config.Config) {
 			"secondary_shade", cfg.ThemeSecondaryShade,
 			"health", cfg.ThemeHealth,
 			"health_shade", cfg.ThemeHealthShade,
+			"ability", cfg.ThemeAbility,
+			"ability_shade", cfg.ThemeAbilityShade,
 			"action", cfg.ThemeAction,
 			"action_shade", cfg.ThemeActionShade,
 			"player_color", cfg.PlayerColor,
@@ -139,8 +140,6 @@ func logConfig(logger *slog.Logger, cfg *config.Config) {
 		slog.Group("options",
 			"map_always_explored", cfg.OptionMapAlwaysExplored,
 			"map_always_visible", cfg.OptionMapAlwaysVisible,
-			"hud_mode", cfg.HudMode,
-			"hud_current_only", cfg.OptionHudCurrentOnly,
 		),
 		slog.Group("scenes",
 			"overlay_tint", cfg.OverlayTint,
@@ -178,7 +177,6 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		rng:         rng,
 		monsterPos:  make(map[pos]*monster),
 		scene:       sceneTitle,
-		hud:         parseHudMode(cfg.HudMode),
 	}
 
 	g.playerColor = colorWhite
