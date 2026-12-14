@@ -87,6 +87,10 @@ type Player struct {
 	// energy tracks the player's Normal-speed turn meter. The player starts
 	// ready and regains exactly the action it spends each turn.
 	energy turnMeter
+
+	// bloodiedUntil is the first turn on which the player is no longer bright
+	// red after being hit. Reset to turn+bloodiedTurns on every hit.
+	bloodiedUntil int
 }
 
 // NewPlayer creates the player and places it on the map cell holding the
@@ -203,7 +207,7 @@ func (p *Player) bumpOffset() float64 {
 // tileAt returns the tile definition for the cell (x, y) and whether the cell
 // is inside the map.
 func (g *Game) tileAt(x, y int) (config.Tile, bool) {
-	if y < 0 || y >= len(g.gameMap.Grid) {
+	if g.gameMap == nil || y < 0 || y >= len(g.gameMap.Grid) {
 		return config.Tile{}, false
 	}
 

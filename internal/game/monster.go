@@ -12,9 +12,6 @@ import (
 // hitFlashDuration is how long a monster stays tinted bloody red after a hit.
 const hitFlashDuration = 200 * time.Millisecond
 
-// colorBloodyRed tints a monster on hit and colors the floating damage number.
-var colorBloodyRed = sdl.Color{R: 201, G: 32, B: 39, A: 255}
-
 // pos identifies a map cell.
 type pos struct {
 	x, y int
@@ -58,6 +55,10 @@ type monster struct {
 
 	color  sdl.Color
 	hitFor time.Duration // remaining hit-flash time
+
+	// bloodiedUntil is the first turn on which a monster at 1 HP is no longer
+	// bright red. Reset when an attack leaves it with 1 HP.
+	bloodiedUntil int
 }
 
 // monsterAt returns the monster occupying the cell (x, y), or nil.
@@ -92,13 +93,24 @@ func (g *Game) spawnMonster(def config.Monster, x, y int) *monster {
 
 // attackMonster applies one point of damage to the monster: it flashes bloody
 // red, a floating red "1" rises off it, and it dies when its HP reaches zero.
+// A monster left with 1 HP turns bright red for bloodiedTurns and splashes
+// blood on its tile; a killed monster leaves a corpse and splashes blood on
+// its tile and cardinal neighbours.
 func (g *Game) attackMonster(m *monster) {
 	m.hp--
 	m.hitFor = hitFlashDuration
-	g.spawnFloater(m.x, m.y, "1", colorBloodyRed)
+	g.spawnFloater(m.x, m.y, "1", g.bloodBrightColor())
 
-	if m.hp <= 0 {
+	switch {
+	case m.hp <= 0:
+		g.placeCorpse(m.x, m.y)
+		g.splashBloodCross(m.x, m.y)
 		g.removeMonster(m)
+	case m.hp == 1:
+		// Player attacks resolve before advanceTurn increments g.turn, so the
+		// hit belongs to the upcoming turn.
+		m.bloodiedUntil = g.turn + 1 + bloodiedTurns
+		g.splashBlood(m.x, m.y)
 	}
 }
 
@@ -190,8 +202,8 @@ func (m *monster) bumpOffset() float64 {
 // player; at rest a background fill masks any pod glyph beneath.
 func (g *Game) drawMonster(m *monster) error {
 	color := m.color
-	if m.hitFor > 0 {
-		color = colorBloodyRed
+	if m.hitFor > 0 || g.isBloodied(m.bloodiedUntil) {
+		color = g.bloodBrightColor()
 	}
 
 	glyph := '?'
@@ -213,6 +225,9 @@ func (g *Game) drawMonster(m *monster) error {
 	bg := colorBlack
 	if tile, ok := g.tileAt(m.x, m.y); ok {
 		bg = g.tileColor(tile.Bg, colorBlack)
+	}
+	if g.isBloody(m.x, m.y) {
+		bg = g.bloodDimColor()
 	}
 	return g.drawGlyph(m.x, m.y, glyph, color, bg)
 }

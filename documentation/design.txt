@@ -80,7 +80,6 @@ Each ability cost -1ap.
 Maximum number of hp is 9.
 Maximum number of ap is [level]
 
-
 #& Game Loop
 #& ---------------------------------------------------------------------------------------------------------------------
 
@@ -93,6 +92,14 @@ Maximum number of ap is [level]
 1   XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 2   .X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X
 3   ...X...X...X...X...X...X...X...X...X
+
+#& Corpses & Blood
+#& ---------------------------------------------------------------------------------------------------------------------
+
+Two blood colors: bright red, dim red.
+When monster is attacked and have only 1hp, it turns bright red, also tile it's standing on and north, south, east
+and west of it turns bloody (foreground bloody red, background dim red).
+Killed monster leaves a corpse % on the ground. Corpse is bright red, tile background is dim red.
 
 #! =====================================================================================================================
 

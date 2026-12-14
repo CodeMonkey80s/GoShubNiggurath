@@ -37,12 +37,19 @@ type Game struct {
 	monsters   []*monster
 	monsterPos map[pos]*monster
 	floaters   []*floater
+	// bloody marks cells splattered with blood; corpses marks cells holding a
+	// monster corpse.
+	bloody  map[pos]bool
+	corpses map[pos]bool
 
 	window      *sdl.Window
 	renderer    *sdl.Renderer
 	font        *Font
 	overlay     *sdl.Texture
 	playerColor sdl.Color
+	bloodBright sdl.Color
+	bloodDim    sdl.Color
+	bloodSplash []pos
 
 	scene       scene
 	overlayTint sdl.Color
@@ -113,6 +120,11 @@ func Run(configPath string) error {
 }
 
 func logConfig(logger *slog.Logger, cfg *config.Config) {
+	bloodSplash := ""
+	if cfg.BloodSplash != nil {
+		bloodSplash = *cfg.BloodSplash
+	}
+
 	logger.Info("configuration loaded",
 		slog.Group("resolution",
 			"width", cfg.ResolutionWidth,
@@ -136,6 +148,9 @@ func logConfig(logger *slog.Logger, cfg *config.Config) {
 			"action", cfg.ThemeAction,
 			"action_shade", cfg.ThemeActionShade,
 			"player_color", cfg.PlayerColor,
+			"blood_bright", cfg.BloodBright,
+			"blood_dim", cfg.BloodDim,
+			"blood_splash", bloodSplash,
 		),
 		slog.Group("options",
 			"map_always_explored", cfg.OptionMapAlwaysExplored,
@@ -176,7 +191,37 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		player:      player,
 		rng:         rng,
 		monsterPos:  make(map[pos]*monster),
+		bloody:      make(map[pos]bool),
+		corpses:     make(map[pos]bool),
 		scene:       sceneTitle,
+	}
+
+	g.bloodBright = colorBloodyRed
+	if cfg.BloodBright != "" {
+		c, err := parseHexColor(cfg.BloodBright)
+		if err != nil {
+			logger.Warn("invalid blood bright color, using default", "blood_bright", cfg.BloodBright, "error", err)
+		} else {
+			g.bloodBright = c
+		}
+	}
+
+	g.bloodDim = colorBloodDim
+	if cfg.BloodDim != "" {
+		c, err := parseHexColor(cfg.BloodDim)
+		if err != nil {
+			logger.Warn("invalid blood dim color, using default", "blood_dim", cfg.BloodDim, "error", err)
+		} else {
+			g.bloodDim = c
+		}
+	}
+
+	if cfg.BloodSplash != nil {
+		offsets, invalid := parseBloodSplash(*cfg.BloodSplash)
+		if len(invalid) > 0 {
+			logger.Warn("invalid blood splash directions", "blood_splash", *cfg.BloodSplash, "invalid", string(invalid))
+		}
+		g.bloodSplash = offsets
 	}
 
 	g.playerColor = colorWhite
@@ -437,6 +482,12 @@ func (g *Game) render() error {
 		}
 	}
 
+	for p := range g.corpses {
+		if err := g.drawGlyph(p.x, p.y, corpseGlyph, g.bloodBrightColor(), g.bloodDimColor()); err != nil {
+			return err
+		}
+	}
+
 	for _, m := range g.monsters {
 		if err := g.drawMonster(m); err != nil {
 			return err
@@ -503,6 +554,11 @@ func (g *Game) drawTile(col, row int, key rune) error {
 		bg = colorBlack
 	}
 
+	if g.isBloody(col, row) {
+		fg = g.bloodBrightColor()
+		bg = g.bloodDimColor()
+	}
+
 	return g.drawGlyph(col, row, glyph, fg, bg)
 }
 
@@ -518,7 +574,12 @@ func (g *Game) drawPlayer() error {
 		H: g.font.cellHeight,
 	}
 
-	return g.blitGlyph(dest, g.player.Glyph, g.playerColor)
+	color := g.playerColor
+	if g.isBloodied(g.player.bloodiedUntil) {
+		color = g.bloodBrightColor()
+	}
+
+	return g.blitGlyph(dest, g.player.Glyph, color)
 }
 
 func (g *Game) drawGlyph(col, row int, glyph rune, fg, bg sdl.Color) error {

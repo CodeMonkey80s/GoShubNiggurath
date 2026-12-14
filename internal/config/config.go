@@ -42,6 +42,10 @@ type Config struct {
 
 	PlayerColor string `toml:"player_color"`
 
+	BloodBright string  `toml:"blood_bright"`
+	BloodDim    string  `toml:"blood_dim"`
+	BloodSplash *string `toml:"blood_splash"`
+
 	OptionMapAlwaysExplored bool `toml:"option_map_always_explored"`
 	OptionMapAlwaysVisible  bool `toml:"option_map_always_visible"`
 }

@@ -65,13 +65,18 @@ func (g *Game) actMonster(m *monster) {
 	g.monsterPos[pos{x: m.x, y: m.y}] = m
 }
 
-// attackPlayer applies one enemy hit to the player: 1 HP damage and a
-// floating red "1". Reaching zero HP ends the run via the death scene.
+// attackPlayer applies one enemy hit to the player: 1 HP damage, a floating
+// red "1", a bright-red bloodied state for bloodiedTurns and a permanent blood
+// splatter on the player's tile. Reaching zero HP ends the run via the death
+// scene.
 func (g *Game) attackPlayer() {
 	g.player.HP--
-	g.spawnFloater(g.player.X, g.player.Y, "1", colorBloodyRed)
+	g.player.bloodiedUntil = g.turn + bloodiedTurns
+	g.splashBlood(g.player.X, g.player.Y)
+	g.spawnFloater(g.player.X, g.player.Y, "1", g.bloodBrightColor())
 	if g.player.HP <= 0 {
 		g.player.HP = 0
+		g.splashBloodCross(g.player.X, g.player.Y)
 		g.scene = sceneDeath
 	}
 }

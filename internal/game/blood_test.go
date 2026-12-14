@@ -1,0 +1,202 @@
+package game
+
+import (
+	"testing"
+
+	"lab47v1/internal/config"
+)
+
+func newBloodTestGame(t *testing.T, player *Player) *Game {
+	t.Helper()
+	return &Game{
+		tiles: testTiles(t),
+		gameMap: &config.Map{
+			Name: "blood-test",
+			Grid: []string{
+				"#######",
+				"#.....#",
+				"#.....#",
+				"#.....#",
+				"#######",
+			},
+		},
+		player:     player,
+		monsterPos: make(map[pos]*monster),
+		bloody:     make(map[pos]bool),
+		corpses:    make(map[pos]bool),
+	}
+}
+
+func TestAttackMonsterAtOneHPBloodiesCurrentTileAndTurnsRed(t *testing.T) {
+	g := newBloodTestGame(t, &Player{X: 1, Y: 3})
+	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 2, Speed: 100}, 3, 2)
+
+	g.attackMonster(m)
+	if m.hp != 1 {
+		t.Fatalf("hp = %d, want 1", m.hp)
+	}
+	if !g.isBloody(3, 2) {
+		t.Fatal("monster's tile was not splashed with blood")
+	}
+	for _, d := range cardinalSteps {
+		if g.isBloody(3+d.x, 2+d.y) {
+			t.Fatalf("neighbour (%d, %d) should not be bloodied on 1 HP hit", 3+d.x, 2+d.y)
+		}
+	}
+	if m.bloodiedUntil != g.turn+1+bloodiedTurns {
+		t.Fatalf("bloodiedUntil = %d, want %d", m.bloodiedUntil, g.turn+1+bloodiedTurns)
+	}
+
+	for turn := 1; turn <= bloodiedTurns; turn++ {
+		g.turn = turn
+		if !g.isBloodied(m.bloodiedUntil) {
+			t.Fatalf("monster not red on turn %d", turn)
+		}
+	}
+	g.turn = bloodiedTurns + 1
+	if g.isBloodied(m.bloodiedUntil) {
+		t.Fatalf("monster still red on turn %d", g.turn)
+	}
+}
+
+func TestKilledMonsterLeavesCorpseAndBloodCross(t *testing.T) {
+	g := newBloodTestGame(t, &Player{X: 1, Y: 3})
+	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 1, Speed: 100}, 3, 2)
+
+	g.attackMonster(m)
+
+	if g.monsterAt(3, 2) != nil {
+		t.Fatal("dead monster still occupies its cell")
+	}
+	if !g.hasCorpse(3, 2) {
+		t.Fatal("dead monster did not leave a corpse flag")
+	}
+	if !g.isBloody(3, 2) {
+		t.Fatal("corpse tile is not bloody")
+	}
+	for _, d := range cardinalSteps {
+		if !g.isBloody(3+d.x, 2+d.y) {
+			t.Fatalf("neighbour (%d, %d) not bloodied on death", 3+d.x, 2+d.y)
+		}
+	}
+}
+
+func TestBloodSplashEmptyDisablesNeighbours(t *testing.T) {
+	offsets, invalid := parseBloodSplash("")
+	if len(invalid) != 0 || offsets == nil || len(offsets) != 0 {
+		t.Fatalf("parse empty = %+v, invalid %q; want non-nil empty offsets", offsets, string(invalid))
+	}
+
+	g := newBloodTestGame(t, &Player{X: 1, Y: 3})
+	g.bloodSplash = offsets
+	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 1, Speed: 100}, 3, 2)
+	g.attackMonster(m)
+
+	if !g.isBloody(3, 2) {
+		t.Fatal("corpse tile is not bloody")
+	}
+	for _, d := range defaultBloodSplashDirections {
+		if g.isBloody(3+d.x, 2+d.y) {
+			t.Fatalf("neighbour (%d, %d) bloodied with empty blood_splash", 3+d.x, 2+d.y)
+		}
+	}
+}
+
+func TestBloodSplashDirectionsConfigurable(t *testing.T) {
+	offsets, invalid := parseBloodSplash("ns, x")
+	if len(invalid) != 1 || invalid[0] != 'X' {
+		t.Fatalf("invalid = %q, want [X]", string(invalid))
+	}
+	for _, d := range offsets {
+		if d != (pos{x: 0, y: -1}) && d != (pos{x: 0, y: 1}) {
+			t.Fatalf("unexpected offset %+v", d)
+		}
+	}
+	if len(offsets) != 2 {
+		t.Fatalf("offsets = %+v, want north and south", offsets)
+	}
+
+	g := newBloodTestGame(t, &Player{X: 1, Y: 3})
+	g.bloodSplash = offsets
+	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 1, Speed: 100}, 3, 2)
+	g.attackMonster(m)
+
+	if !g.isBloody(3, 2) {
+		t.Fatal("corpse tile is not bloody")
+	}
+	if !g.isBloody(3, 1) || !g.isBloody(3, 3) {
+		t.Fatal("configured north/south neighbours were not bloodied")
+	}
+	if g.isBloody(2, 2) || g.isBloody(4, 2) {
+		t.Fatal("unconfigured east/west neighbours were bloodied")
+	}
+}
+
+func TestPlayerDeathUsesConfiguredBloodSplashDirections(t *testing.T) {
+	player := &Player{X: 2, Y: 2, HP: 1}
+	g := newBloodTestGame(t, player)
+	g.turn = 1
+	offsets, invalid := parseBloodSplash("NS")
+	if len(invalid) != 0 {
+		t.Fatalf("unexpected invalid directions: %q", string(invalid))
+	}
+	g.bloodSplash = offsets
+
+	g.attackPlayer()
+	if player.HP != 0 || g.scene != sceneDeath {
+		t.Fatalf("player HP = %d, scene = %v; want 0 and sceneDeath", player.HP, g.scene)
+	}
+	if !g.isBloody(2, 2) {
+		t.Fatal("player's tile is not bloody on death")
+	}
+	if !g.isBloody(2, 1) || !g.isBloody(2, 3) {
+		t.Fatal("configured north/south neighbours were not bloodied on player death")
+	}
+	if g.isBloody(1, 2) || g.isBloody(3, 2) {
+		t.Fatal("unconfigured east/west neighbours were bloodied on player death")
+	}
+}
+
+func TestPlayerHitBloodiesTileAndTurnsRedForThreeTurns(t *testing.T) {
+	player := &Player{X: 2, Y: 2, HP: 5}
+	g := newBloodTestGame(t, player)
+	g.turn = 1
+
+	g.attackPlayer()
+	if player.HP != 4 {
+		t.Fatalf("HP = %d, want 4", player.HP)
+	}
+	if !g.isBloody(2, 2) {
+		t.Fatal("player's tile was not splashed with blood")
+	}
+	for _, d := range cardinalSteps {
+		if g.isBloody(2+d.x, 2+d.y) {
+			t.Fatalf("neighbour (%d, %d) should not be bloodied by player hit", 2+d.x, 2+d.y)
+		}
+	}
+
+	for turn := 1; turn <= bloodiedTurns; turn++ {
+		g.turn = turn
+		if !g.isBloodied(player.bloodiedUntil) {
+			t.Fatalf("player not red on turn %d", turn)
+		}
+	}
+	g.turn = bloodiedTurns + 1
+	if g.isBloodied(player.bloodiedUntil) {
+		t.Fatalf("player still red on turn %d", g.turn)
+	}
+
+	// A second hit resets the timer to three turns from that hit.
+	g.turn = 4
+	g.attackPlayer()
+	for turn := 4; turn < 4+bloodiedTurns; turn++ {
+		g.turn = turn
+		if !g.isBloodied(player.bloodiedUntil) {
+			t.Fatalf("player not red on turn %d after second hit", turn)
+		}
+	}
+	g.turn = 4 + bloodiedTurns
+	if g.isBloodied(player.bloodiedUntil) {
+		t.Fatalf("player still red on turn %d after second hit", g.turn)
+	}
+}
