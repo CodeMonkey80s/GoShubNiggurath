@@ -128,6 +128,7 @@ func NewPlayer(m *config.Map, seed int64) (*Player, error) {
 		AP: initialAP, MaxAP: initialMaxAP,
 		Abilities: [abilityCount]bool{
 			abilityMutate:     true,
+			abilityPrey:       true,
 			abilityRegenerate: true,
 		},
 		speed: moveDuration, bumpSpeed: bumpDuration,
@@ -261,6 +262,29 @@ func (g *Game) waitPlayer() {
 		g.advanceTurn()
 		return
 	}
+	g.advanceTurn()
+}
+
+// preyPlayer activates the Prey ability when the player has enough ability
+// points: it spends the ability's AP cost, enables prey vision for the scene
+// and consumes one turn. Input is ignored during a slide or bump.
+func (g *Game) preyPlayer() {
+	if g.player.moving() || g.player.bumping {
+		return
+	}
+	if !g.player.Abilities[abilityPrey] || g.preyVision {
+		return
+	}
+	cost := abilityCosts[abilityPrey]
+	if !abilityAvailable(abilityPrey, g.player.AP, g.player.MaxAP) {
+		return
+	}
+	if !g.player.energy.spend() {
+		g.advanceTurn()
+		return
+	}
+	g.player.AP -= cost
+	g.preyVision = true
 	g.advanceTurn()
 }
 

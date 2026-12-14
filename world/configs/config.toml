@@ -46,7 +46,7 @@ option_hud_ability_keys = true
 # tile. Snapped to whole font pixels for crisp bitmap rendering.
 indicator_size = 0.6
 
-player_color = "#7b2cbf"
+player_color = "#ffeeff"
 
 # Blood colors. Bright is used for bloodied entities, blood splatter glyphs and
 # corpses; dim is used as the background of bloodied tiles.

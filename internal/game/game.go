@@ -54,6 +54,7 @@ type Game struct {
 	bloodDisabled bool
 
 	scene       scene
+	preyVision  bool
 	overlayTint sdl.Color
 	hudTint     sdl.Color
 
@@ -512,9 +513,11 @@ func (g *Game) render() error {
 		}
 	}
 
-	for _, m := range g.monsters {
-		if err := g.drawMonster(m); err != nil {
-			return err
+	if !g.preyVision {
+		for _, m := range g.monsters {
+			if err := g.drawMonster(m); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -525,6 +528,19 @@ func (g *Game) render() error {
 	for _, f := range g.floaters {
 		if err := g.drawFloater(f); err != nil {
 			return err
+		}
+	}
+
+	// Prey vision dims the whole scene like the title and death screens, then
+	// redraws monsters above the tint as health numbers.
+	if g.preyVision {
+		if err := g.drawSceneTint(); err != nil {
+			return err
+		}
+		for _, m := range g.monsters {
+			if err := g.drawMonster(m); err != nil {
+				return err
+			}
 		}
 	}
 

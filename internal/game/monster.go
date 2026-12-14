@@ -91,6 +91,16 @@ func (g *Game) spawnMonster(def config.Monster, x, y int) *monster {
 	return m
 }
 
+// preyGlyph returns the single-digit health glyph shown for a monster under
+// prey vision. Current monsters never have more than 9 HP; out-of-range values
+// fall back to '?'.
+func preyGlyph(hp int) rune {
+	if hp < 1 || hp > 9 {
+		return '?'
+	}
+	return '0' + rune(hp)
+}
+
 // attackMonster applies one point of damage to the monster: it flashes bloody
 // red, a floating red "1" rises off it, and it dies when its HP reaches zero.
 // A monster left with 1 HP turns bright red for bloodiedTurns and splashes
@@ -204,13 +214,19 @@ func (m *monster) bumpOffset() float64 {
 // player; at rest a background fill masks any pod glyph beneath.
 func (g *Game) drawMonster(m *monster) error {
 	color := m.color
-	if m.hitFor > 0 || g.isBloodied(m.bloodiedUntil) {
-		color = g.bloodBrightColor()
-	}
-
 	glyph := '?'
 	if m.def.Glyph != "" {
 		glyph = []rune(m.def.Glyph)[0]
+	}
+
+	if g.preyVision {
+		glyph = preyGlyph(m.hp)
+		color = colorWhite
+		if m.hp == 1 {
+			color = g.bloodBrightColor()
+		}
+	} else if m.hitFor > 0 || g.isBloodied(m.bloodiedUntil) {
+		color = g.bloodBrightColor()
 	}
 
 	if m.animating || m.bumping {
