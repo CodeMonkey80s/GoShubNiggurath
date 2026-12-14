@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -24,7 +25,10 @@ grid = ["###"]
 
 [[pods]]
 count = 3
-monsters = ["Bloater", "Mindflyer"]
+monsters = [
+	{ name = "Bloater", weight = 75 },
+	{ name = "Mindflyer", weight = 25 },
+]
 total = 2
 
 [pods.trigger]
@@ -48,8 +52,12 @@ range = 8
 	if pod.Count != 3 {
 		t.Errorf("Count = %d, want 3", pod.Count)
 	}
-	if len(pod.Monsters) != 2 || pod.Monsters[0] != "Bloater" || pod.Monsters[1] != "Mindflyer" {
-		t.Errorf("Monsters = %v, want [Bloater Mindflyer]", pod.Monsters)
+	wantMonsters := []MonsterSpawn{
+		{Name: "Bloater", Weight: 75},
+		{Name: "Mindflyer", Weight: 25},
+	}
+	if !slices.Equal(pod.Monsters, wantMonsters) {
+		t.Errorf("Monsters = %v, want %v", pod.Monsters, wantMonsters)
 	}
 	if pod.Total != 2 {
 		t.Errorf("Total = %d, want 2", pod.Total)
@@ -76,7 +84,7 @@ name = "test"
 grid = ["###"]
 
 [[pods]]
-monsters = ["Hound"]
+monsters = [{ name = "Hound", weight = 1 }]
 
 [pods.trigger]
 `
@@ -100,7 +108,7 @@ name = "test"
 grid = ["###"]
 
 [[pods]]
-monsters = ["Hound"]
+monsters = [{ name = "Hound", weight = 1 }]
 `
 
 	m, err := loadMapFile(t, data)
@@ -134,7 +142,7 @@ name = "test"
 grid = ["###"]
 
 [[pods]]
-monsters = ["Bloater"]
+monsters = [{ name = "Bloater", weight = 1 }]
 
 [pods.trigger]
 chance = 1.5
@@ -142,6 +150,33 @@ chance = 1.5
 
 	if _, err := loadMapFile(t, data); err == nil {
 		t.Fatal("LoadMap succeeded with chance > 1, want error")
+	}
+}
+
+func TestLoadMapPodsBadMonsterSpawns(t *testing.T) {
+	tests := map[string]string{
+		"missing weight":    `monsters = [{ name = "Hound" }]`,
+		"zero weight":       `monsters = [{ name = "Hound", weight = 0 }]`,
+		"negative weight":   `monsters = [{ name = "Hound", weight = -1 }]`,
+		"negative infinity": `monsters = [{ name = "Hound", weight = -inf }]`,
+		"positive infinity": `monsters = [{ name = "Hound", weight = inf }]`,
+		"missing name":      `monsters = [{ weight = 1 }]`,
+	}
+
+	for name, monsters := range tests {
+		t.Run(name, func(t *testing.T) {
+			data := `
+name = "test"
+
+grid = ["###"]
+
+[[pods]]
+` + monsters + "\n"
+
+			if _, err := loadMapFile(t, data); err == nil {
+				t.Fatal("LoadMap succeeded with invalid monster spawn, want error")
+			}
+		})
 	}
 }
 

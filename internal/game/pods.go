@@ -7,13 +7,20 @@ import (
 	"lab47v1/internal/config"
 )
 
-// spawnRule is a resolved pod rule: the raw config, the monster definitions it
-// may spawn, and the pod cells it picked as live spawners.
+// monsterChoice is one resolved monster option and its relative weight.
+type monsterChoice struct {
+	def    config.Monster
+	weight float64
+}
+
+// spawnRule is a resolved pod rule: the raw config, the monster choices it may
+// spawn, and the pod cells it picked as live spawners.
 type spawnRule struct {
-	cfg      config.PodRule
-	monsters []config.Monster
-	pods     []*livePod
-	alive    int // monsters currently alive that this rule spawned
+	cfg         config.PodRule
+	monsters    []monsterChoice
+	totalWeight float64
+	pods        []*livePod
+	alive       int // monsters currently alive that this rule spawned
 }
 
 // livePod is a single pod cell chosen as a spawner.
@@ -40,13 +47,15 @@ func newPodSystem(gameMap *config.Map, monsters *config.MonsterSet, rng *rand.Ra
 	for i := range gameMap.Pods {
 		cfg := &gameMap.Pods[i]
 
-		defs := make([]config.Monster, 0, len(cfg.Monsters))
-		for _, name := range cfg.Monsters {
-			def, ok := monsters.ByName(name)
+		choices := make([]monsterChoice, 0, len(cfg.Monsters))
+		var totalWeight float64
+		for _, spawn := range cfg.Monsters {
+			def, ok := monsters.ByName(spawn.Name)
 			if !ok {
-				return nil, fmt.Errorf("map %q: pods[%d] references unknown monster %q", gameMap.Name, i, name)
+				return nil, fmt.Errorf("map %q: pods[%d] references unknown monster %q", gameMap.Name, i, spawn.Name)
 			}
-			defs = append(defs, def)
+			choices = append(choices, monsterChoice{def: def, weight: spawn.Weight})
+			totalWeight += spawn.Weight
 		}
 
 		// A nil trigger means the rule never spawns; skip it but still resolve
@@ -60,7 +69,7 @@ func newPodSystem(gameMap *config.Map, monsters *config.MonsterSet, rng *rand.Ra
 			continue
 		}
 
-		rule := &spawnRule{cfg: *cfg, monsters: defs}
+		rule := &spawnRule{cfg: *cfg, monsters: choices, totalWeight: totalWeight}
 		for _, c := range selectCells(cells, cfg.Count, rng) {
 			rule.pods = append(rule.pods, &livePod{x: c.x, y: c.y, remaining: cfg.Total, lastSpawn: -1})
 		}
@@ -68,6 +77,19 @@ func newPodSystem(gameMap *config.Map, monsters *config.MonsterSet, rng *rand.Ra
 	}
 
 	return ps, nil
+}
+
+// pickMonster chooses one of the rule's monsters using the configured
+// relative weights.
+func (r *spawnRule) pickMonster(rng *rand.Rand) config.Monster {
+	roll := rng.Float64() * r.totalWeight
+	for _, choice := range r.monsters {
+		if roll < choice.weight {
+			return choice.def
+		}
+		roll -= choice.weight
+	}
+	return r.monsters[len(r.monsters)-1].def
 }
 
 // matchingCells returns every map cell whose glyph equals the pod glyph.
@@ -136,7 +158,7 @@ func (g *Game) tickPods() {
 				continue
 			}
 
-			def := rule.monsters[g.rng.Intn(len(rule.monsters))]
+			def := rule.pickMonster(g.rng)
 			m := g.spawnMonster(def, pod.x, pod.y)
 			m.rule = rule
 			rule.alive++

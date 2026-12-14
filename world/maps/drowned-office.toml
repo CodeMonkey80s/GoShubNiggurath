@@ -39,8 +39,13 @@ grid = [
 [[pods]]
 # Randomly activate 3 of the map's pod cells when the map loads (0 = all).
 count = 5
-# What this pod can spawn; one is picked at random per spawn.
-monsters = ["Bloater"]
+# What this pod can spawn; one is picked per spawn using relative weights
+# (75/15/10 normalizes to 75% Bloater, 15% Mindflyer, 10% Caustic).
+monsters = [
+	{ name = "Bloater", weight = 75 },
+	{ name = "Mindflyer", weight = 15 },
+	{ name = "Caustic", weight = 10 },
+]
 # Each pod spawns at most this many monsters before it is spent (0 = unlimited).
 total = 1
 

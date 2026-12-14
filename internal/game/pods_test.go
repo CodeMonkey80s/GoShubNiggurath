@@ -71,7 +71,7 @@ func TestNewPodSystemUnknownMonster(t *testing.T) {
 		Grid: []string{"0"},
 		Pods: []config.PodRule{{
 			Glyph:    "0",
-			Monsters: []string{"Hound"},
+			Monsters: []config.MonsterSpawn{{Name: "Hound", Weight: 1}},
 			Trigger:  &config.Trigger{},
 		}},
 	}
@@ -88,7 +88,7 @@ func TestNewPodSystemSelectsCount(t *testing.T) {
 		Pods: []config.PodRule{{
 			Glyph:    "0",
 			Count:    2,
-			Monsters: []string{"Bloater"},
+			Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
 			Trigger:  &config.Trigger{},
 		}},
 	}
@@ -112,7 +112,7 @@ func TestNewPodSystemCountZeroUsesAll(t *testing.T) {
 		Pods: []config.PodRule{{
 			Glyph:    "0",
 			Count:    0,
-			Monsters: []string{"Bloater"},
+			Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
 			Trigger:  &config.Trigger{},
 		}},
 	}
@@ -132,7 +132,7 @@ func TestNewPodSystemSkipsNilTrigger(t *testing.T) {
 		Grid: []string{"000"},
 		Pods: []config.PodRule{{
 			Glyph:    "0",
-			Monsters: []string{"Bloater"},
+			Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
 			Trigger:  nil,
 		}},
 	}
@@ -149,7 +149,7 @@ func TestNewPodSystemSkipsNilTrigger(t *testing.T) {
 func TestTickPodsSpawnsMonster(t *testing.T) {
 	g := newPodTestGame(t, []config.PodRule{{
 		Glyph:    "0",
-		Monsters: []string{"Bloater"},
+		Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
 		Total:    1,
 		Trigger:  &config.Trigger{Chance: new(1.0)},
 	}})
@@ -172,7 +172,7 @@ func TestTickPodsSpawnsMonster(t *testing.T) {
 func TestTickPodsCooldown(t *testing.T) {
 	g := newPodTestGame(t, []config.PodRule{{
 		Glyph:    "0",
-		Monsters: []string{"Bloater"},
+		Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
 		Trigger:  &config.Trigger{Chance: new(1.0), Cooldown: 2},
 	}})
 
@@ -255,6 +255,33 @@ func TestAttackMonster(t *testing.T) {
 	}
 	if len(g.monsters) != 0 {
 		t.Fatalf("monsters = %d, want 0", len(g.monsters))
+	}
+}
+
+func TestPickMonsterUsesWeights(t *testing.T) {
+	rule := &spawnRule{
+		monsters: []monsterChoice{
+			{def: config.Monster{Name: "Bloater"}, weight: 75},
+			{def: config.Monster{Name: "Mindflyer"}, weight: 15},
+			{def: config.Monster{Name: "Caustic"}, weight: 10},
+		},
+		totalWeight: 100,
+	}
+	rng := rand.New(rand.NewSource(1))
+	counts := make(map[string]int)
+	const draws = 10000
+	for range draws {
+		counts[rule.pickMonster(rng).Name]++
+	}
+
+	if counts["Bloater"] < 7000 || counts["Bloater"] > 8000 {
+		t.Errorf("Bloater drawn %d times, want about 7500", counts["Bloater"])
+	}
+	if counts["Mindflyer"] < 1000 || counts["Mindflyer"] > 2000 {
+		t.Errorf("Mindflyer drawn %d times, want about 1500", counts["Mindflyer"])
+	}
+	if counts["Caustic"] < 600 || counts["Caustic"] > 1400 {
+		t.Errorf("Caustic drawn %d times, want about 1000", counts["Caustic"])
 	}
 }
 

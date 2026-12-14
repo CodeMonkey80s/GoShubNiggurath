@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"math"
 	"os"
 
 	"github.com/BurntSushi/toml"
@@ -25,15 +26,23 @@ type PodRule struct {
 	// Count is how many matching pod cells are chosen at random to become live
 	// spawners when the map loads. 0 means every matching pod cell.
 	Count int `toml:"count"`
-	// Monsters is the list of monsters this pod may spawn. One is chosen at
-	// random per spawn; a single-element list always spawns that monster.
-	Monsters []string `toml:"monsters"`
+	// Monsters is the list of monsters this pod may spawn. One is chosen per
+	// spawn using its Weight relative to the other entries' weights.
+	Monsters []MonsterSpawn `toml:"monsters"`
 	// Total caps how many monsters a single pod may spawn before it is spent.
 	// 0 means unlimited.
 	Total int `toml:"total"`
 	// Trigger is the set of conditions that must all hold for a pod to spawn.
 	// A nil Trigger means the pod never spawns.
 	Trigger *Trigger `toml:"trigger"`
+}
+
+// MonsterSpawn is one monster this pod may spawn and its relative selection
+// weight. Weights are normalized across the pod's entries, so they need not
+// add up to 100.
+type MonsterSpawn struct {
+	Name   string  `toml:"name"`
+	Weight float64 `toml:"weight"`
 }
 
 // Trigger is the set of conditions that must all hold on a turn before a pod
@@ -98,6 +107,14 @@ func validatePods(m *Map) error {
 		}
 		if len(pod.Monsters) == 0 {
 			return fmt.Errorf("map %q: pods[%d] must list at least one monster", m.Name, i)
+		}
+		for j, spawn := range pod.Monsters {
+			if spawn.Name == "" {
+				return fmt.Errorf("map %q: pods[%d].monsters[%d] must have a name", m.Name, i, j)
+			}
+			if spawn.Weight <= 0 || math.IsNaN(spawn.Weight) || math.IsInf(spawn.Weight, 0) {
+				return fmt.Errorf("map %q: pods[%d].monsters[%d] weight %v must be positive and finite", m.Name, i, j, spawn.Weight)
+			}
 		}
 		if pod.Count < 0 {
 			return fmt.Errorf("map %q: pods[%d] has negative count %d", m.Name, i, pod.Count)
