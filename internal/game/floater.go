@@ -12,7 +12,30 @@ import (
 const (
 	floaterLife = 500 * time.Millisecond
 	floaterRise = 1.0 // tiles risen over the full lifetime
+
+	// defaultIndicatorSize is the indicator size as a fraction of a tile.
+	defaultIndicatorSize = 0.6
 )
+
+// indicatorFontScale converts the configured indicator size into an integer
+// glyph pixel scale. Snapping to whole font pixels keeps the bitmap glyphs
+// crisp and free of scaling artifacts.
+func indicatorFontScale(baseScale int32, size float64) int32 {
+	if size <= 0 {
+		size = defaultIndicatorSize
+	}
+	if size > 1 {
+		size = 1
+	}
+	scale := int32(math.Round(float64(baseScale) * size))
+	if scale < 1 {
+		scale = 1
+	}
+	if scale > baseScale {
+		scale = baseScale
+	}
+	return scale
+}
 
 // floater is a short-lived floating text (e.g. the "1" damage number) that
 // rises from a monster and fades away.
@@ -27,13 +50,13 @@ type floater struct {
 	life   time.Duration
 }
 
-// spawnFloater adds a floating text at the given cell.
+// spawnFloater adds a floating text above the given cell.
 func (g *Game) spawnFloater(x, y int, text string, color sdl.Color) {
 	g.floaters = append(g.floaters, &floater{
 		text:  text,
 		color: color,
-		x:     float64(x) + 0.25,
-		y:     float64(y) + 0.25,
+		x:     float64(x),
+		y:     float64(y),
 		life:  floaterLife,
 	})
 }
@@ -61,9 +84,10 @@ func (g *Game) updateFloaters(dt time.Duration) {
 	g.floaters = alive
 }
 
-// drawFloater renders a floater at its current risen position with fading
-// alpha.
-func (g *Game) drawFloater(f *floater) error {
+// floaterDest computes the destination rectangle for a floater in pixels:
+// horizontally centered over the tile the indicator belongs to, starting
+// directly above that tile and rising with its animation progress.
+func (g *Game) floaterDest(f *floater, indicator *Font) sdl.Rect {
 	t := float64(f.age) / float64(f.life)
 	if t < 0 {
 		t = 0
@@ -74,22 +98,47 @@ func (g *Game) drawFloater(f *floater) error {
 
 	x, y := f.x, f.y
 	if f.anchor != nil {
-		ax, ay := f.anchor.renderPosition()
-		x, y = ax+0.25, ay+0.25
+		x, y = f.anchor.renderPosition()
 	}
 	y -= floaterRise * t
-	alpha := uint8(255 * (1 - t))
 
-	dest := sdl.Rect{
-		X: int32(math.Round(x * float64(g.font.cellWidth))),
-		Y: int32(math.Round(y * float64(g.font.cellHeight))),
-		W: g.font.cellWidth,
-		H: g.font.cellHeight,
+	tileW := float64(g.font.cellWidth)
+	tileH := float64(g.font.cellHeight)
+	indW := float64(indicator.cellWidth)
+	indH := float64(indicator.cellHeight)
+
+	return sdl.Rect{
+		X: int32(math.Round((x+0.5)*tileW - indW/2)),
+		Y: int32(math.Round(y*tileH - indH)),
+		W: indicator.cellWidth,
+		H: indicator.cellHeight,
 	}
+}
+
+// drawFloater renders a floater at its current risen position with fading
+// alpha.
+func (g *Game) drawFloater(f *floater) error {
+	indicator := g.indicatorFont
+	if indicator == nil {
+		indicator = g.font
+	}
+	if indicator == nil {
+		return nil
+	}
+
+	t := float64(f.age) / float64(f.life)
+	if t < 0 {
+		t = 0
+	}
+	if t > 1 {
+		t = 1
+	}
+	alpha := uint8(255 * (1 - t))
+	dest := g.floaterDest(f, indicator)
 
 	r := '?'
 	if f.text != "" {
 		r = []rune(f.text)[0]
 	}
-	return g.blitGlyphAlpha(dest, r, f.color, alpha)
+	return g.blitGlyphAlphaFrom(indicator, dest, r, f.color, alpha)
 }

@@ -3,6 +3,8 @@ package game
 import (
 	"testing"
 
+	"github.com/veandco/go-sdl2/sdl"
+
 	"lab47v1/internal/config"
 )
 
@@ -48,6 +50,48 @@ func TestTurnMeterSpend(t *testing.T) {
 	}
 	if m.spend() {
 		t.Fatal("meter allowed two actions from one turn of energy")
+	}
+}
+
+func TestIndicatorFontScale(t *testing.T) {
+	cases := []struct {
+		base int32
+		size float64
+		want int32
+	}{
+		{base: 5, size: 0, want: 3},
+		{base: 5, size: 0.6, want: 3},
+		{base: 5, size: 0.2, want: 1},
+		{base: 5, size: 1.5, want: 5},
+		{base: 1, size: 0.1, want: 1},
+	}
+	for _, tc := range cases {
+		if got := indicatorFontScale(tc.base, tc.size); got != tc.want {
+			t.Errorf("indicatorFontScale(%d, %v) = %d, want %d", tc.base, tc.size, got, tc.want)
+		}
+	}
+}
+
+func TestFloaterDestCenteredAboveTile(t *testing.T) {
+	g := &Game{
+		font:          &Font{cellWidth: 40, cellHeight: 40},
+		indicatorFont: &Font{cellWidth: 24, cellHeight: 24},
+	}
+	f := &floater{x: 2, y: 3, life: 500}
+	got := g.floaterDest(f, g.indicatorFont)
+	// Tile (2,3) spans x=80..120, y=120..160; a 24px indicator centered over
+	// it starts directly above its top edge.
+	want := sdl.Rect{X: 88, Y: 96, W: 24, H: 24}
+	if got != want {
+		t.Fatalf("floaterDest = %+v, want %+v", got, want)
+	}
+
+	// At full age it has risen by exactly one tile.
+	f.age = floaterLife
+	got = g.floaterDest(f, g.indicatorFont)
+	want.Y -= 40
+	if got != want {
+		t.Fatalf("floaterDest at end = %+v, want %+v", got, want)
 	}
 }
 

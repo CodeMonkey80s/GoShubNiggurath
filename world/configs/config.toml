@@ -31,13 +31,20 @@ theme_secondary_shade 	= "#111111"  # blood red  - death accent
 # HUD. Health and action points are drawn as squares: the bright color fills
 # the current points and the shadowy color fills the maximum points behind
 # them. Enabled abilities are drawn as numbers, bright when usable and shaded
-# otherwise.
+# otherwise. Set option_hud_ability_keys = true to display the key assigned to
+# each ability (msptbfr) instead of its number.
 theme_health 			= "#ff0000"  # bright blood   - current health points
 theme_health_shade 		= "#440000"  # shadowy blood  - maximum health points
 theme_ability           = "#eeeeee"
 theme_ability_shade     = "#666666"
 theme_action 			= "#00ffff"  # bright blue    - current action points
 theme_action_shade 		= "#004444"  # shadowy blue   - maximum action points
+
+option_hud_ability_keys = true
+
+# Floating indicators (damage/heal numbers, alerts) size as a fraction of a
+# tile. Snapped to whole font pixels for crisp bitmap rendering.
+indicator_size = 0.6
 
 player_color = "#7b2cbf"
 

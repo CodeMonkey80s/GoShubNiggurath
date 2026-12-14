@@ -49,6 +49,9 @@ type Config struct {
 
 	OptionMapAlwaysExplored bool `toml:"option_map_always_explored"`
 	OptionMapAlwaysVisible  bool `toml:"option_map_always_visible"`
+	OptionHudAbilityKeys    bool `toml:"option_hud_ability_keys"`
+
+	IndicatorSize float64 `toml:"indicator_size"`
 }
 
 // Load reads and decodes the TOML configuration file at path.

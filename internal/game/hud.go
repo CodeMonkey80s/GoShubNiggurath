@@ -82,19 +82,33 @@ func (g *Game) enabledAbilities() []int {
 	return ids
 }
 
-// drawAbilities renders each enabled ability number on the HUD row. An
+// drawAbilities renders each enabled ability on the HUD row, using either its
+// assigned key or its ability number depending on option_hud_ability_keys. An
 // ability is bright when usable with the current AP and shaded otherwise.
 func (g *Game) drawAbilities(x, row float64, abilities []int) error {
+	keys := g.cfg != nil && g.cfg.OptionHudAbilityKeys
 	for i, id := range abilities {
 		color := g.themeColors[themeAbilityShade]
 		if abilityAvailable(id, g.player.AP, g.player.MaxAP) {
 			color = g.themeColors[themeAbility]
 		}
-		if err := g.blitGlyphAt(x+float64(i), row, '0'+rune(id), color); err != nil {
+		if err := g.blitGlyphAt(x+float64(i), row, abilityGlyph(id, keys), color); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// abilityGlyph returns the glyph shown on the HUD for an ability: its assigned
+// key when keys is true, otherwise its ability number.
+func abilityGlyph(id int, keys bool) rune {
+	if id < 0 || id >= abilityCount {
+		return '?'
+	}
+	if keys {
+		return abilityKeys[id]
+	}
+	return '0' + rune(id)
 }
 
 // abilityAvailable reports whether an ability is usable at the given action

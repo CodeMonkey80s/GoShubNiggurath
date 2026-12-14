@@ -98,7 +98,7 @@ func TestNewPlayerEnabledAbilities(t *testing.T) {
 	}
 
 	for id := 0; id < abilityCount; id++ {
-		want := id == abilityMutate || id == abilityStomp
+		want := id == abilityMutate || id == abilityRegenerate
 		if p.Abilities[id] != want {
 			t.Errorf("ability %d enabled = %v, want %v", id, p.Abilities[id], want)
 		}
@@ -151,6 +151,95 @@ func TestWaitPlayerConsumesTurn(t *testing.T) {
 	g.waitPlayer()
 	if g.turn != 1 {
 		t.Fatalf("turn advanced during slide: %d, want 1", g.turn)
+	}
+}
+
+func TestRegeneratePlayerRestoresHealthAndConsumesAPAndTurn(t *testing.T) {
+	g := &Game{
+		player: &Player{
+			X: 2, Y: 1, HP: 1, MaxHP: 5, AP: 3, MaxAP: 3,
+			Abilities: [abilityCount]bool{abilityRegenerate: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+
+	g.regeneratePlayer()
+	if g.player.HP != 5 {
+		t.Fatalf("HP = %d, want 5", g.player.HP)
+	}
+	if g.player.AP != 0 {
+		t.Fatalf("AP = %d, want 0", g.player.AP)
+	}
+	if g.turn != 1 {
+		t.Fatalf("turn = %d, want 1", g.turn)
+	}
+	if g.player.energy.amount != energyPerAction {
+		t.Fatalf("energy = %d, want %d", g.player.energy.amount, energyPerAction)
+	}
+	if len(g.floaters) != 1 || g.floaters[0].text != "4" || g.floaters[0].color != colorHeal {
+		t.Fatalf("floaters = %+v, want one green \"4\" healed-HP number", g.floaters)
+	}
+	if g.player.healFor != healFlashDuration {
+		t.Fatalf("healFor = %v, want %v", g.player.healFor, healFlashDuration)
+	}
+	g.player.update(healFlashDuration)
+	if g.player.healFor != 0 {
+		t.Fatalf("healFor after update = %v, want 0", g.player.healFor)
+	}
+}
+
+func TestRegeneratePlayerDoesNothingAtFullHealth(t *testing.T) {
+	g := &Game{
+		player: &Player{
+			X: 2, Y: 1, HP: 5, MaxHP: 5, AP: 3, MaxAP: 3,
+			Abilities: [abilityCount]bool{abilityRegenerate: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+
+	g.regeneratePlayer()
+	if g.player.HP != 5 || g.player.AP != 3 || g.turn != 0 {
+		t.Fatalf("state changed at full HP: HP=%d AP=%d turn=%d",
+			g.player.HP, g.player.AP, g.turn)
+	}
+	if len(g.floaters) != 0 || g.player.healFor != 0 {
+		t.Fatalf("full-HP regenerate produced feedback: floaters=%d healFor=%v",
+			len(g.floaters), g.player.healFor)
+	}
+}
+
+func TestRegeneratePlayerRequiresFullCost(t *testing.T) {
+	g := &Game{
+		player: &Player{
+			X: 2, Y: 1, HP: 1, MaxHP: 5, AP: 2, MaxAP: 3,
+			Abilities: [abilityCount]bool{abilityRegenerate: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+
+	g.regeneratePlayer()
+	if g.player.HP != 1 || g.player.AP != 2 || g.turn != 0 {
+		t.Fatalf("state changed without enough AP: HP=%d AP=%d turn=%d",
+			g.player.HP, g.player.AP, g.turn)
+	}
+}
+
+func TestRegeneratePlayerRequiresEnabledAbility(t *testing.T) {
+	g := &Game{
+		player: &Player{
+			X: 2, Y: 1, HP: 1, MaxHP: 5, AP: 3, MaxAP: 3,
+			speed: moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+
+	g.regeneratePlayer()
+	if g.player.HP != 1 || g.player.AP != 3 || g.turn != 0 {
+		t.Fatalf("disabled ability activated: HP=%d AP=%d turn=%d",
+			g.player.HP, g.player.AP, g.turn)
 	}
 }
 

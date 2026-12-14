@@ -55,6 +55,26 @@ func TestScenePlayingSpaceConsumesCorpse(t *testing.T) {
 	}
 }
 
+func TestScenePlayingRegenerateKeyActivatesAbility(t *testing.T) {
+	g := &Game{
+		scene: scenePlaying,
+		player: &Player{
+			X: 2, Y: 1, HP: 1, MaxHP: 5, AP: 3, MaxAP: 3,
+			Abilities: [abilityCount]bool{abilityRegenerate: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+
+	if g.handleKey(sdl.K_r) {
+		t.Fatal("r during play reported quit")
+	}
+	if g.player.HP != 5 || g.player.AP != 0 || g.turn != 1 {
+		t.Fatalf("HP = %d, AP = %d, turn = %d; want 5, 0, 1",
+			g.player.HP, g.player.AP, g.turn)
+	}
+}
+
 func TestScenePlayingEscapeGoesToDeath(t *testing.T) {
 	g := &Game{scene: scenePlaying}
 

@@ -45,6 +45,7 @@ type Game struct {
 	window        *sdl.Window
 	renderer      *sdl.Renderer
 	font          *Font
+	indicatorFont *Font
 	overlay       *sdl.Texture
 	playerColor   sdl.Color
 	bloodBright   sdl.Color
@@ -161,6 +162,8 @@ func logConfig(logger *slog.Logger, cfg *config.Config) {
 		slog.Group("options",
 			"map_always_explored", cfg.OptionMapAlwaysExplored,
 			"map_always_visible", cfg.OptionMapAlwaysVisible,
+			"hud_ability_keys", cfg.OptionHudAbilityKeys,
+			"indicator_size", cfg.IndicatorSize,
 		),
 		slog.Group("scenes",
 			"overlay_tint", cfg.OverlayTint,
@@ -309,6 +312,13 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		return nil, err
 	}
 
+	indicatorScale := indicatorFontScale(g.scale, cfg.IndicatorSize)
+	g.indicatorFont, err = loadFont(g.renderer, cfg.AssetBitmapFontPath, indicatorScale)
+	if err != nil {
+		g.Close()
+		return nil, err
+	}
+
 	if cfg.Scanlines {
 		tint, err := scanlineColor(cfg)
 		if err != nil {
@@ -374,6 +384,10 @@ func (g *Game) Close() {
 	if g.overlay != nil {
 		_ = g.overlay.Destroy()
 		g.overlay = nil
+	}
+	if g.indicatorFont != nil {
+		g.indicatorFont.Destroy()
+		g.indicatorFont = nil
 	}
 	if g.font != nil {
 		g.font.Destroy()
@@ -585,7 +599,9 @@ func (g *Game) drawPlayer() error {
 	}
 
 	color := g.playerColor
-	if g.isBloodied(g.player.bloodiedUntil) {
+	if g.player.healFor > 0 {
+		color = colorHeal
+	} else if g.isBloodied(g.player.bloodiedUntil) {
 		color = g.bloodBrightColor()
 	}
 
@@ -622,17 +638,25 @@ func (g *Game) blitGlyph(dest sdl.Rect, glyph rune, fg sdl.Color) error {
 // blitGlyphAlpha is blitGlyph with an explicit alpha, used for fading effects
 // such as floating damage numbers.
 func (g *Game) blitGlyphAlpha(dest sdl.Rect, glyph rune, fg sdl.Color, alpha uint8) error {
-	src, ok := g.font.srcRect(glyph)
+	return g.blitGlyphAlphaFrom(g.font, dest, glyph, fg, alpha)
+}
+
+// blitGlyphAlphaFrom is blitGlyphAlpha using a specific pre-scaled font.
+func (g *Game) blitGlyphAlphaFrom(font *Font, dest sdl.Rect, glyph rune, fg sdl.Color, alpha uint8) error {
+	if font == nil {
+		return nil
+	}
+	src, ok := font.srcRect(glyph)
 	if !ok {
-		src, _ = g.font.srcRect('?')
+		src, _ = font.srcRect('?')
 	}
-	if err := g.font.texture.SetColorMod(fg.R, fg.G, fg.B); err != nil {
+	if err := font.texture.SetColorMod(fg.R, fg.G, fg.B); err != nil {
 		return err
 	}
-	if err := g.font.texture.SetAlphaMod(alpha); err != nil {
+	if err := font.texture.SetAlphaMod(alpha); err != nil {
 		return err
 	}
-	return g.renderer.Copy(g.font.texture, &src, &dest)
+	return g.renderer.Copy(font.texture, &src, &dest)
 }
 
 func (g *Game) tileColor(hex string, fallback sdl.Color) sdl.Color {

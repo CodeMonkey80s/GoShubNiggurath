@@ -3,7 +3,10 @@ package game
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"time"
+
+	"github.com/veandco/go-sdl2/sdl"
 
 	"lab47v1/internal/config"
 )
@@ -22,6 +25,9 @@ const (
 	// obstacle before bouncing back. Kept well under half a tile so it only
 	// grazes the blocking glyph.
 	bumpDistance = 0.3
+
+	// healFlashDuration is how long the player stays green after regenerating.
+	healFlashDuration = 300 * time.Millisecond
 
 	// Starting vitals. Health and action points begin below their maximums so
 	// the HUD reads as partially drained from the first frame.
@@ -42,6 +48,18 @@ const (
 	abilityRegenerate
 	abilityCount
 )
+
+// abilityKeys is the key assigned to each ability, matching the keybindings
+// in the design doc.
+var abilityKeys = [abilityCount]rune{
+	abilityMutate:     'm',
+	abilityStomp:      's',
+	abilityPrey:       'p',
+	abilityTeleport:   't',
+	abilityBleat:      'b',
+	abilityFrenzy:     'f',
+	abilityRegenerate: 'r',
+}
 
 // abilityCosts is the AP cost of each ability. Mutate (0) has no AP cost; it
 // is available only when AP is full, so its entry is zero here.
@@ -91,7 +109,13 @@ type Player struct {
 	// bloodiedUntil is the first turn on which the player is no longer bright
 	// red after being hit. Reset to turn+bloodiedTurns on every hit.
 	bloodiedUntil int
+
+	// healFor is the remaining green flash time after using Regenerate.
+	healFor time.Duration
 }
+
+// colorHeal tints the player and the floating healed-HP number on Regenerate.
+var colorHeal = sdl.Color{R: 80, G: 220, B: 100, A: 255}
 
 // NewPlayer creates the player and places it on the map cell holding the
 // spawn glyph. The map must contain exactly one spawn glyph. The player's
@@ -103,8 +127,8 @@ func NewPlayer(m *config.Map, seed int64) (*Player, error) {
 		HP: initialHP, MaxHP: initialMaxHP,
 		AP: initialAP, MaxAP: initialMaxAP,
 		Abilities: [abilityCount]bool{
-			abilityMutate: true,
-			abilityStomp:  true,
+			abilityMutate:     true,
+			abilityRegenerate: true,
 		},
 		speed: moveDuration, bumpSpeed: bumpDuration,
 		energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
@@ -158,6 +182,12 @@ func (p *Player) update(dt time.Duration) {
 		p.bumpElapsed += dt
 		if p.bumpElapsed >= p.bumpSpeed {
 			p.bumping = false
+		}
+	}
+	if p.healFor > 0 {
+		p.healFor -= dt
+		if p.healFor < 0 {
+			p.healFor = 0
 		}
 	}
 }
@@ -231,6 +261,38 @@ func (g *Game) waitPlayer() {
 		g.advanceTurn()
 		return
 	}
+	g.advanceTurn()
+}
+
+// regeneratePlayer activates the Regenerate ability when the player has enough
+// ability points: it restores the player to full health, spends the ability's
+// AP cost and consumes one turn. Input is ignored during a slide or bump.
+func (g *Game) regeneratePlayer() {
+	if g.player.moving() || g.player.bumping {
+		return
+	}
+	if !g.player.Abilities[abilityRegenerate] {
+		return
+	}
+	if g.player.HP >= g.player.MaxHP {
+		return
+	}
+	cost := abilityCosts[abilityRegenerate]
+	if !abilityAvailable(abilityRegenerate, g.player.AP, g.player.MaxAP) {
+		return
+	}
+	if !g.player.energy.spend() {
+		g.advanceTurn()
+		return
+	}
+	healed := g.player.MaxHP - g.player.HP
+	if healed < 0 {
+		healed = 0
+	}
+	g.player.AP -= cost
+	g.player.HP = g.player.MaxHP
+	g.player.healFor = healFlashDuration
+	g.spawnFloater(g.player.X, g.player.Y, strconv.Itoa(healed), colorHeal)
 	g.advanceTurn()
 }
 
