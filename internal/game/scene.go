@@ -43,6 +43,8 @@ func (g *Game) handleKey(sym sdl.Keycode) bool {
 			}
 		case sdl.K_p:
 			g.preyPlayer()
+		case sdl.K_t:
+			g.teleportPlayer()
 		case sdl.K_r:
 			g.regeneratePlayer()
 		case sdl.K_h, sdl.K_LEFT:

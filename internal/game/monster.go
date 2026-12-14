@@ -113,9 +113,7 @@ func (g *Game) attackMonster(m *monster) {
 
 	switch {
 	case m.hp <= 0:
-		g.placeCorpse(m.x, m.y)
-		g.splashBloodCross(m.x, m.y)
-		g.removeMonster(m)
+		g.killMonster(m)
 	case m.hp == 1:
 		// Player attacks resolve before advanceTurn increments g.turn, so the
 		// hit belongs to the upcoming turn.
@@ -124,6 +122,14 @@ func (g *Game) attackMonster(m *monster) {
 		}
 		g.splashBlood(m.x, m.y)
 	}
+}
+
+// killMonster kills a monster immediately, leaving a corpse and splashing
+// blood around its tile.
+func (g *Game) killMonster(m *monster) {
+	g.placeCorpse(m.x, m.y)
+	g.splashBloodCross(m.x, m.y)
+	g.removeMonster(m)
 }
 
 // removeMonster deletes a dead monster from the map and returns its cell to

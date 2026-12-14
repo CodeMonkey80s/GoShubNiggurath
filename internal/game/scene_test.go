@@ -119,6 +119,26 @@ func TestScenePlayingSpaceExitsPreyVisionWithoutConsumingCorpse(t *testing.T) {
 	}
 }
 
+func TestScenePlayingTeleportKeyMarksTarget(t *testing.T) {
+	g := &Game{
+		scene: scenePlaying,
+		player: &Player{
+			X: 2, Y: 1, AP: 3, MaxAP: 3,
+			Abilities: [abilityCount]bool{abilityTeleport: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+
+	if g.handleKey(sdl.K_t) {
+		t.Fatal("t during play reported quit")
+	}
+	if !g.hasTeleportTarget || g.teleportTarget != (pos{x: 2, y: 1}) || g.turn != 0 {
+		t.Fatalf("t did not mark target: target=(%d,%d) set=%v turn=%d",
+			g.teleportTarget.x, g.teleportTarget.y, g.hasTeleportTarget, g.turn)
+	}
+}
+
 func TestScenePlayingEscapeGoesToDeath(t *testing.T) {
 	g := &Game{scene: scenePlaying}
 

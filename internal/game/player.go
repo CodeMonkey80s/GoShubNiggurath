@@ -29,6 +29,10 @@ const (
 	// healFlashDuration is how long the player stays green after regenerating.
 	healFlashDuration = 300 * time.Millisecond
 
+	// teleportFadeDuration is how long the player takes to fade out at the
+	// origin and fade back in at the destination.
+	teleportFadeDuration = 150 * time.Millisecond
+
 	// Starting vitals. Health and action points begin below their maximums so
 	// the HUD reads as partially drained from the first frame.
 	initialHP    = 3
@@ -112,6 +116,13 @@ type Player struct {
 
 	// healFor is the remaining green flash time after using Regenerate.
 	healFor time.Duration
+
+	// Teleport fade state. While teleporting, the player logically occupies
+	// X/Y but renders at (teleportFromX, teleportFromY) fading out, then at
+	// X/Y fading in.
+	teleporting                  bool
+	teleportFromX, teleportFromY int
+	teleportElapsed              time.Duration
 }
 
 // colorHeal tints the player and the floating healed-HP number on Regenerate.
@@ -129,6 +140,7 @@ func NewPlayer(m *config.Map, seed int64) (*Player, error) {
 		Abilities: [abilityCount]bool{
 			abilityMutate:     true,
 			abilityPrey:       true,
+			abilityTeleport:   true,
 			abilityRegenerate: true,
 		},
 		speed: moveDuration, bumpSpeed: bumpDuration,
@@ -191,6 +203,13 @@ func (p *Player) update(dt time.Duration) {
 			p.healFor = 0
 		}
 	}
+	if p.teleporting {
+		p.teleportElapsed += dt
+		if p.teleportElapsed >= 2*teleportFadeDuration {
+			p.teleporting = false
+			p.teleportElapsed = 0
+		}
+	}
 }
 
 // renderPosition returns the player's position in tile space. It is
@@ -198,6 +217,13 @@ func (p *Player) update(dt time.Duration) {
 // pushed toward the obstacle during a wall bump; otherwise it rests on the
 // logical tile.
 func (p *Player) renderPosition() (float64, float64) {
+	if p.teleporting {
+		if p.teleportElapsed < teleportFadeDuration {
+			return float64(p.teleportFromX), float64(p.teleportFromY)
+		}
+		return float64(p.X), float64(p.Y)
+	}
+
 	if p.moving() {
 		t := float64(p.elapsed) / float64(p.speed)
 		if t < 0 {
@@ -216,6 +242,23 @@ func (p *Player) renderPosition() (float64, float64) {
 	}
 
 	return float64(p.X), float64(p.Y)
+}
+
+// renderAlpha returns the player's glyph opacity. It fades out at the origin
+// then back in at the destination while teleporting, and is opaque otherwise.
+func (p *Player) renderAlpha() uint8 {
+	if !p.teleporting {
+		return 255
+	}
+	if p.teleportElapsed < teleportFadeDuration {
+		t := float64(p.teleportElapsed) / float64(teleportFadeDuration)
+		return uint8(math.Round(255 * (1 - t)))
+	}
+	t := float64(p.teleportElapsed-teleportFadeDuration) / float64(teleportFadeDuration)
+	if t > 1 {
+		t = 1
+	}
+	return uint8(math.Round(255 * t))
 }
 
 // bumpOffset returns how far, in tile fractions, the sprite is displaced
@@ -255,7 +298,7 @@ func (g *Game) tileAt(x, y int) (config.Tile, bool) {
 // waitPlayer consumes one player action and advances the world without moving
 // the player. Like movement, it is ignored while a slide or bump is playing.
 func (g *Game) waitPlayer() {
-	if g.player.moving() || g.player.bumping {
+	if g.player.moving() || g.player.bumping || g.player.teleporting {
 		return
 	}
 	if !g.player.energy.spend() {
@@ -269,7 +312,7 @@ func (g *Game) waitPlayer() {
 // points: it spends the ability's AP cost, enables prey vision for the scene
 // and consumes one turn. Input is ignored during a slide or bump.
 func (g *Game) preyPlayer() {
-	if g.player.moving() || g.player.bumping {
+	if g.player.moving() || g.player.bumping || g.player.teleporting {
 		return
 	}
 	if !g.player.Abilities[abilityPrey] || g.preyVision {
@@ -292,7 +335,7 @@ func (g *Game) preyPlayer() {
 // ability points: it restores the player to full health, spends the ability's
 // AP cost and consumes one turn. Input is ignored during a slide or bump.
 func (g *Game) regeneratePlayer() {
-	if g.player.moving() || g.player.bumping {
+	if g.player.moving() || g.player.bumping || g.player.teleporting {
 		return
 	}
 	if !g.player.Abilities[abilityRegenerate] {
@@ -324,15 +367,60 @@ func (g *Game) regeneratePlayer() {
 // point if the player has not reached the cap, then advances the turn. Without
 // a corpse (or when the ability point cap is reached) it just waits.
 func (g *Game) consumePlayer() {
-	if g.player.moving() || g.player.bumping {
+	if g.player.moving() || g.player.bumping || g.player.teleporting {
 		return
 	}
 	at := pos{x: g.player.X, y: g.player.Y}
 	if g.hasCorpse(at.x, at.y) && g.player.AP < g.player.MaxAP {
 		delete(g.corpses, at)
 		g.player.AP++
+		g.spawnFloater(g.player.X, g.player.Y, "1", g.themeColors[themeAbility])
 	}
 	g.waitPlayer()
+}
+
+// teleportPlayer handles the Teleport ability. The first press marks the
+// player's current tile as the target for free. A second press teleports the
+// player back to that tile, spending the ability's AP cost and one turn,
+// killing any monster on the destination, and clearing the target. Pressing t
+// while already standing on the target is a no-op.
+func (g *Game) teleportPlayer() {
+	if g.player.moving() || g.player.bumping || g.player.teleporting {
+		return
+	}
+	if !g.player.Abilities[abilityTeleport] {
+		return
+	}
+
+	current := pos{x: g.player.X, y: g.player.Y}
+	if !g.hasTeleportTarget {
+		g.teleportTarget = current
+		g.hasTeleportTarget = true
+		return
+	}
+	target := g.teleportTarget
+	if target == current {
+		return
+	}
+	if !abilityAvailable(abilityTeleport, g.player.AP, g.player.MaxAP) {
+		return
+	}
+	if !g.player.energy.spend() {
+		g.advanceTurn()
+		return
+	}
+
+	g.player.AP -= abilityCosts[abilityTeleport]
+	if m := g.monsterAt(target.x, target.y); m != nil {
+		g.killMonster(m)
+	}
+	g.player.teleportFromX, g.player.teleportFromY = g.player.X, g.player.Y
+	g.player.X, g.player.Y = target.x, target.y
+	g.player.teleportElapsed = 0
+	g.player.teleporting = true
+	g.hasTeleportTarget = false
+	g.teleportTarget = pos{}
+	g.advanceTurn()
 }
 
 // movePlayer attempts to move the player by the given offset. Movement is
@@ -341,7 +429,7 @@ func (g *Game) consumePlayer() {
 // plays instead. The logical position is committed immediately on a successful
 // move so collisions never observe an in-between state.
 func (g *Game) movePlayer(dx, dy int) {
-	if g.player.moving() || g.player.bumping {
+	if g.player.moving() || g.player.bumping || g.player.teleporting {
 		return
 	}
 

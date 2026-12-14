@@ -37,8 +37,8 @@ theme_health 			= "#ff0000"  # bright blood   - current health points
 theme_health_shade 		= "#440000"  # shadowy blood  - maximum health points
 theme_ability           = "#eeeeee"
 theme_ability_shade     = "#666666"
-theme_action 			= "#00ffff"  # bright blue    - current action points
-theme_action_shade 		= "#004444"  # shadowy blue   - maximum action points
+theme_action 			= "#eeeeee"  # bright blue    - current action points
+theme_action_shade 		= "#666666"  # shadowy blue   - maximum action points
 
 option_hud_ability_keys = true
 

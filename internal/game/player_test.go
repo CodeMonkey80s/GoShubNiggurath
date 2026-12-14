@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/veandco/go-sdl2/sdl"
+
 	"lab47v1/internal/config"
 )
 
@@ -98,7 +100,7 @@ func TestNewPlayerEnabledAbilities(t *testing.T) {
 	}
 
 	for id := 0; id < abilityCount; id++ {
-		want := id == abilityMutate || id == abilityPrey || id == abilityRegenerate
+		want := id == abilityMutate || id == abilityPrey || id == abilityTeleport || id == abilityRegenerate
 		if p.Abilities[id] != want {
 			t.Errorf("ability %d enabled = %v, want %v", id, p.Abilities[id], want)
 		}
@@ -328,7 +330,8 @@ func TestConsumePlayerConsumesCorpseAndGrantsAbilityPoint(t *testing.T) {
 			speed: moveDuration, bumpSpeed: bumpDuration,
 			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
 		},
-		corpses: map[pos]bool{{x: 2, y: 1}: true},
+		corpses:     map[pos]bool{{x: 2, y: 1}: true},
+		themeColors: map[string]sdl.Color{themeAbility: colorBrightAbility},
 	}
 
 	g.consumePlayer()
@@ -340,6 +343,10 @@ func TestConsumePlayerConsumesCorpseAndGrantsAbilityPoint(t *testing.T) {
 	}
 	if g.hasCorpse(2, 1) {
 		t.Fatal("corpse was not removed after consuming")
+	}
+	if len(g.floaters) != 1 || g.floaters[0].text != "1" || g.floaters[0].color != colorBrightAbility ||
+		g.floaters[0].x != 2 || g.floaters[0].y != 1 {
+		t.Fatalf("floaters = %+v, want one ability-colored \"1\" over the player", g.floaters)
 	}
 }
 
@@ -413,6 +420,178 @@ func TestConsumePlayerIgnoredDuringSlide(t *testing.T) {
 	}
 	if !g.hasCorpse(2, 1) {
 		t.Fatal("corpse was consumed during a slide")
+	}
+}
+
+func TestTeleportPlayerMarksCurrentTileForFree(t *testing.T) {
+	g := &Game{
+		player: &Player{
+			X: 2, Y: 1, AP: 3, MaxAP: 3,
+			Abilities: [abilityCount]bool{abilityTeleport: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+
+	g.teleportPlayer()
+	if !g.hasTeleportTarget || g.teleportTarget != (pos{x: 2, y: 1}) {
+		t.Fatalf("target = (%d, %d) set=%v, want (2, 1) set=true",
+			g.teleportTarget.x, g.teleportTarget.y, g.hasTeleportTarget)
+	}
+	if g.player.AP != 3 || g.turn != 0 || g.player.teleporting {
+		t.Fatalf("marking changed state: AP=%d turn=%d teleporting=%v",
+			g.player.AP, g.turn, g.player.teleporting)
+	}
+}
+
+func TestTeleportPlayerOnMarkedTileIsNoop(t *testing.T) {
+	g := &Game{
+		player: &Player{
+			X: 2, Y: 1, AP: 3, MaxAP: 3,
+			Abilities: [abilityCount]bool{abilityTeleport: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+		teleportTarget:    pos{x: 2, y: 1},
+		hasTeleportTarget: true,
+	}
+
+	g.teleportPlayer()
+	if g.player.X != 2 || g.player.Y != 1 || g.player.AP != 3 || g.turn != 0 ||
+		g.player.teleporting || !g.hasTeleportTarget {
+		t.Fatalf("standing on target was not a no-op: pos=(%d,%d) AP=%d turn=%d teleporting=%v target=%v",
+			g.player.X, g.player.Y, g.player.AP, g.turn, g.player.teleporting, g.hasTeleportTarget)
+	}
+}
+
+func TestTeleportPlayerTeleportsAndFades(t *testing.T) {
+	g := &Game{
+		player: &Player{
+			X: 1, Y: 1, AP: 3, MaxAP: 3,
+			Abilities: [abilityCount]bool{abilityTeleport: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+		teleportTarget:    pos{x: 3, y: 1},
+		hasTeleportTarget: true,
+	}
+
+	g.teleportPlayer()
+	if g.player.X != 3 || g.player.Y != 1 {
+		t.Fatalf("position = (%d, %d), want (3, 1)", g.player.X, g.player.Y)
+	}
+	if g.player.AP != 1 || g.turn != 1 {
+		t.Fatalf("AP = %d, turn = %d, want 1, 1", g.player.AP, g.turn)
+	}
+	if !g.player.teleporting {
+		t.Fatal("teleport fade was not started")
+	}
+	if g.hasTeleportTarget {
+		t.Fatal("teleport target was not reset")
+	}
+	if g.player.energy.amount != energyPerAction {
+		t.Fatalf("energy = %d, want %d", g.player.energy.amount, energyPerAction)
+	}
+
+	if fx, fy := g.player.renderPosition(); fx != 1 || fy != 1 {
+		t.Fatalf("render position at fade start = (%v, %v), want (1, 1)", fx, fy)
+	}
+	if alpha := g.player.renderAlpha(); alpha != 255 {
+		t.Fatalf("alpha at fade start = %d, want 255", alpha)
+	}
+
+	g.player.update(teleportFadeDuration / 2)
+	if fx, fy := g.player.renderPosition(); fx != 1 || fy != 1 {
+		t.Fatalf("render position mid fade-out = (%v, %v), want (1, 1)", fx, fy)
+	}
+	if alpha := g.player.renderAlpha(); alpha == 0 || alpha == 255 || alpha > 150 {
+		t.Fatalf("alpha mid fade-out = %d, want partial fade", alpha)
+	}
+
+	g.player.update(teleportFadeDuration / 2)
+	if fx, fy := g.player.renderPosition(); fx != 3 || fy != 1 {
+		t.Fatalf("render position at fade-in start = (%v, %v), want (3, 1)", fx, fy)
+	}
+	if alpha := g.player.renderAlpha(); alpha != 0 {
+		t.Fatalf("alpha at fade-in start = %d, want 0", alpha)
+	}
+
+	g.player.update(teleportFadeDuration / 2)
+	if fx, fy := g.player.renderPosition(); fx != 3 || fy != 1 {
+		t.Fatalf("render position mid fade-in = (%v, %v), want (3, 1)", fx, fy)
+	}
+	if alpha := g.player.renderAlpha(); alpha == 0 || alpha == 255 || alpha < 100 {
+		t.Fatalf("alpha mid fade-in = %d, want partial fade", alpha)
+	}
+
+	g.player.update(teleportFadeDuration / 2)
+	if g.player.teleporting {
+		t.Fatal("teleport fade still running after its duration")
+	}
+	if alpha := g.player.renderAlpha(); alpha != 255 {
+		t.Fatalf("alpha after fade = %d, want 255", alpha)
+	}
+}
+
+func TestTeleportPlayerRequiresAPAndEnabledAbility(t *testing.T) {
+	g := &Game{
+		player: &Player{
+			X: 1, Y: 1, AP: 1, MaxAP: 3,
+			Abilities: [abilityCount]bool{abilityTeleport: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+		teleportTarget:    pos{x: 3, y: 1},
+		hasTeleportTarget: true,
+	}
+
+	g.teleportPlayer()
+	if g.player.X != 1 || g.player.Y != 1 || g.player.AP != 1 || g.turn != 0 || !g.hasTeleportTarget {
+		t.Fatalf("teleported without AP: pos=(%d,%d) AP=%d turn=%d target=%v",
+			g.player.X, g.player.Y, g.player.AP, g.turn, g.hasTeleportTarget)
+	}
+
+	disabled := &Game{
+		player: &Player{
+			X: 1, Y: 1, AP: 3, MaxAP: 3,
+			speed: moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+	disabled.teleportPlayer()
+	if disabled.hasTeleportTarget {
+		t.Fatal("disabled teleport marked a target")
+	}
+}
+
+func TestTeleportPlayerKillsMonsterAtTarget(t *testing.T) {
+	g := &Game{
+		tiles:   testTiles(t),
+		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		player: &Player{
+			X: 1, Y: 1, AP: 3, MaxAP: 3,
+			Abilities: [abilityCount]bool{abilityTeleport: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+		monsterPos:        make(map[pos]*monster),
+		teleportTarget:    pos{x: 3, y: 1},
+		hasTeleportTarget: true,
+	}
+	m := g.spawnMonster(config.Monster{Glyph: "m", HP: 5}, 3, 1)
+
+	g.teleportPlayer()
+	if g.monsterAt(3, 1) != nil || len(g.monsters) != 0 {
+		t.Fatalf("monster at target survived teleport: monsters=%d", len(g.monsters))
+	}
+	if !g.hasCorpse(3, 1) {
+		t.Fatal("teleported-onto monster did not leave a corpse")
+	}
+	if m.hp != 5 {
+		t.Fatalf("monster HP changed to %d, want 5", m.hp)
+	}
+	if g.player.X != 3 || g.player.Y != 1 {
+		t.Fatalf("player position = (%d, %d), want (3, 1)", g.player.X, g.player.Y)
 	}
 }
 

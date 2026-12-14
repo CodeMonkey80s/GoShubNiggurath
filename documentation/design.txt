@@ -65,11 +65,11 @@ action points   - how much action points can be spent on abilities
 ■■■ 0123456 ■■■
 ■■■ msptbfr ■■■
 
-Key   Cost
+Key        Cost
 m   0      -      - ability: mutate       -- enable further Shub mutations (improved abilities)
 s   1      1      - ability: stomp        -- stun enemies around for N turns
 p   2      1      - ability: prey         -- shows enemies hp 
-t   3      2      - ability: teleport     -- teleport to where last healed
+t   3      2      - ability: teleport     -- mark current tile with t, press t again to teleport there and kill monsters
 b   4      2      - ability: bleat        -- enemies are scared for N turns
 f   5      2      - ability: frenzy       -- Shub attacks with her all tentacles enemies around
 r   6      3      - ability: regenerate   -- Shub regenerates all health points (also removes poison)
