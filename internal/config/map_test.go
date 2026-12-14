@@ -77,6 +77,32 @@ range = 8
 	}
 }
 
+func TestLoadMapElevatorsAndPath(t *testing.T) {
+	data := `
+name = "test"
+
+grid = ["###"]
+
+[elevators]
+"<" = "-"
+">" = "next-map"
+`
+
+	m, err := loadMapFile(t, data)
+	if err != nil {
+		t.Fatalf("LoadMap: %v", err)
+	}
+	if got := m.Elevators["<"]; got != "-" {
+		t.Errorf(`Elevators["<"] = %q, want "-"`, got)
+	}
+	if got := m.Elevators[">"]; got != "next-map" {
+		t.Errorf(`Elevators[">"] = %q, want "next-map"`, got)
+	}
+	if m.Path == "" {
+		t.Error("Path is empty, want the loaded map path")
+	}
+}
+
 func TestLoadMapPodsDefaultTriggerChance(t *testing.T) {
 	data := `
 name = "test"

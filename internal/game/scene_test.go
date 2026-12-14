@@ -162,3 +162,12 @@ func TestSceneDeathAnyKeyQuits(t *testing.T) {
 		}
 	}
 }
+
+func TestSceneWinAnyKeyQuits(t *testing.T) {
+	for _, key := range []sdl.Keycode{sdl.K_ESCAPE, sdl.K_SPACE, sdl.K_j, sdl.K_a, sdl.K_RETURN} {
+		g := &Game{scene: sceneWin}
+		if !g.handleKey(key) {
+			t.Fatalf("key %v on win did not quit", key)
+		}
+	}
+}

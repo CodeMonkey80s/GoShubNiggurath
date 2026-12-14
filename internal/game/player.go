@@ -147,6 +147,19 @@ func NewPlayer(m *config.Map, seed int64) (*Player, error) {
 		energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
 	}
 
+	x, y, err := findSpawn(m)
+	if err != nil {
+		return nil, err
+	}
+	p.X, p.Y = x, y
+	p.fromX, p.fromY = x, y
+
+	return p, nil
+}
+
+// findSpawn returns the coordinates of the map's single spawn glyph.
+func findSpawn(m *config.Map) (int, int, error) {
+	var sx, sy int
 	found := false
 	for y, line := range m.Grid {
 		for x, key := range []rune(line) {
@@ -154,19 +167,18 @@ func NewPlayer(m *config.Map, seed int64) (*Player, error) {
 				continue
 			}
 			if found {
-				return nil, fmt.Errorf("invalid map %q: more than one spawn glyph %q", m.Name, spawnGlyph)
+				return 0, 0, fmt.Errorf("invalid map %q: more than one spawn glyph %q", m.Name, spawnGlyph)
 			}
-			p.X, p.Y = x, y
-			p.fromX, p.fromY = x, y
+			sx, sy = x, y
 			found = true
 		}
 	}
 
 	if !found {
-		return nil, fmt.Errorf("invalid map %q: no spawn glyph %q", m.Name, spawnGlyph)
+		return 0, 0, fmt.Errorf("invalid map %q: no spawn glyph %q", m.Name, spawnGlyph)
 	}
 
-	return p, nil
+	return sx, sy, nil
 }
 
 // moving reports whether a slide is still in progress.
@@ -299,6 +311,12 @@ func (g *Game) tileAt(x, y int) (config.Tile, bool) {
 // the player. Like movement, it is ignored while a slide or bump is playing.
 func (g *Game) waitPlayer() {
 	if g.player.moving() || g.player.bumping || g.player.teleporting {
+		return
+	}
+	if target, ok := g.forwardExitTarget(); ok {
+		if err := g.travelForward(target); err != nil {
+			g.logTravelError(err)
+		}
 		return
 	}
 	if !g.player.energy.spend() {

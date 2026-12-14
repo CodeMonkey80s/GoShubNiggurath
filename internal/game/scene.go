@@ -2,20 +2,26 @@ package game
 
 import (
 	"math"
+	"unicode/utf8"
 
 	"github.com/veandco/go-sdl2/sdl"
 )
 
 // scene identifies which screen is currently active. The game starts on the
-// title screen, moves to the playing scene once the player presses space, and
-// moves to the death scene when the player presses escape.
+// title screen, moves to the playing scene once the player presses space,
+// moves to the death scene when the player presses escape, and moves to the
+// win scene after leaving the final map.
 type scene int
 
 const (
 	sceneTitle scene = iota
 	scenePlaying
 	sceneDeath
+	sceneWin
 )
+
+// colorWin is the green used for the win screen text.
+var colorWin = sdl.Color{R: 0, G: 255, B: 0, A: 255}
 
 // defaultOverlayTint is used when overlay_tint is not set: 70% black.
 var defaultOverlayTint = sdl.Color{R: 0, G: 0, B: 0, A: 179}
@@ -56,8 +62,8 @@ func (g *Game) handleKey(sym sdl.Keycode) bool {
 		case sdl.K_j, sdl.K_DOWN:
 			g.movePlayer(0, 1)
 		}
-	case sceneDeath:
-		// Any key quits from the death screen.
+	case sceneDeath, sceneWin:
+		// Any key quits from the death and win screens.
 		return true
 	}
 	return false
@@ -80,6 +86,17 @@ func (g *Game) drawDeathScreen() error {
 		return err
 	}
 	return g.drawRichText("{theme_primary}Disconnected{theme_secondary}_")
+}
+
+// drawWinScreen renders the tint overlay and the green escaped text over the
+// final map.
+func (g *Game) drawWinScreen() error {
+	if err := g.drawSceneTint(); err != nil {
+		return err
+	}
+	const text = "escaped_"
+	x := float64(viewportCols-utf8.RuneCountInString(text)) / 2
+	return g.drawText(text, x, colorWin)
 }
 
 // drawSceneTint fills the whole logical surface with the configured overlay

@@ -559,6 +559,10 @@ func (g *Game) render() error {
 		if err := g.drawDeathScreen(); err != nil {
 			return err
 		}
+	case sceneWin:
+		if err := g.drawWinScreen(); err != nil {
+			return err
+		}
 	}
 
 	if g.overlay != nil {

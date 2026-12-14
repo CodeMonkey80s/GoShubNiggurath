@@ -13,6 +13,14 @@ type Map struct {
 	Name string   `toml:"name"`
 	Grid []string `toml:"grid"`
 
+	// Elevators maps an elevator glyph ("<" or ">") to the destination name:
+	// a map name without the .toml extension, or "win".
+	Elevators map[string]string `toml:"elevators"`
+
+	// Path is the file the map was loaded from. It is not read from TOML and
+	// is used to resolve relative elevator destinations.
+	Path string `toml:"-"`
+
 	Pods []PodRule `toml:"pods"`
 }
 
@@ -89,6 +97,7 @@ func LoadMap(path string) (*Map, error) {
 	if err := toml.Unmarshal(data, &m); err != nil {
 		return nil, fmt.Errorf("parsing map file %q: %w", path, err)
 	}
+	m.Path = path
 
 	if err := validatePods(&m); err != nil {
 		return nil, err
