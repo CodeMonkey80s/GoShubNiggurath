@@ -154,6 +154,103 @@ func TestWaitPlayerConsumesTurn(t *testing.T) {
 	}
 }
 
+func TestConsumePlayerConsumesCorpseAndGrantsAbilityPoint(t *testing.T) {
+	g := &Game{
+		tiles:   testTiles(t),
+		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		player: &Player{
+			X: 2, Y: 1, AP: 1, MaxAP: 3,
+			speed: moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+		corpses: map[pos]bool{{x: 2, y: 1}: true},
+	}
+
+	g.consumePlayer()
+	if g.turn != 1 {
+		t.Fatalf("turn = %d, want 1", g.turn)
+	}
+	if g.player.AP != 2 {
+		t.Fatalf("AP = %d, want 2", g.player.AP)
+	}
+	if g.hasCorpse(2, 1) {
+		t.Fatal("corpse was not removed after consuming")
+	}
+}
+
+func TestConsumePlayerAtMaxAbilityPointsOnlyAdvancesTurn(t *testing.T) {
+	g := &Game{
+		tiles:   testTiles(t),
+		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		player: &Player{
+			X: 2, Y: 1, AP: 3, MaxAP: 3,
+			speed: moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+		corpses: map[pos]bool{{x: 2, y: 1}: true},
+	}
+
+	g.consumePlayer()
+	if g.turn != 1 {
+		t.Fatalf("turn = %d, want 1", g.turn)
+	}
+	if g.player.AP != 3 {
+		t.Fatalf("AP = %d, want 3", g.player.AP)
+	}
+	if !g.hasCorpse(2, 1) {
+		t.Fatal("corpse was removed when ability points were already maxed")
+	}
+}
+
+func TestConsumePlayerWithoutCorpseActsAsWait(t *testing.T) {
+	g := &Game{
+		tiles:   testTiles(t),
+		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		player: &Player{
+			X: 2, Y: 1, AP: 1, MaxAP: 3,
+			speed: moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+		corpses: map[pos]bool{{x: 1, y: 1}: true},
+	}
+
+	g.consumePlayer()
+	if g.turn != 1 {
+		t.Fatalf("turn = %d, want 1", g.turn)
+	}
+	if g.player.AP != 1 {
+		t.Fatalf("AP = %d, want 1", g.player.AP)
+	}
+	if !g.hasCorpse(1, 1) {
+		t.Fatal("corpse on another tile was removed")
+	}
+}
+
+func TestConsumePlayerIgnoredDuringSlide(t *testing.T) {
+	g := &Game{
+		tiles:   testTiles(t),
+		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		player: &Player{
+			X: 2, Y: 1, AP: 1, MaxAP: 3,
+			speed: moveDuration, bumpSpeed: bumpDuration,
+			animating: true,
+			energy:    turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+		corpses: map[pos]bool{{x: 2, y: 1}: true},
+	}
+
+	g.consumePlayer()
+	if g.turn != 0 {
+		t.Fatalf("turn = %d, want 0", g.turn)
+	}
+	if g.player.AP != 1 {
+		t.Fatalf("AP = %d, want 1", g.player.AP)
+	}
+	if !g.hasCorpse(2, 1) {
+		t.Fatal("corpse was consumed during a slide")
+	}
+}
+
 func TestMovePlayer(t *testing.T) {
 	g := &Game{
 		tiles: testTiles(t),

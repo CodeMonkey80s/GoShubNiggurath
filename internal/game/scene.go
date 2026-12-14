@@ -36,7 +36,7 @@ func (g *Game) handleKey(sym sdl.Keycode) bool {
 		case sdl.K_ESCAPE:
 			g.scene = sceneDeath
 		case sdl.K_SPACE:
-			g.waitPlayer()
+			g.consumePlayer()
 		case sdl.K_h, sdl.K_LEFT:
 			g.movePlayer(-1, 0)
 		case sdl.K_l, sdl.K_RIGHT:

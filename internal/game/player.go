@@ -234,6 +234,21 @@ func (g *Game) waitPlayer() {
 	g.advanceTurn()
 }
 
+// consumePlayer consumes a corpse lying under the player, granting one ability
+// point if the player has not reached the cap, then advances the turn. Without
+// a corpse (or when the ability point cap is reached) it just waits.
+func (g *Game) consumePlayer() {
+	if g.player.moving() || g.player.bumping {
+		return
+	}
+	at := pos{x: g.player.X, y: g.player.Y}
+	if g.hasCorpse(at.x, at.y) && g.player.AP < g.player.MaxAP {
+		delete(g.corpses, at)
+		g.player.AP++
+	}
+	g.waitPlayer()
+}
+
 // movePlayer attempts to move the player by the given offset. Movement is
 // blocked while a slide or bump is already in progress. When the destination is
 // outside the map or not passable the move is refused and a bump animation

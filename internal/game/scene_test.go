@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/veandco/go-sdl2/sdl"
+
+	"lab47v1/internal/config"
 )
 
 func TestSceneTitleSpaceStartsPlaying(t *testing.T) {
@@ -33,6 +35,23 @@ func TestSceneTitleEscapeQuits(t *testing.T) {
 
 	if !g.handleKey(sdl.K_ESCAPE) {
 		t.Fatal("escape on title did not quit")
+	}
+}
+
+func TestScenePlayingSpaceConsumesCorpse(t *testing.T) {
+	g := &Game{
+		scene:   scenePlaying,
+		tiles:   testTiles(t),
+		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		player:  &Player{X: 2, Y: 1, AP: 1, MaxAP: 3, speed: moveDuration, bumpSpeed: bumpDuration, energy: turnMeter{speed: playerSpeed, amount: energyPerAction}},
+		corpses: map[pos]bool{{x: 2, y: 1}: true},
+	}
+
+	if g.handleKey(sdl.K_SPACE) {
+		t.Fatal("space during play reported quit")
+	}
+	if g.player.AP != 2 || g.hasCorpse(2, 1) || g.turn != 1 {
+		t.Fatalf("AP = %d, corpse = %v, turn = %d; want 2, false, 1", g.player.AP, g.hasCorpse(2, 1), g.turn)
 	}
 }
 

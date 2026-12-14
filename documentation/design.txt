@@ -63,15 +63,16 @@ action points   - how much action points can be spent on abilities
 
 *** HUD
 ■■■ 0123456 ■■■
+■■■ msptbfr ■■■
 
 Key   Cost
-0      -      - ability: mutate       -- enable further Shub mutations (improved abilities)
-1      1      - ability: stomp        -- stun enemies around for N turns
-2      1      - ability: prey         -- shows enemies hp 
-3      2      - ability: teleport     -- teleport to where last healed
-4      2      - ability: bleat        -- enemies are scared for N turns
-5      2      - ability: frenzy       -- Shub attacks with her all tentacles enemies around
-6      3      - ability: regenerate   -- Shub regenerates (hp depends on the skill level)
+m   0      -      - ability: mutate       -- enable further Shub mutations (improved abilities)
+s   1      1      - ability: stomp        -- stun enemies around for N turns
+p   2      1      - ability: prey         -- shows enemies hp 
+t   3      2      - ability: teleport     -- teleport to where last healed
+b   4      2      - ability: bleat        -- enemies are scared for N turns
+f   5      2      - ability: frenzy       -- Shub attacks with her all tentacles enemies around
+r   6      3      - ability: regenerate   -- Shub regenerates (hp depends on the skill level)
 
 Mutate is available when Shub has certain number of ap (3ap, 7ap, 15ap)
 Each corpse consumed +1ap (consuming corpse when ap is at [level] does not do anything)
