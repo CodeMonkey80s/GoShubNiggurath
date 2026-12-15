@@ -5,12 +5,19 @@ scanlines = true
 scanlines_tint = "#0000006b"
 scanlines_vignette = true
 
-# Tint drawn behind the title and death screens. The alpha byte controls how
+# Tint drawn behind the title, death, and win screens. Accepts #rrggbb,
+# #rrggbbaa, or a CSS color name such as "red". The alpha byte controls how
 # transparent the overlay is (00 = fully transparent, ff = fully opaque).
-overlay_tint = "#000000F0"
+# Each screen can override the shared overlay_tint independently below; when
+# a per-screen setting is empty or invalid it falls back to overlay_tint.
+overlay_tint = "#111111F0"
+title_tint = "#111111F0"
+death_tint = "#441111F0"
+win_tint = "#111111F0"
 
-# Tint drawn behind the HUD strip at the bottom of the viewport. The alpha
-# byte controls how transparent the bar is.
+# Tint drawn behind the HUD strip at the bottom of the viewport. Accepts the
+# same formats as overlay_tint; the alpha byte controls how transparent the bar
+# is.
 hud_tint = "#00000044"
 
 #asset_bitmap_font_path = "world/assets/bitmap-font-8x8-unscii-fantasy.png"

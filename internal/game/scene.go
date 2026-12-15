@@ -19,7 +19,7 @@ const (
 	sceneWin
 )
 
-// defaultOverlayTint is used when overlay_tint is not set: 70% black.
+// defaultOverlayTint is used when a scene tint is not set: 70% black.
 var defaultOverlayTint = sdl.Color{R: 0, G: 0, B: 0, A: 179}
 
 // handleKey routes a key press based on the active scene and reports whether
@@ -65,41 +65,41 @@ func (g *Game) handleKey(sym sdl.Keycode) bool {
 	return false
 }
 
-// drawTitleScreen renders the black tint overlay and the colored title with
+// drawTitleScreen renders the title tint overlay and the colored title with
 // the player's generated name over the map beneath it.
 func (g *Game) drawTitleScreen() error {
-	if err := g.drawSceneTint(); err != nil {
+	if err := g.drawSceneTint(g.titleTint); err != nil {
 		return err
 	}
-	return g.drawRichText("{theme_tetrary_shade}────────────────────[ {theme_primary}Lab{theme_secondary}47{theme_tetrary_shade} ]────────────────────")
+	return g.drawRichText("{theme_primary_shade}────────────────────[ {theme_primary}Lab{theme_secondary}47{theme_primary_shade} ]────────────────────")
 }
 
-// drawDeathScreen renders the black tint overlay and the colored death text
+// drawDeathScreen renders the death tint overlay and the colored death text
 // over the map beneath it.
 func (g *Game) drawDeathScreen() error {
-	if err := g.drawSceneTint(); err != nil {
+	if err := g.drawSceneTint(g.deathTint); err != nil {
 		return err
 	}
 	return g.drawRichText("{theme_primary}Died{theme_secondary}_")
 }
 
-// drawWinScreen renders the tint overlay and the green escaped text over the
-// final map.
+// drawWinScreen renders the win tint overlay and the colored escaped text over
+// the final map.
 func (g *Game) drawWinScreen() error {
-	if err := g.drawSceneTint(); err != nil {
+	if err := g.drawSceneTint(g.winTint); err != nil {
 		return err
 	}
 	return g.drawRichText("{theme_primary}Escaped{theme_secondary}_")
 }
 
-// drawSceneTint fills the whole logical surface with the configured overlay
-// tint. The renderer is temporarily switched to alpha blending so the tint's
-// alpha is applied, then restored.
-func (g *Game) drawSceneTint() error {
+// drawSceneTint fills the whole logical surface with tint. The renderer is
+// temporarily switched to alpha blending so the tint's alpha is applied, then
+// restored.
+func (g *Game) drawSceneTint(tint sdl.Color) error {
 	if err := g.renderer.SetDrawBlendMode(sdl.BLENDMODE_BLEND); err != nil {
 		return err
 	}
-	if err := g.renderer.SetDrawColor(g.overlayTint.R, g.overlayTint.G, g.overlayTint.B, g.overlayTint.A); err != nil {
+	if err := g.renderer.SetDrawColor(tint.R, tint.G, tint.B, tint.A); err != nil {
 		return err
 	}
 	rect := sdl.Rect{W: g.cfg.ResolutionWidth, H: g.cfg.ResolutionHeight}

@@ -20,6 +20,10 @@ type Config struct {
 
 	OverlayTint string `toml:"overlay_tint"`
 
+	TitleTint string `toml:"title_tint"`
+	DeathTint string `toml:"death_tint"`
+	WinTint   string `toml:"win_tint"`
+
 	HudTint string `toml:"hud_tint"`
 
 	AssetBitmapFontPath string `toml:"asset_bitmap_font_path"`

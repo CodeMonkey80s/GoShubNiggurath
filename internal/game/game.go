@@ -61,6 +61,9 @@ type Game struct {
 	scene       scene
 	preyVision  bool
 	overlayTint sdl.Color
+	titleTint   sdl.Color
+	deathTint   sdl.Color
+	winTint     sdl.Color
 	hudTint     sdl.Color
 
 	themeColors map[string]sdl.Color
@@ -175,6 +178,9 @@ func logConfig(logger *slog.Logger, cfg *config.Config) {
 		),
 		slog.Group("scenes",
 			"overlay_tint", cfg.OverlayTint,
+			"title_tint", cfg.TitleTint,
+			"death_tint", cfg.DeathTint,
+			"win_tint", cfg.WinTint,
 			"hud_tint", cfg.HudTint,
 		),
 		slog.Group("world",
@@ -263,25 +269,11 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		}
 	}
 
-	g.overlayTint = defaultOverlayTint
-	if cfg.OverlayTint != "" {
-		c, err := parseHexColorRGBA(cfg.OverlayTint)
-		if err != nil {
-			logger.Warn("invalid overlay tint, using default", "overlay_tint", cfg.OverlayTint, "error", err)
-		} else {
-			g.overlayTint = c
-		}
-	}
-
-	g.hudTint = defaultHudTint
-	if cfg.HudTint != "" {
-		c, err := parseHexColorRGBA(cfg.HudTint)
-		if err != nil {
-			logger.Warn("invalid hud tint, using default", "hud_tint", cfg.HudTint, "error", err)
-		} else {
-			g.hudTint = c
-		}
-	}
+	g.overlayTint = resolveTint(logger, cfg.OverlayTint, defaultOverlayTint, "overlay_tint")
+	g.titleTint = resolveTint(logger, cfg.TitleTint, g.overlayTint, "title_tint")
+	g.deathTint = resolveTint(logger, cfg.DeathTint, g.overlayTint, "death_tint")
+	g.winTint = resolveTint(logger, cfg.WinTint, g.overlayTint, "win_tint")
+	g.hudTint = resolveTint(logger, cfg.HudTint, defaultHudTint, "hud_tint")
 
 	g.themeColors = buildThemeColors(cfg, logger)
 
@@ -580,7 +572,7 @@ func (g *Game) render() error {
 	// Prey vision dims the whole scene like the title and death screens, then
 	// redraws monsters above the tint as health numbers.
 	if g.preyVision {
-		if err := g.drawSceneTint(); err != nil {
+		if err := g.drawSceneTint(g.overlayTint); err != nil {
 			return err
 		}
 		for _, m := range g.monsters {
