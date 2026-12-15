@@ -154,4 +154,7 @@ func TestSpaceOnFinalExitShowsWinScene(t *testing.T) {
 	if g.scene != sceneWin {
 		t.Fatalf("scene = %v, want win", g.scene)
 	}
+	if g.winElapsed != 0 {
+		t.Fatalf("win elapsed = %v, want 0", g.winElapsed)
+	}
 }

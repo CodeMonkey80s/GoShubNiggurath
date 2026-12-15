@@ -60,6 +60,7 @@ type Game struct {
 
 	scene        scene
 	deathElapsed time.Duration
+	winElapsed   time.Duration
 	preyVision   bool
 	overlayTint  sdl.Color
 	titleTint    sdl.Color
@@ -433,8 +434,11 @@ func (g *Game) run() error {
 // damage numbers) by dt.
 func (g *Game) update(dt time.Duration) {
 	g.animTime += dt
-	if g.scene == sceneDeath {
+	switch g.scene {
+	case sceneDeath:
 		g.deathElapsed += dt
+	case sceneWin:
+		g.winElapsed += dt
 	}
 	for _, m := range g.monsters {
 		m.update(dt)
@@ -573,14 +577,16 @@ func (g *Game) render() error {
 			return err
 		}
 	case sceneDeath:
-		if g.deathElapsed >= deathScreenDelay {
+		if g.deathElapsed >= deathOverlay.delay {
 			if err := g.drawDeathScreen(); err != nil {
 				return err
 			}
 		}
 	case sceneWin:
-		if err := g.drawWinScreen(); err != nil {
-			return err
+		if g.winElapsed >= winOverlay.delay {
+			if err := g.drawWinScreen(); err != nil {
+				return err
+			}
 		}
 	}
 

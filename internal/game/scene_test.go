@@ -203,88 +203,138 @@ func TestKillPlayerDelaysDeathScreen(t *testing.T) {
 	if g.scene != sceneDeath {
 		t.Fatalf("scene = %v, want death", g.scene)
 	}
-	if g.deathElapsed >= deathScreenDelay {
-		t.Fatalf("death screen visible immediately: elapsed = %v, delay = %v", g.deathElapsed, deathScreenDelay)
+	delay := deathOverlay.delay
+	if g.deathElapsed >= delay {
+		t.Fatalf("death screen visible immediately: elapsed = %v, delay = %v", g.deathElapsed, delay)
 	}
 
-	g.update(deathScreenDelay / 2)
-	if g.deathElapsed >= deathScreenDelay {
-		t.Fatalf("death screen visible halfway through delay: elapsed = %v, delay = %v", g.deathElapsed, deathScreenDelay)
+	g.update(delay / 2)
+	if g.deathElapsed >= delay {
+		t.Fatalf("death screen visible halfway through delay: elapsed = %v, delay = %v", g.deathElapsed, delay)
 	}
 
-	g.update(deathScreenDelay / 2)
-	if g.deathElapsed < deathScreenDelay {
-		t.Fatalf("death screen still hidden after delay: elapsed = %v, delay = %v", g.deathElapsed, deathScreenDelay)
+	g.update(delay / 2)
+	if g.deathElapsed < delay {
+		t.Fatalf("death screen still hidden after delay: elapsed = %v, delay = %v", g.deathElapsed, delay)
 	}
 }
 
-func TestDeathTintFadesInSteps(t *testing.T) {
-	const target uint8 = 240
-	if got := deathTintAlpha(0, target); got != 0 {
-		t.Fatalf("tint alpha at start = %d, want 0", got)
-	}
-	if got := deathTintAlpha(deathScreenDelay, target); got != 0 {
-		t.Fatalf("tint alpha at end of delay = %d, want 0", got)
-	}
+func TestWinScreenAdvancesDuringWinScene(t *testing.T) {
+	g := &Game{scene: sceneWin}
 
-	stepDuration := deathTintFadeDuration / deathTintFadeSteps
-	var prev uint8
-	for step := 1; step <= deathTintFadeSteps; step++ {
-		elapsed := deathScreenDelay + time.Duration(step)*stepDuration
-		got := deathTintAlpha(elapsed, target)
-		want := uint8(int(target) * step / deathTintFadeSteps)
-		if got != want {
-			t.Fatalf("tint alpha at step %d = %d, want %d", step, got, want)
-		}
-		if got < prev {
-			t.Fatalf("tint alpha decreased at step %d: %d -> %d", step, prev, got)
-		}
-		prev = got
-	}
-	if got := deathTintAlpha(deathTypingStart(), target); got != target {
-		t.Fatalf("tint alpha after fade = %d, want %d", got, target)
+	g.update(winOverlay.delay / 2)
+	if g.winElapsed != winOverlay.delay/2 {
+		t.Fatalf("win elapsed = %v, want %v", g.winElapsed, winOverlay.delay/2)
 	}
 }
 
-func TestDeathTypingRevealsCharactersOverTime(t *testing.T) {
-	start := deathTypingStart()
-	if got := deathTypedCount(start); got != 0 {
-		t.Fatalf("typed count at typing start = %d, want 0", got)
+func TestEndScreenTintFadesInSteps(t *testing.T) {
+	screens := []struct {
+		name    string
+		overlay typingOverlay
+	}{
+		{name: "death", overlay: deathOverlay},
+		{name: "win", overlay: winOverlay},
 	}
-	for i := 1; i <= len(deathText); i++ {
-		before := start + time.Duration(i)*deathTypeInterval - time.Millisecond
-		if got := deathTypedCount(before); got != i-1 {
-			t.Fatalf("typed count just before character %d = %d, want %d", i, got, i-1)
-		}
-		at := start + time.Duration(i)*deathTypeInterval
-		if got := deathTypedCount(at); got != i {
-			t.Fatalf("typed count at character %d = %d, want %d", i, got, i)
-		}
-	}
-	later := start + time.Duration(len(deathText)+5)*deathTypeInterval
-	if got := deathTypedCount(later); got != len(deathText) {
-		t.Fatalf("typed count after typing done = %d, want %d", got, len(deathText))
+	for _, screen := range screens {
+		t.Run(screen.name, func(t *testing.T) {
+			const target uint8 = 240
+			o := screen.overlay
+			if got := o.tintAlpha(0, target); got != 0 {
+				t.Fatalf("tint alpha at start = %d, want 0", got)
+			}
+			if got := o.tintAlpha(o.delay, target); got != 0 {
+				t.Fatalf("tint alpha at end of delay = %d, want 0", got)
+			}
+
+			stepDuration := o.tintFadeDuration / time.Duration(o.tintFadeSteps)
+			var prev uint8
+			for step := 1; step <= o.tintFadeSteps; step++ {
+				elapsed := o.delay + time.Duration(step)*stepDuration
+				got := o.tintAlpha(elapsed, target)
+				want := uint8(int(target) * step / o.tintFadeSteps)
+				if got != want {
+					t.Fatalf("tint alpha at step %d = %d, want %d", step, got, want)
+				}
+				if got < prev {
+					t.Fatalf("tint alpha decreased at step %d: %d -> %d", step, prev, got)
+				}
+				prev = got
+			}
+			if got := o.tintAlpha(o.typingStart(), target); got != target {
+				t.Fatalf("tint alpha after fade = %d, want %d", got, target)
+			}
+		})
 	}
 }
 
-func TestDeathCursorBlinksThreeTimesThenStops(t *testing.T) {
-	typingDone := deathTypingStart() + time.Duration(len(deathText))*deathTypeInterval
-	if !deathCursorVisible(typingDone) {
-		t.Fatal("cursor hidden when typing completes")
+func TestEndScreenTypingRevealsCharactersOverTime(t *testing.T) {
+	screens := []struct {
+		name    string
+		overlay typingOverlay
+		text    string
+	}{
+		{name: "death", overlay: deathOverlay, text: deathText},
+		{name: "win", overlay: winOverlay, text: winText},
 	}
-	for blink := 0; blink < deathCursorBlinkCount; blink++ {
-		off := typingDone + time.Duration(2*blink+1)*deathCursorBlinkInterval
-		if deathCursorVisible(off) {
-			t.Fatalf("cursor visible during blink %d off phase", blink+1)
-		}
-		on := typingDone + time.Duration(2*blink+2)*deathCursorBlinkInterval
-		if !deathCursorVisible(on) {
-			t.Fatalf("cursor hidden after blink %d on phase", blink+1)
-		}
+	for _, screen := range screens {
+		t.Run(screen.name, func(t *testing.T) {
+			o := screen.overlay
+			text := screen.text
+			start := o.typingStart()
+			if got := o.typedCount(start, text); got != 0 {
+				t.Fatalf("typed count at typing start = %d, want 0", got)
+			}
+			for i := 1; i <= len(text); i++ {
+				before := start + time.Duration(i)*o.typeInterval - time.Millisecond
+				if got := o.typedCount(before, text); got != i-1 {
+					t.Fatalf("typed count just before character %d = %d, want %d", i, got, i-1)
+				}
+				at := start + time.Duration(i)*o.typeInterval
+				if got := o.typedCount(at, text); got != i {
+					t.Fatalf("typed count at character %d = %d, want %d", i, got, i)
+				}
+			}
+			later := start + time.Duration(len(text)+5)*o.typeInterval
+			if got := o.typedCount(later, text); got != len(text) {
+				t.Fatalf("typed count after typing done = %d, want %d", got, len(text))
+			}
+		})
 	}
-	settled := typingDone + time.Duration(2*deathCursorBlinkCount+3)*deathCursorBlinkInterval
-	if !deathCursorVisible(settled) {
-		t.Fatal("cursor hidden after blink sequence stopped")
+}
+
+func TestEndScreenCursorBlinksThreeTimesThenStops(t *testing.T) {
+	screens := []struct {
+		name    string
+		overlay typingOverlay
+		text    string
+	}{
+		{name: "death", overlay: deathOverlay, text: deathText},
+		{name: "win", overlay: winOverlay, text: winText},
+	}
+	for _, screen := range screens {
+		t.Run(screen.name, func(t *testing.T) {
+			o := screen.overlay
+			text := screen.text
+			typingDone := o.typingDone(text)
+			if !o.cursorVisible(typingDone, text) {
+				t.Fatal("cursor hidden when typing completes")
+			}
+			for blink := 0; blink < o.cursorBlinkCount; blink++ {
+				off := typingDone + time.Duration(2*blink+1)*o.cursorBlinkInterval
+				if o.cursorVisible(off, text) {
+					t.Fatalf("cursor visible during blink %d off phase", blink+1)
+				}
+				on := typingDone + time.Duration(2*blink+2)*o.cursorBlinkInterval
+				if !o.cursorVisible(on, text) {
+					t.Fatalf("cursor hidden after blink %d on phase", blink+1)
+				}
+			}
+			settled := typingDone + time.Duration(2*o.cursorBlinkCount+3)*o.cursorBlinkInterval
+			if !o.cursorVisible(settled, text) {
+				t.Fatal("cursor hidden after blink sequence stopped")
+			}
+		})
 	}
 }
 

@@ -40,6 +40,7 @@ func (g *Game) forwardExitTarget() (string, bool) {
 // named map from the same directory as the current map.
 func (g *Game) travelForward(target string) error {
 	if target == winDestination {
+		g.winElapsed = 0
 		g.scene = sceneWin
 		return nil
 	}

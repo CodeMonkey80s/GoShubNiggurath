@@ -7,30 +7,40 @@ import (
 	"github.com/veandco/go-sdl2/sdl"
 )
 
-const (
-	// deathScreenDelay is how long the corpse and any killing blow animation
-	// stay visible before the death screen replaces the play scene.
-	deathScreenDelay = 500 * time.Millisecond
+// typingOverlay holds the timing for the animated end screens: a brief delay,
+// a stepped tint fade, typewriter text and a cursor that blinks a fixed number
+// of times before stopping.
+type typingOverlay struct {
+	delay               time.Duration
+	tintFadeDuration    time.Duration
+	tintFadeSteps       int
+	typeInterval        time.Duration
+	cursorBlinkInterval time.Duration
+	cursorBlinkCount    int
+}
 
-	// deathTintFadeDuration is how long the death tint takes to fade in once
-	// the delay has passed. The fade is quantized into deathTintFadeSteps
-	// visible steps.
-	deathTintFadeDuration = 500 * time.Millisecond
-	deathTintFadeSteps    = 10
+var (
+	// deathOverlay keeps the corpse and any killing blow animation visible
+	// before the death screen replaces the play scene.
+	deathOverlay = typingOverlay{
+		delay:               500 * time.Millisecond,
+		tintFadeDuration:    500 * time.Millisecond,
+		tintFadeSteps:       10,
+		typeInterval:        150 * time.Millisecond,
+		cursorBlinkInterval: 200 * time.Millisecond,
+		cursorBlinkCount:    3,
+	}
 
-	// deathTypeInterval is the pause between typewriter characters.
-	deathTypeInterval = 150 * time.Millisecond
-
-	// deathCursorBlinkInterval is how long each cursor on/off phase lasts.
-	// The cursor blinks deathCursorBlinkCount times after typing completes,
-	// then stays visible.
-	deathCursorBlinkInterval = 200 * time.Millisecond
-	deathCursorBlinkCount    = 3
+	// winOverlay uses the same animation approach as the death screen.
+	winOverlay = deathOverlay
 )
 
-// deathText is the text typed out on the death screen; the trailing underscore
-// is the cursor, not part of this string.
-const deathText = "died"
+// Text typed out on the end screens; the trailing underscore is the cursor,
+// not part of these strings.
+const (
+	deathText = "died"
+	winText   = "escaped"
+)
 
 // scene identifies which screen is currently active. The game starts on the
 // title screen, moves to the playing scene once the player presses space,
@@ -126,91 +136,97 @@ func (g *Game) drawTitleScreen() error {
 	return g.drawRichText("{theme_primary_shade}────────────────────[ {theme_primary}lab{theme_secondary}47{theme_primary_shade} ]────────────────────")
 }
 
-// deathTypingStart is when the typewriter text begins: right after the tint
-// has finished fading in.
-func deathTypingStart() time.Duration {
-	return deathScreenDelay + deathTintFadeDuration
+// typingStart is when the typewriter text begins: right after the tint has
+// finished fading in.
+func (o typingOverlay) typingStart() time.Duration {
+	return o.delay + o.tintFadeDuration
 }
 
-// deathTintAlpha returns the tint alpha to draw at elapsed time into the death
-// screen. It stays transparent during the delay, fades in over the fade
-// duration in discrete steps, then holds the configured tint alpha.
-func deathTintAlpha(elapsed time.Duration, target uint8) uint8 {
-	if elapsed <= deathScreenDelay {
+// typingDone is when the final character of text has appeared.
+func (o typingOverlay) typingDone(text string) time.Duration {
+	return o.typingStart() + time.Duration(len([]rune(text)))*o.typeInterval
+}
+
+// tintAlpha returns the tint alpha to draw at elapsed time into the screen. It
+// stays transparent during the delay, fades in over the fade duration in
+// discrete steps, then holds the configured tint alpha.
+func (o typingOverlay) tintAlpha(elapsed time.Duration, target uint8) uint8 {
+	if elapsed <= o.delay {
 		return 0
 	}
-	fadeElapsed := elapsed - deathScreenDelay
-	if fadeElapsed >= deathTintFadeDuration {
+	fadeElapsed := elapsed - o.delay
+	if fadeElapsed >= o.tintFadeDuration {
 		return target
 	}
-	step := int(fadeElapsed * deathTintFadeSteps / deathTintFadeDuration)
+	step := int(fadeElapsed * time.Duration(o.tintFadeSteps) / o.tintFadeDuration)
 	if step < 0 {
 		step = 0
 	}
-	if step > deathTintFadeSteps {
-		step = deathTintFadeSteps
+	if step > o.tintFadeSteps {
+		step = o.tintFadeSteps
 	}
-	return uint8(int(target) * step / deathTintFadeSteps)
+	return uint8(int(target) * step / o.tintFadeSteps)
 }
 
-// deathTypedCount returns how many characters of deathText are visible at
-// elapsed time into the death screen.
-func deathTypedCount(elapsed time.Duration) int {
-	start := deathTypingStart()
+// typedCount returns how many characters of text are visible at elapsed time
+// into the screen.
+func (o typingOverlay) typedCount(elapsed time.Duration, text string) int {
+	start := o.typingStart()
 	if elapsed <= start {
 		return 0
 	}
-	count := int((elapsed - start) / deathTypeInterval)
-	if count > len(deathText) {
-		count = len(deathText)
+	count := int((elapsed - start) / o.typeInterval)
+	if total := len([]rune(text)); count > total {
+		count = total
 	}
 	return count
 }
 
-// deathCursorVisible reports whether the typing cursor should be drawn at
-// elapsed time into the death screen. It is visible while typing, then blinks
-// three times after the final character and stays visible once the blink
+// cursorVisible reports whether the typing cursor should be drawn at elapsed
+// time into the screen. It is visible while typing, then blinks the configured
+// number of times after the final character and stays visible once the blink
 // sequence ends.
-func deathCursorVisible(elapsed time.Duration) bool {
-	typingDone := deathTypingStart() + time.Duration(len(deathText))*deathTypeInterval
+func (o typingOverlay) cursorVisible(elapsed time.Duration, text string) bool {
+	typingDone := o.typingDone(text)
 	if elapsed < typingDone {
 		return true
 	}
-	phase := int((elapsed - typingDone) / deathCursorBlinkInterval)
-	if phase >= 2*deathCursorBlinkCount {
+	phase := int((elapsed - typingDone) / o.cursorBlinkInterval)
+	if phase >= 2*o.cursorBlinkCount {
 		return true
 	}
 	return phase%2 == 0
 }
 
-// drawDeathScreen renders the animated death overlay: a stepped tint fade,
-// then the death text typed out one character at a time with a blinking
-// cursor over the map beneath it.
-func (g *Game) drawDeathScreen() error {
-	tint := g.deathTint
-	tint.A = deathTintAlpha(g.deathElapsed, tint.A)
+// drawTypingScreen renders one of the animated end screens: a stepped tint
+// fade, then text typed out one character at a time with a blinking cursor
+// over the map beneath it.
+func (g *Game) drawTypingScreen(tint sdl.Color, elapsed time.Duration, text string, overlay typingOverlay) error {
+	tint.A = overlay.tintAlpha(elapsed, tint.A)
 	if err := g.drawSceneTint(tint); err != nil {
 		return err
 	}
-	if g.deathElapsed < deathTypingStart() {
+	if elapsed < overlay.typingStart() {
 		return nil
 	}
 
-	typed := deathTypedCount(g.deathElapsed)
-	text := "{theme_primary}" + deathText[:typed]
-	if deathCursorVisible(g.deathElapsed) {
-		text += "{theme_secondary}_"
+	runes := []rune(text)
+	typed := overlay.typedCount(elapsed, text)
+	display := "{theme_primary}" + string(runes[:typed])
+	if overlay.cursorVisible(elapsed, text) {
+		display += "{theme_secondary}_"
 	}
-	return g.drawRichTextFixedWidth(text, len(deathText)+1)
+	return g.drawRichTextFixedWidth(display, len(runes)+1)
 }
 
-// drawWinScreen renders the win tint overlay and the colored escaped text over
-// the final map.
+// drawDeathScreen renders the animated death overlay over the map beneath it.
+func (g *Game) drawDeathScreen() error {
+	return g.drawTypingScreen(g.deathTint, g.deathElapsed, deathText, deathOverlay)
+}
+
+// drawWinScreen renders the animated win overlay over the final map.
 func (g *Game) drawWinScreen() error {
-	if err := g.drawSceneTint(g.winTint); err != nil {
-		return err
-	}
-	return g.drawRichText("{theme_primary}escaped{theme_secondary}_")
+	return g.drawTypingScreen(g.winTint, g.winElapsed, winText, winOverlay)
 }
 
 // drawSceneTint fills the whole logical surface with tint. The renderer is
