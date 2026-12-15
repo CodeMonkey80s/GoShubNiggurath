@@ -39,9 +39,9 @@ grid = [
 # Randomly activate 6 of the map's pod cells when the map loads (0 = all).
 count = 6
 monsters = [
-	{ name = "Bloater", weight = 65 },
-	{ name = "Mindflyer", weight = 20 },
-	{ name = "Caustic", weight = 15 },
+	{ name = "Bloater", weight = 50 },
+	{ name = "Mindflyer", weight = 25 },
+	{ name = "Caustic", weight = 25 },
 ]
 # Each pod spawns at most this many monsters before it is spent (0 = unlimited).
 total = 1

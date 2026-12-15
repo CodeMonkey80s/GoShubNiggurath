@@ -71,7 +71,7 @@ func (g *Game) drawTitleScreen() error {
 	if err := g.drawSceneTint(); err != nil {
 		return err
 	}
-	return g.drawRichText("{theme_tetrary_shade}────────────────────[ {theme_primary}Lab{theme_primary_shade}47{theme_tetrary_shade} ]────────────────────")
+	return g.drawRichText("{theme_tetrary_shade}────────────────────[ {theme_primary}Lab{theme_secondary}47{theme_tetrary_shade} ]────────────────────")
 }
 
 // drawDeathScreen renders the black tint overlay and the colored death text

@@ -230,7 +230,12 @@ func TestBuildTerminalsShippedDrownedOffice(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildTerminals: %v", err)
 	}
-	if len(terminals) != 1 || terminals[0].hp != 3 {
-		t.Fatalf("terminals = %+v, want one terminal with hp 3", terminals)
+	if len(terminals) != 2 {
+		t.Fatalf("terminals = %+v, want two terminals", terminals)
+	}
+	for i, terminal := range terminals {
+		if terminal.hp != 3 {
+			t.Errorf("terminals[%d].hp = %d, want 3", i, terminal.hp)
+		}
 	}
 }

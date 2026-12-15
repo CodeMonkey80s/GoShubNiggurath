@@ -261,11 +261,11 @@ func TestLoadDrownedOfficeMap(t *testing.T) {
 			t.Errorf("pods[%d] has no monsters", i)
 		}
 	}
-	if len(m.Terminals) != 1 {
-		t.Fatalf("drowned-office.toml should declare one terminal, got %d", len(m.Terminals))
+	wantTerminals := []Terminal{
+		{X: 23, Y: 8, TX: 29, TY: 12, HP: 3},
+		{X: 35, Y: 14, TX: 33, TY: 5, HP: 3},
 	}
-	want := Terminal{X: 23, Y: 8, TX: 33, TY: 5, HP: 3}
-	if m.Terminals[0] != want {
-		t.Errorf("drowned-office.toml terminal = %+v, want %+v", m.Terminals[0], want)
+	if !slices.Equal(m.Terminals, wantTerminals) {
+		t.Errorf("drowned-office.toml terminals = %+v, want %+v", m.Terminals, wantTerminals)
 	}
 }
