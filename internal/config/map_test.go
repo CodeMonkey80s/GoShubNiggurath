@@ -206,6 +206,46 @@ grid = ["###"]
 	}
 }
 
+func TestLoadMapTerminals(t *testing.T) {
+	data := `
+name = "test"
+
+grid = ["###"]
+
+terminals = [
+	{ x = 1, y = 2, tx = 3, ty = 4, hp = 5 },
+]
+`
+
+	m, err := loadMapFile(t, data)
+	if err != nil {
+		t.Fatalf("LoadMap: %v", err)
+	}
+	if len(m.Terminals) != 1 {
+		t.Fatalf("len(Terminals) = %d, want 1", len(m.Terminals))
+	}
+	want := Terminal{X: 1, Y: 2, TX: 3, TY: 4, HP: 5}
+	if m.Terminals[0] != want {
+		t.Errorf("Terminals[0] = %+v, want %+v", m.Terminals[0], want)
+	}
+}
+
+func TestLoadMapTerminalsInvalidHP(t *testing.T) {
+	data := `
+name = "test"
+
+grid = ["###"]
+
+terminals = [
+	{ x = 1, y = 2, tx = 3, ty = 4, hp = 0 },
+]
+`
+
+	if _, err := loadMapFile(t, data); err == nil {
+		t.Fatal("LoadMap succeeded with non-positive terminal hp, want error")
+	}
+}
+
 // TestLoadDrownedOfficeMap parses the shipped map to catch TOML regressions
 // (for example, a [trigger] table written as top-level instead of [pods.trigger]).
 func TestLoadDrownedOfficeMap(t *testing.T) {
@@ -220,5 +260,12 @@ func TestLoadDrownedOfficeMap(t *testing.T) {
 		if len(pod.Monsters) == 0 {
 			t.Errorf("pods[%d] has no monsters", i)
 		}
+	}
+	if len(m.Terminals) != 1 {
+		t.Fatalf("drowned-office.toml should declare one terminal, got %d", len(m.Terminals))
+	}
+	want := Terminal{X: 23, Y: 8, TX: 33, TY: 5, HP: 3}
+	if m.Terminals[0] != want {
+		t.Errorf("drowned-office.toml terminal = %+v, want %+v", m.Terminals[0], want)
 	}
 }

@@ -22,6 +22,21 @@ type Map struct {
 	Path string `toml:"-"`
 
 	Pods []PodRule `toml:"pods"`
+
+	// Terminals lists destructible terminal cells and the target cell each one
+	// changes when destroyed.
+	Terminals []Terminal `toml:"terminals"`
+}
+
+// Terminal maps a destructible terminal cell (X, Y) onto a target cell
+// (TX, TY) that is changed when the terminal is destroyed. HP is the number
+// of bumps needed to destroy the terminal.
+type Terminal struct {
+	X  int `toml:"x"`
+	Y  int `toml:"y"`
+	TX int `toml:"tx"`
+	TY int `toml:"ty"`
+	HP int `toml:"hp"`
 }
 
 // PodRule describes a monster spawner bound to one or more pod cells. Each
@@ -102,8 +117,24 @@ func LoadMap(path string) (*Map, error) {
 	if err := validatePods(&m); err != nil {
 		return nil, err
 	}
+	if err := validateTerminals(&m); err != nil {
+		return nil, err
+	}
 
 	return &m, nil
+}
+
+// validateTerminals rejects malformed terminal declarations.
+func validateTerminals(m *Map) error {
+	for i, terminal := range m.Terminals {
+		if terminal.HP <= 0 {
+			return fmt.Errorf("map %q: terminals[%d] hp %d must be positive", m.Name, i, terminal.HP)
+		}
+		if terminal.X < 0 || terminal.Y < 0 || terminal.TX < 0 || terminal.TY < 0 {
+			return fmt.Errorf("map %q: terminals[%d] coordinates must not be negative", m.Name, i)
+		}
+	}
+	return nil
 }
 
 // validatePods applies defaults and rejects malformed pod rules.

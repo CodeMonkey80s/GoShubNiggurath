@@ -1,0 +1,236 @@
+package game
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"lab47v1/internal/config"
+)
+
+func terminalTestTiles(t *testing.T) *config.TileSet {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "tiles.toml")
+	data := `
+[tile."#"]
+is_walkable = false
+is_transparent = false
+
+[tile."."]
+is_walkable = true
+is_transparent = true
+
+[tile."Y"]
+id = "terminal_enabled"
+glyph = "¥"
+is_walkable = false
+is_transparent = true
+is_terminal = true
+destroys_into = "terminal_disabled"
+
+[tile."%"]
+id = "terminal_disabled"
+glyph = "%"
+is_walkable = false
+is_transparent = true
+
+[tile."D"]
+glyph = "≡"
+is_walkable = false
+is_transparent = true
+is_hazardous = true
+destroys_into = "energy_barrier_disabled"
+
+[tile."d"]
+id = "energy_barrier_disabled"
+glyph = "≡"
+is_walkable = true
+is_transparent = true
+is_hazardous = false
+
+[tile."h"]
+is_walkable = true
+is_transparent = true
+is_hazardous = true
+`
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatalf("writing test tiles: %v", err)
+	}
+	tiles, err := config.LoadTiles(path)
+	if err != nil {
+		t.Fatalf("loading test tiles: %v", err)
+	}
+	return tiles
+}
+
+func newTerminalTestGame(t *testing.T, m *config.Map, x, y int) *Game {
+	t.Helper()
+
+	tiles := terminalTestTiles(t)
+	terminals, err := buildTerminals(m, tiles)
+	if err != nil {
+		t.Fatalf("buildTerminals: %v", err)
+	}
+	return &Game{
+		tiles:     tiles,
+		gameMap:   m,
+		terminals: terminals,
+		player: &Player{
+			X: x, Y: y, HP: 3, MaxHP: 5,
+			speed: moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+}
+
+func TestPlayerBumpsDestroyTerminalAndTargetTile(t *testing.T) {
+	m := &config.Map{
+		Name: "test",
+		Grid: []string{
+			"#######",
+			"#.Y...#",
+			"#.....#",
+			"#.D...#",
+			"#######",
+		},
+		Terminals: []config.Terminal{{X: 2, Y: 1, TX: 2, TY: 3, HP: 2}},
+	}
+	g := newTerminalTestGame(t, m, 1, 1)
+
+	g.movePlayer(1, 0)
+	if g.terminalAt(2, 1).hp != 1 {
+		t.Fatalf("terminal hp = %d, want 1", g.terminalAt(2, 1).hp)
+	}
+	if tile, ok := g.tileAt(2, 1); !ok || !tile.IsTerminal {
+		t.Fatalf("terminal tile changed before reaching 0 hp: %+v ok=%v", tile, ok)
+	}
+	if g.player.X != 1 || g.player.Y != 1 || !g.player.bumping {
+		t.Fatalf("bump moved player: pos=(%d,%d) bumping=%v", g.player.X, g.player.Y, g.player.bumping)
+	}
+	if g.turn != 1 {
+		t.Fatalf("turn = %d, want 1", g.turn)
+	}
+
+	g.player.update(bumpDuration)
+	g.movePlayer(1, 0)
+
+	if g.terminalAt(2, 1).hp != 0 {
+		t.Fatalf("terminal hp = %d, want 0", g.terminalAt(2, 1).hp)
+	}
+	if tile, ok := g.tileAt(2, 1); !ok || tile.ID != "terminal_disabled" {
+		t.Fatalf("terminal tile = %+v ok=%v, want terminal_disabled", tile, ok)
+	}
+	if tile, ok := g.tileAt(2, 3); !ok || tile.ID != "energy_barrier_disabled" || !tile.IsWalkable {
+		t.Fatalf("target tile = %+v ok=%v, want walkable energy_barrier_disabled", tile, ok)
+	}
+	if g.turn != 2 {
+		t.Fatalf("turn = %d, want 2", g.turn)
+	}
+}
+
+func TestHazardousBlockedTileDamagesPlayerOnBump(t *testing.T) {
+	m := &config.Map{
+		Name: "test",
+		Grid: []string{
+			"#####",
+			"#.D.#",
+			"#####",
+		},
+	}
+	g := newTerminalTestGame(t, m, 1, 1)
+
+	g.movePlayer(1, 0)
+	if g.player.HP != 2 {
+		t.Fatalf("HP = %d, want 2", g.player.HP)
+	}
+	if g.player.X != 1 || g.player.Y != 1 || !g.player.bumping {
+		t.Fatalf("hazard bump moved player: pos=(%d,%d) bumping=%v", g.player.X, g.player.Y, g.player.bumping)
+	}
+	if g.turn != 1 {
+		t.Fatalf("turn = %d, want 1", g.turn)
+	}
+}
+
+func TestHazardousWalkableTileDamagesPlayerOnEntry(t *testing.T) {
+	m := &config.Map{
+		Name: "test",
+		Grid: []string{
+			"#####",
+			"#.h.#",
+			"#####",
+		},
+	}
+	g := newTerminalTestGame(t, m, 1, 1)
+
+	g.movePlayer(1, 0)
+	if g.player.HP != 2 {
+		t.Fatalf("HP = %d, want 2", g.player.HP)
+	}
+	if g.player.X != 2 || g.player.Y != 1 {
+		t.Fatalf("player position = (%d, %d), want (2, 1)", g.player.X, g.player.Y)
+	}
+	if g.turn != 1 {
+		t.Fatalf("turn = %d, want 1", g.turn)
+	}
+}
+
+func TestBuildTerminalsRejectsInvalidReferences(t *testing.T) {
+	tiles := terminalTestTiles(t)
+
+	tests := map[string]*config.Map{
+		"not a terminal cell": {
+			Name: "test",
+			Grid: []string{
+				"#######",
+				"#.Y...#",
+				"#######",
+			},
+			Terminals: []config.Terminal{{X: 1, Y: 1, TX: 2, TY: 1, HP: 1}},
+		},
+		"target has no destroys_into": {
+			Name: "test",
+			Grid: []string{
+				"#######",
+				"#.Y...#",
+				"#######",
+			},
+			Terminals: []config.Terminal{{X: 2, Y: 1, TX: 1, TY: 1, HP: 1}},
+		},
+		"target out of bounds": {
+			Name: "test",
+			Grid: []string{
+				"#######",
+				"#.Y...#",
+				"#######",
+			},
+			Terminals: []config.Terminal{{X: 2, Y: 1, TX: 9, TY: 1, HP: 1}},
+		},
+	}
+
+	for name, m := range tests {
+		t.Run(name, func(t *testing.T) {
+			if _, err := buildTerminals(m, tiles); err == nil {
+				t.Fatal("buildTerminals succeeded, want error")
+			}
+		})
+	}
+}
+
+func TestBuildTerminalsShippedDrownedOffice(t *testing.T) {
+	tiles, err := config.LoadTiles("../../world/configs/tiles.toml")
+	if err != nil {
+		t.Fatalf("LoadTiles: %v", err)
+	}
+	m, err := config.LoadMap("../../world/maps/drowned-office.toml")
+	if err != nil {
+		t.Fatalf("LoadMap: %v", err)
+	}
+	terminals, err := buildTerminals(m, tiles)
+	if err != nil {
+		t.Fatalf("buildTerminals: %v", err)
+	}
+	if len(terminals) != 1 || terminals[0].hp != 3 {
+		t.Fatalf("terminals = %+v, want one terminal with hp 3", terminals)
+	}
+}

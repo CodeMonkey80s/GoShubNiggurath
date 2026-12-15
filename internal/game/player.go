@@ -293,18 +293,7 @@ func (p *Player) bumpOffset() float64 {
 // tileAt returns the tile definition for the cell (x, y) and whether the cell
 // is inside the map.
 func (g *Game) tileAt(x, y int) (config.Tile, bool) {
-	if g.gameMap == nil || y < 0 || y >= len(g.gameMap.Grid) {
-		return config.Tile{}, false
-	}
-
-	row := []rune(g.gameMap.Grid[y])
-	if x < 0 || x >= len(row) {
-		return config.Tile{}, false
-	}
-
-	key := row[x]
-	tile, ok := g.tiles.Lookup(string(key))
-	return tile, ok
+	return tileAtMap(g.gameMap, g.tiles, x, y)
 }
 
 // waitPlayer consumes one player action and advances the world without moving
@@ -488,12 +477,23 @@ func (g *Game) movePlayer(dx, dy int) {
 		tile, ok := g.tileAt(x, y)
 		if !ok || !tile.IsWalkable {
 			g.player.bump(dx, dy)
+			if ok && tile.IsTerminal {
+				if t := g.terminalAt(x, y); t != nil {
+					g.damageTerminal(t)
+				}
+			}
+			if ok && tile.IsHazardous {
+				g.attackPlayer()
+			}
 		} else {
 			g.player.fromX, g.player.fromY = g.player.X, g.player.Y
 			g.player.X, g.player.Y = x, y
 			g.player.elapsed = 0
 			g.player.animating = true
 			g.visit(x, y)
+			if tile.IsHazardous {
+				g.attackPlayer()
+			}
 		}
 	}
 

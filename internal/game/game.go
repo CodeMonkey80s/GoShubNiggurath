@@ -29,6 +29,7 @@ type Game struct {
 	gameMap     *config.Map
 	monsterDefs *config.MonsterSet
 	podSystem   *podSystem
+	terminals   []*terminal
 	player      *Player
 
 	// World state.
@@ -190,6 +191,11 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		return nil, err
 	}
 
+	terminals, err := buildTerminals(gameMap, tiles)
+	if err != nil {
+		return nil, err
+	}
+
 	if err := sdl.Init(sdl.INIT_VIDEO); err != nil {
 		return nil, fmt.Errorf("initializing SDL: %w", err)
 	}
@@ -204,6 +210,7 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		gameMap:     gameMap,
 		monsterDefs: monsterDefs,
 		podSystem:   podSystem,
+		terminals:   terminals,
 		player:      player,
 		rng:         rng,
 		monsterPos:  make(map[pos]*monster),

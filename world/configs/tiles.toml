@@ -1,6 +1,5 @@
 [tile."#"]
 name = "wall"
-#glyph = "█"
 glyph = "▓"
 is_walkable = false
 is_transparent = false
@@ -15,11 +14,22 @@ fg = "#131313"
 bg = "#111111"
 
 [tile."Y"]
-glyph = "¶"
+id = "terminal_enabled"
+glyph = "¥"
 name = "terminal"
-is_walkable = true
+is_walkable = false
 is_transparent = true
+is_terminal = true
+destroys_into = "terminal_disabled"
 fg = "#008000"
+bg = "#111111"
+
+[tile."%"]
+id = "terminal_disabled"
+name = "terminal"
+is_walkable = false
+is_transparent = true
+fg = "#004000"
 bg = "#111111"
 
 [tile."0"]
@@ -171,4 +181,38 @@ name = "plastic wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
+bg = "#111111"
+
+[tile."┤"]
+name = "plastic wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"
+
+[tile."├"]
+name = "plastic wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"
+
+[tile."D"]
+glyph = "≡"
+name = "energy barrier"
+is_walkable = false
+is_transparent = true
+is_hazardous = true
+destroys_into = "energy_barrier_disabled"
+fg = "#ff8844"
+bg = "#111111"
+
+[tile."d"]
+glyph = "≡"
+id = "energy_barrier_disabled"
+name = "energy barrier disabled"
+is_walkable = true
+is_transparent = true
+is_hazardous = false
+fg = "#131313"
 bg = "#111111"

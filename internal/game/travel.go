@@ -53,6 +53,10 @@ func (g *Game) travelForward(target string) error {
 	if err != nil {
 		return fmt.Errorf("initializing pods for map %q: %w", nextMap.Name, err)
 	}
+	terminals, err := buildTerminals(nextMap, g.tiles)
+	if err != nil {
+		return fmt.Errorf("initializing terminals for map %q: %w", nextMap.Name, err)
+	}
 	spawnX, spawnY, err := findSpawn(nextMap)
 	if err != nil {
 		return err
@@ -60,6 +64,7 @@ func (g *Game) travelForward(target string) error {
 
 	g.gameMap = nextMap
 	g.podSystem = podSystem
+	g.terminals = terminals
 	g.turn = 0
 	g.monsters = nil
 	g.monsterPos = make(map[pos]*monster)
