@@ -1,6 +1,12 @@
+[monster."Z"]
+name = "Zombie"
+hp = 2
+speed = 100
+fg = "#432818"
+
 [monster."B"]
 name = "Bloater"
-hp = 3
+hp = 5
 speed = 50
 fg = "#6a994e"
 
@@ -16,9 +22,8 @@ hp = 1
 speed = 100
 fg = "#00b4d8"
 
-
 [monster."L"]
 name = "Lurker"
 hp = 2
 speed = 100
-fg = "#432818"
+fg = "#ffe6a7"

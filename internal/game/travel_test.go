@@ -95,6 +95,50 @@ func TestSpaceOnExitTravelsToNextMap(t *testing.T) {
 	if g.scene != scenePlaying {
 		t.Fatalf("scene = %v, want playing", g.scene)
 	}
+	if g.gameMap.Name != "first" {
+		t.Fatalf("map = %q immediately after space, want first", g.gameMap.Name)
+	}
+	if !g.player.teleporting {
+		t.Fatal("exit travel fade was not started")
+	}
+	if alpha := g.player.renderAlpha(); alpha != 255 {
+		t.Fatalf("alpha at fade start = %d, want 255", alpha)
+	}
+	if g.travelTarget != "next" {
+		t.Fatalf("travel target = %q, want next", g.travelTarget)
+	}
+
+	g.update(teleportFadeDuration / 2)
+	if g.gameMap.Name != "first" {
+		t.Fatalf("map = %q mid fade-out, want first", g.gameMap.Name)
+	}
+	if alpha := g.player.renderAlpha(); alpha == 0 || alpha == 255 {
+		t.Fatalf("alpha mid fade-out = %d, want partial fade", alpha)
+	}
+
+	g.update(teleportFadeDuration / 2)
+	if g.scene != scenePlaying {
+		t.Fatalf("scene = %v at end of fade-out, want playing", g.scene)
+	}
+	if g.gameMap.Name != "first" {
+		t.Fatalf("map = %q at end of fade-out, want first", g.gameMap.Name)
+	}
+	if g.player.renderAlpha() != 0 {
+		t.Fatalf("alpha at end of fade-out = %d, want 0", g.player.renderAlpha())
+	}
+	if g.travelTarget != "next" {
+		t.Fatalf("travel target at end of fade-out = %q, want next", g.travelTarget)
+	}
+
+	g.update(travelHoldDuration / 2)
+	if g.gameMap.Name != "first" || g.player.renderAlpha() != 0 {
+		t.Fatalf("player reappeared during hidden hold: map=%q alpha=%d", g.gameMap.Name, g.player.renderAlpha())
+	}
+
+	g.update(travelHoldDuration / 2)
+	if g.scene != scenePlaying {
+		t.Fatalf("scene = %v, want playing", g.scene)
+	}
 	if g.gameMap.Name != "next" {
 		t.Fatalf("map = %q, want next", g.gameMap.Name)
 	}
@@ -103,6 +147,12 @@ func TestSpaceOnExitTravelsToNextMap(t *testing.T) {
 	}
 	if g.player.Name != "Shub-1" || g.player.HP != 2 || g.player.AP != 2 {
 		t.Fatalf("player state not preserved: %+v", g.player)
+	}
+	if g.player.teleporting {
+		t.Fatal("player is still fading after arriving on the next map")
+	}
+	if alpha := g.player.renderAlpha(); alpha != 255 {
+		t.Fatalf("alpha after travel = %d, want 255", alpha)
 	}
 	if g.turn != 0 || len(g.monsters) != 0 || len(g.projectiles) != 0 || len(g.floaters) != 0 ||
 		len(g.bloody) != 0 || len(g.corpses) != 0 || g.preyVision {
@@ -130,6 +180,14 @@ func TestSpaceOnExitLoadsRelativeMapWithExtension(t *testing.T) {
 	}
 
 	g.handleKey(sdl.K_SPACE)
+	if g.gameMap.Name != "first" {
+		t.Fatalf("map = %q before fade completes, want first", g.gameMap.Name)
+	}
+	g.update(teleportFadeDuration)
+	if g.gameMap.Name != "first" {
+		t.Fatalf("map = %q at end of fade-out, want first", g.gameMap.Name)
+	}
+	g.update(travelHoldDuration)
 	if g.gameMap.Name != "second.toml" {
 		t.Fatalf("map = %q, want second.toml", g.gameMap.Name)
 	}
@@ -151,10 +209,66 @@ func TestSpaceOnFinalExitShowsWinScene(t *testing.T) {
 	}
 
 	g.handleKey(sdl.K_SPACE)
+	if g.scene != scenePlaying {
+		t.Fatalf("scene = %v before fade completes, want playing", g.scene)
+	}
+	g.update(teleportFadeDuration / 2)
+	if g.scene != scenePlaying {
+		t.Fatalf("scene = %v mid fade-out, want playing", g.scene)
+	}
+	g.update(teleportFadeDuration / 2)
+	if g.scene != scenePlaying {
+		t.Fatalf("scene = %v at end of fade-out, want playing", g.scene)
+	}
+	g.update(travelHoldDuration)
 	if g.scene != sceneWin {
 		t.Fatalf("scene = %v, want win", g.scene)
 	}
 	if g.winElapsed != 0 {
 		t.Fatalf("win elapsed = %v, want 0", g.winElapsed)
+	}
+}
+
+func TestExitTravelFadeIgnoresInputUntilTransition(t *testing.T) {
+	dir := t.TempDir()
+	writeTestMap(t, dir, "next", ".<..", nil)
+	path := writeTestMap(t, dir, "first", ".<.>", map[string]string{">": "next"})
+
+	g := &Game{
+		scene:   scenePlaying,
+		tiles:   testTiles(t),
+		gameMap: loadTestMap(t, path),
+		player: &Player{
+			X: 4, Y: 1,
+			speed: moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+
+	g.handleKey(sdl.K_SPACE)
+	g.handleKey(sdl.K_SPACE)
+	g.handleKey(sdl.K_h)
+	g.update(teleportFadeDuration / 4)
+	if g.gameMap.Name != "first" || g.turn != 0 {
+		t.Fatalf("input during fade changed state: map=%q turn=%d", g.gameMap.Name, g.turn)
+	}
+	g.update(teleportFadeDuration / 2)
+	if g.gameMap.Name != "first" {
+		t.Fatalf("map = %q before full fade duration, want first", g.gameMap.Name)
+	}
+	g.update(teleportFadeDuration / 4)
+	if g.gameMap.Name != "first" || g.player.renderAlpha() != 0 {
+		t.Fatalf("map = %q alpha = %d at end of fade-out, want first hidden", g.gameMap.Name, g.player.renderAlpha())
+	}
+	g.update(travelHoldDuration / 2)
+	if g.gameMap.Name != "first" || g.player.renderAlpha() != 0 {
+		t.Fatalf("map = %q alpha = %d during hold, want first hidden", g.gameMap.Name, g.player.renderAlpha())
+	}
+	g.update(travelHoldDuration / 2)
+	if g.gameMap.Name != "next" {
+		t.Fatalf("map = %q after hidden hold, want next", g.gameMap.Name)
+	}
+	if g.turn != 0 {
+		t.Fatalf("turn = %d after travel, want 0", g.turn)
 	}
 }

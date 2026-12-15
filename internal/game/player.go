@@ -243,9 +243,7 @@ func (g *Game) waitPlayer() {
 		return
 	}
 	if target, ok := g.forwardExitTarget(); ok {
-		if err := g.travelForward(target); err != nil {
-			g.logTravelError(err)
-		}
+		g.beginTravelFade(target)
 		return
 	}
 	// Consume one action if the meter is ready; advanceTurn then restores the
@@ -302,14 +300,19 @@ func (g *Game) mutatePlayer() {
 }
 
 // stompPlayer activates the Stomp ability when the player has enough ability
-// points: it spends the ability's AP cost, stuns monsters on the four cardinal
-// tiles adjacent to the player for stompStunTurns turns and consumes one turn.
-// Input is ignored during a slide or bump.
+// points: it spends the ability's AP cost, stuns monsters on all eight
+// surrounding tiles (cardinal and diagonal) for stompStunTurns turns and
+// consumes one turn. Input is ignored during a slide or bump.
 func (g *Game) stompPlayer() {
 	g.activateAbility(abilityStomp, nil, func() {
-		for _, d := range cardinalSteps {
-			if m := g.monsterAt(g.player.X+d.x, g.player.Y+d.y); m != nil {
-				m.stunnedTurns = stompStunTurns
+		for dy := -1; dy <= 1; dy++ {
+			for dx := -1; dx <= 1; dx++ {
+				if dx == 0 && dy == 0 {
+					continue
+				}
+				if m := g.monsterAt(g.player.X+dx, g.player.Y+dy); m != nil {
+					m.stunnedTurns = stompStunTurns
+				}
 			}
 		}
 	})

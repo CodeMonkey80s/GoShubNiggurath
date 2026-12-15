@@ -26,7 +26,7 @@ asset_bitmap_font_path = "world/assets/bitmap-font-8x8-unscii.png"
 
 asset_tiles_path = "world/configs/tiles.toml"
 asset_monsters_path = "world/configs/monsters.toml"
-map_path = "world/maps/drowned-office.toml"
+map_path = "world/maps/01-Crew-Quarters.toml"
 
 # Rich-text theme colors, referenced by name in the title/death strings
 # ({theme_primary} ... {theme_primary_shade} ...).

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"lab47v1/internal/config"
 )
@@ -11,6 +12,10 @@ import (
 const (
 	exitGlyph      = '>'
 	winDestination = "win"
+
+	// travelHoldDuration is how long the player stays fully invisible after
+	// fading out before the next map is loaded.
+	travelHoldDuration = 150 * time.Millisecond
 )
 
 // forwardExitTarget reports whether the player is standing on a forward exit
@@ -34,11 +39,63 @@ func (g *Game) forwardExitTarget() (string, bool) {
 	return target, true
 }
 
+// beginTravelFade starts the teleport fade-out at a forward exit. The map
+// transition completes in updateTravelFade once the player has faded out.
+func (g *Game) beginTravelFade(target string) {
+	g.travelTarget = target
+	g.travelFadeElapsed = 0
+	if g.player == nil {
+		return
+	}
+	g.player.teleportFromX, g.player.teleportFromY = g.player.X, g.player.Y
+	g.player.teleportElapsed = 0
+	g.player.teleporting = true
+}
+
+// updateTravelFade advances a pending exit fade and travels to the queued
+// destination once the player has completely faded out.
+func (g *Game) updateTravelFade(dt time.Duration) {
+	if g.travelTarget == "" {
+		return
+	}
+	g.travelFadeElapsed += dt
+	if g.travelFadeElapsed < teleportFadeDuration+travelHoldDuration {
+		if g.player != nil {
+			// Keep the player hidden once the fade-out finishes so they do not
+			// start the fade-in half of the teleport animation before the map
+			// transition happens.
+			g.player.teleporting = true
+			g.player.teleportElapsed = min(g.travelFadeElapsed, teleportFadeDuration)
+		}
+		return
+	}
+
+	target := g.travelTarget
+	g.travelTarget = ""
+	g.travelFadeElapsed = 0
+	if err := g.travelForward(target); err != nil {
+		g.logTravelError(err)
+		if g.player != nil {
+			g.player.stop()
+		}
+	}
+}
+
+// cancelTravelFade clears any pending exit fade, e.g. when the player dies
+// before the transition completes.
+func (g *Game) cancelTravelFade() {
+	g.travelTarget = ""
+	g.travelFadeElapsed = 0
+}
+
 // travelForward moves the player through a forward exit. The special "win"
 // destination ends the run on the win screen; any other destination loads the
 // named map from the same directory as the current map.
 func (g *Game) travelForward(target string) error {
 	if target == winDestination {
+		if g.player != nil {
+			g.player.stop()
+		}
 		g.winElapsed = 0
 		g.scene = sceneWin
 		return nil

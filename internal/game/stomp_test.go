@@ -28,7 +28,7 @@ func newStompTestGame(t *testing.T) (*Game, *Player) {
 	return g, player
 }
 
-func TestStompKeyStunsCardinalNeighboursAndSpendsAP(t *testing.T) {
+func TestStompKeyStunsAllNeighboursAndSpendsAP(t *testing.T) {
 	g, player := newStompTestGame(t)
 
 	def := config.Monster{Glyph: "B", HP: 3, Speed: 100}
@@ -36,7 +36,10 @@ func TestStompKeyStunsCardinalNeighboursAndSpendsAP(t *testing.T) {
 	south := g.spawnMonster(def, 2, 3)
 	west := g.spawnMonster(def, 1, 2)
 	east := g.spawnMonster(def, 3, 2)
-	diagonal := g.spawnMonster(def, 1, 1)
+	northwest := g.spawnMonster(def, 1, 1)
+	northeast := g.spawnMonster(def, 3, 1)
+	southwest := g.spawnMonster(def, 1, 3)
+	southeast := g.spawnMonster(def, 3, 3)
 	distant := g.spawnMonster(def, 4, 2)
 
 	if g.handleKey(sdl.Keycode(abilityKeys[abilityStomp])) {
@@ -46,13 +49,13 @@ func TestStompKeyStunsCardinalNeighboursAndSpendsAP(t *testing.T) {
 	if player.AP != 2 || g.turn != 1 {
 		t.Fatalf("AP = %d, turn = %d; want 2, 1", player.AP, g.turn)
 	}
-	for _, m := range []*monster{north, south, west, east} {
+	for _, m := range []*monster{north, south, west, east, northwest, northeast, southwest, southeast} {
 		if !m.stunned() {
 			t.Errorf("adjacent monster at (%d, %d) is not stunned", m.x, m.y)
 		}
 	}
-	if diagonal.stunned() || distant.stunned() {
-		t.Fatal("stomp stunned a monster outside the adjacent cardinal tiles")
+	if distant.stunned() {
+		t.Fatal("stomp stunned a monster outside the surrounding tiles")
 	}
 	// The stomp turn itself is one of the four skipped turns, so the timer
 	// has already ticked down once during advanceTurn.

@@ -129,7 +129,7 @@ const titleYear = "2026"
 // the design mockup are replaced with the light CP437 forms available in the
 // bitmap font. Rich text tags color the art and tagline with theme colors.
 var titleLines = []string{
-	"{theme_primary} ┌┐┐   ┐   ┬┐•           ┐ ",
+	"{theme_primary} ┌┐┐   ┐   ┬┐{theme_secondary}•{theme_primary}           ┐ ",
 	"{theme_primary} └┐├┐┐┌├┐──││┐┌┐┌┐┐┌┌┐┌┐┼├┐",
 	"{theme_primary} └┘┘└└┴└┘  ┘└└└┤└┤└┴┘ └┴└┘└",
 	"               ┘ ┘{theme_tetrary} microrogue",

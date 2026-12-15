@@ -64,6 +64,7 @@ func (g *Game) actMonster(m *monster) {
 		return
 	}
 
+	// Zombie and Bloater share this default chase-and-wander behavior.
 	mindflyer := m.def.Name == mindflyerName
 	playerPos := pos{x: g.player.X, y: g.player.Y}
 	if g.hasLineOfSight(m.x, m.y, g.player.X, g.player.Y) {
@@ -434,6 +435,7 @@ func (g *Game) attackPlayerOnTurn(hitTurn int) {
 // splashing on death is handled by the caller so quitting via ESC leaves no
 // splatter.
 func (g *Game) killPlayer() {
+	g.cancelTravelFade()
 	if g.player != nil {
 		g.player.HP = 0
 		g.player.Glyph = corpseGlyph

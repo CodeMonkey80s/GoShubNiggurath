@@ -62,12 +62,17 @@ type Game struct {
 	version      string
 	deathElapsed time.Duration
 	winElapsed   time.Duration
-	preyVision   bool
-	overlayTint  sdl.Color
-	titleTint    sdl.Color
-	deathTint    sdl.Color
-	winTint      sdl.Color
-	hudTint      sdl.Color
+
+	// travelTarget is the destination queued while the player fades out at a
+	// forward exit. It is empty when no travel fade is in progress.
+	travelTarget      string
+	travelFadeElapsed time.Duration
+	preyVision        bool
+	overlayTint       sdl.Color
+	titleTint         sdl.Color
+	deathTint         sdl.Color
+	winTint           sdl.Color
+	hudTint           sdl.Color
 
 	themeColors map[string]sdl.Color
 	tileColors  map[string]sdl.Color
@@ -339,6 +344,7 @@ func (g *Game) update(dt time.Duration) {
 	case sceneWin:
 		g.winElapsed += dt
 	}
+	g.updateTravelFade(dt)
 	for _, m := range g.monsters {
 		m.update(dt)
 		if m.hitFor > 0 {
