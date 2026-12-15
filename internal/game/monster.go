@@ -1,6 +1,7 @@
 package game
 
 import (
+	"math"
 	"time"
 
 	"github.com/veandco/go-sdl2/sdl"
@@ -10,6 +11,16 @@ import (
 
 // hitFlashDuration is how long a monster stays tinted bloody red after a hit.
 const hitFlashDuration = 200 * time.Millisecond
+
+// Stunned-enemy presentation: a small cyan 'z' floats above the monster and
+// bobs gently, while the monster glyph itself takes a cool cyan tint.
+const (
+	stunGlyph        = 'z'
+	stunBobPeriod    = 800 * time.Millisecond
+	stunBobAmplitude = 0.08 // tile fractions
+)
+
+var colorStun = sdl.Color{R: 127, G: 212, B: 230, A: 255}
 
 // pos identifies a map cell.
 type pos struct {
@@ -74,6 +85,10 @@ type monster struct {
 	// bright red. Reset when an attack leaves it with 1 HP.
 	bloodiedUntil int
 
+	// stunnedTurns is how many upcoming turns the monster still skips because
+	// of Stomp. Decremented once per game turn in advanceTurn.
+	stunnedTurns int
+
 	// dead marks the monster as removed from the live list so loops holding a
 	// snapshot of g.monsters can skip it in O(1).
 	dead bool
@@ -82,6 +97,11 @@ type monster struct {
 // monsterAt returns the monster occupying the cell (x, y), or nil.
 func (g *Game) monsterAt(x, y int) *monster {
 	return g.monsterPos[pos{x: x, y: y}]
+}
+
+// stunned reports whether the monster is currently stunned and skipping turns.
+func (m *monster) stunned() bool {
+	return m.stunnedTurns > 0
 }
 
 // spawnMonster places a live monster of the given definition on the map and
@@ -264,6 +284,8 @@ func (g *Game) drawMonster(m *monster) error {
 		}
 	} else if m.hitFor > 0 || g.isBloodied(m.bloodiedUntil) {
 		color = g.bloodBrightColor()
+	} else if m.stunned() {
+		color = colorStun
 	}
 
 	if m.teleporting {
@@ -284,4 +306,38 @@ func (g *Game) drawMonster(m *monster) error {
 		bg = g.bloodDimColor()
 	}
 	return g.drawGlyph(m.x, m.y, glyph, color, bg)
+}
+
+// drawStunMarker renders the persistent cyan 'z' indicator floating above a
+// stunned monster, bobbing gently so it reads as an active status. It follows
+// the monster's interpolated position and stays visible under prey vision.
+func (g *Game) drawStunMarker(m *monster) error {
+	if !m.stunned() {
+		return nil
+	}
+	indicator := g.indicatorFont
+	if indicator == nil {
+		indicator = g.font
+	}
+	if indicator == nil {
+		return nil
+	}
+
+	fx, fy := m.renderPosition()
+	tileW := float64(g.font.cellWidth)
+	tileH := float64(g.font.cellHeight)
+	indW := float64(indicator.cellWidth)
+	indH := float64(indicator.cellHeight)
+
+	phase := 2 * math.Pi * float64(g.animTime) / float64(stunBobPeriod)
+	bob := math.Sin(phase) * stunBobAmplitude * tileH
+	y := max(math.Round(fy*tileH-indH+bob), 0)
+
+	dest := sdl.Rect{
+		X: int32(math.Round((fx+0.5)*tileW - indW/2)),
+		Y: int32(y),
+		W: indicator.cellWidth,
+		H: indicator.cellHeight,
+	}
+	return g.blitGlyphAlphaFrom(indicator, dest, stunGlyph, colorStun, 255)
 }

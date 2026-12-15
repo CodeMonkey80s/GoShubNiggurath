@@ -188,7 +188,6 @@ func TestScenePlayingUnimplementedAbilityKeysAreIgnored(t *testing.T) {
 	g := &Game{scene: scenePlaying}
 	for _, key := range []rune{
 		abilityKeys[abilityMutate],
-		abilityKeys[abilityStomp],
 		abilityKeys[abilityBleat],
 		abilityKeys[abilityFrenzy],
 	} {

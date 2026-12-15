@@ -70,6 +70,10 @@ type Game struct {
 	tileColors  map[string]sdl.Color
 
 	scale int32
+
+	// animTime accumulates frame time for looping status animations such as
+	// the stunned indicator's bob.
+	animTime time.Duration
 }
 
 // Run boots the game, runs the main loop and always releases resources.
@@ -427,6 +431,7 @@ func (g *Game) run() error {
 // update advances the frame-based animations (monster hit flashes and floating
 // damage numbers) by dt.
 func (g *Game) update(dt time.Duration) {
+	g.animTime += dt
 	for _, m := range g.monsters {
 		m.update(dt)
 		if m.hitFor > 0 {
@@ -459,6 +464,10 @@ func (g *Game) advanceTurn() {
 			break
 		}
 		if !g.monsterAlive(m) {
+			continue
+		}
+		if m.stunned() {
+			m.stunnedTurns--
 			continue
 		}
 		m.energy.advance()
@@ -508,6 +517,9 @@ func (g *Game) render() error {
 			if err := g.drawMonster(m); err != nil {
 				return err
 			}
+			if err := g.drawStunMarker(m); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -543,6 +555,9 @@ func (g *Game) render() error {
 		}
 		for _, m := range g.monsters {
 			if err := g.drawMonster(m); err != nil {
+				return err
+			}
+			if err := g.drawStunMarker(m); err != nil {
 				return err
 			}
 		}

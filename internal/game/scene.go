@@ -78,6 +78,8 @@ func abilityForKey(sym sdl.Keycode) (int, bool) {
 // without an implementation yet are ignored.
 func (g *Game) handleAbilityKey(id int) {
 	switch id {
+	case abilityStomp:
+		g.stompPlayer()
 	case abilityPrey:
 		g.preyPlayer()
 	case abilityTeleport:
@@ -93,7 +95,7 @@ func (g *Game) drawTitleScreen() error {
 	if err := g.drawSceneTint(g.titleTint); err != nil {
 		return err
 	}
-	return g.drawRichText("{theme_primary_shade}────────────────────[ {theme_primary}Lab{theme_secondary}47{theme_primary_shade} ]────────────────────")
+	return g.drawRichText("{theme_primary_shade}────────────────────[ {theme_primary}lab{theme_secondary}47{theme_primary_shade} ]────────────────────")
 }
 
 // drawDeathScreen renders the death tint overlay and the colored death text
@@ -102,7 +104,7 @@ func (g *Game) drawDeathScreen() error {
 	if err := g.drawSceneTint(g.deathTint); err != nil {
 		return err
 	}
-	return g.drawRichText("{theme_primary}Died{theme_secondary}_")
+	return g.drawRichText("{theme_primary}died{theme_secondary}_")
 }
 
 // drawWinScreen renders the win tint overlay and the colored escaped text over
@@ -111,7 +113,7 @@ func (g *Game) drawWinScreen() error {
 	if err := g.drawSceneTint(g.winTint); err != nil {
 		return err
 	}
-	return g.drawRichText("{theme_primary}Escaped{theme_secondary}_")
+	return g.drawRichText("{theme_primary}escaped{theme_secondary}_")
 }
 
 // drawSceneTint fills the whole logical surface with tint. The renderer is

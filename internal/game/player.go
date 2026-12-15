@@ -29,6 +29,9 @@ const (
 	// healFlashDuration is how long the player stays green after regenerating.
 	healFlashDuration = 300 * time.Millisecond
 
+	// stompStunTurns is how many turns a monster caught by Stomp misses.
+	stompStunTurns = 4
+
 	// teleportFadeDuration is how long the player takes to fade out at the
 	// origin and fade back in at the destination.
 	teleportFadeDuration = 150 * time.Millisecond
@@ -144,6 +147,7 @@ func NewPlayer(m *config.Map, seed int64) (*Player, error) {
 		AP: initialAP, MaxAP: initialMaxAP,
 		Abilities: [abilityCount]bool{
 			abilityMutate:     true,
+			abilityStomp:      true,
 			abilityPrey:       true,
 			abilityTeleport:   true,
 			abilityRegenerate: true,
@@ -296,6 +300,33 @@ func (g *Game) preyPlayer() {
 	}
 	g.player.AP -= cost
 	g.preyVision = true
+	g.advanceTurn()
+}
+
+// stompPlayer activates the Stomp ability when the player has enough ability
+// points: it spends the ability's AP cost, stuns monsters on the four cardinal
+// tiles adjacent to the player for stompStunTurns turns and consumes one turn.
+// Input is ignored during a slide or bump.
+func (g *Game) stompPlayer() {
+	if g.player.moving() || g.player.bumping || g.player.teleporting {
+		return
+	}
+	if !g.player.Abilities[abilityStomp] {
+		return
+	}
+	if !abilityAvailable(abilityStomp, g.player.AP, g.player.MaxAP) {
+		return
+	}
+	if !g.player.energy.spend() {
+		g.advanceTurn()
+		return
+	}
+	g.player.AP -= abilityCosts[abilityStomp]
+	for _, d := range cardinalSteps {
+		if m := g.monsterAt(g.player.X+d.x, g.player.Y+d.y); m != nil {
+			m.stunnedTurns = stompStunTurns
+		}
+	}
 	g.advanceTurn()
 }
 
