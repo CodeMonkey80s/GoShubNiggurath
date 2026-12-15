@@ -143,6 +143,20 @@ func (g *Game) drawRichText(text string) error {
 		width += utf8.RuneCountInString(s.text)
 	}
 
+	return g.drawRichTextSegments(segments, width)
+}
+
+// drawRichTextFixedWidth renders a formatted string using width cells as the
+// centering width. This keeps partially typed text anchored where the final
+// text will sit instead of shifting as characters are added.
+func (g *Game) drawRichTextFixedWidth(text string, width int) error {
+	segments := parseRichText(text, g.themeColors[themePrimary], g.resolveTextColor)
+	return g.drawRichTextSegments(segments, width)
+}
+
+// drawRichTextSegments renders pre-parsed rich-text segments centered using
+// width cells as the layout width.
+func (g *Game) drawRichTextSegments(segments []richTextSegment, width int) error {
 	x := float64(viewportCols-width) / 2
 	for _, s := range segments {
 		if err := g.drawText(s.text, x, s.color); err != nil {

@@ -3,6 +3,7 @@ package game
 import (
 	"math/rand"
 	"testing"
+	"time"
 
 	"github.com/veandco/go-sdl2/sdl"
 
@@ -214,6 +215,76 @@ func TestKillPlayerDelaysDeathScreen(t *testing.T) {
 	g.update(deathScreenDelay / 2)
 	if g.deathElapsed < deathScreenDelay {
 		t.Fatalf("death screen still hidden after delay: elapsed = %v, delay = %v", g.deathElapsed, deathScreenDelay)
+	}
+}
+
+func TestDeathTintFadesInSteps(t *testing.T) {
+	const target uint8 = 240
+	if got := deathTintAlpha(0, target); got != 0 {
+		t.Fatalf("tint alpha at start = %d, want 0", got)
+	}
+	if got := deathTintAlpha(deathScreenDelay, target); got != 0 {
+		t.Fatalf("tint alpha at end of delay = %d, want 0", got)
+	}
+
+	stepDuration := deathTintFadeDuration / deathTintFadeSteps
+	var prev uint8
+	for step := 1; step <= deathTintFadeSteps; step++ {
+		elapsed := deathScreenDelay + time.Duration(step)*stepDuration
+		got := deathTintAlpha(elapsed, target)
+		want := uint8(int(target) * step / deathTintFadeSteps)
+		if got != want {
+			t.Fatalf("tint alpha at step %d = %d, want %d", step, got, want)
+		}
+		if got < prev {
+			t.Fatalf("tint alpha decreased at step %d: %d -> %d", step, prev, got)
+		}
+		prev = got
+	}
+	if got := deathTintAlpha(deathTypingStart(), target); got != target {
+		t.Fatalf("tint alpha after fade = %d, want %d", got, target)
+	}
+}
+
+func TestDeathTypingRevealsCharactersOverTime(t *testing.T) {
+	start := deathTypingStart()
+	if got := deathTypedCount(start); got != 0 {
+		t.Fatalf("typed count at typing start = %d, want 0", got)
+	}
+	for i := 1; i <= len(deathText); i++ {
+		before := start + time.Duration(i)*deathTypeInterval - time.Millisecond
+		if got := deathTypedCount(before); got != i-1 {
+			t.Fatalf("typed count just before character %d = %d, want %d", i, got, i-1)
+		}
+		at := start + time.Duration(i)*deathTypeInterval
+		if got := deathTypedCount(at); got != i {
+			t.Fatalf("typed count at character %d = %d, want %d", i, got, i)
+		}
+	}
+	later := start + time.Duration(len(deathText)+5)*deathTypeInterval
+	if got := deathTypedCount(later); got != len(deathText) {
+		t.Fatalf("typed count after typing done = %d, want %d", got, len(deathText))
+	}
+}
+
+func TestDeathCursorBlinksThreeTimesThenStops(t *testing.T) {
+	typingDone := deathTypingStart() + time.Duration(len(deathText))*deathTypeInterval
+	if !deathCursorVisible(typingDone) {
+		t.Fatal("cursor hidden when typing completes")
+	}
+	for blink := 0; blink < deathCursorBlinkCount; blink++ {
+		off := typingDone + time.Duration(2*blink+1)*deathCursorBlinkInterval
+		if deathCursorVisible(off) {
+			t.Fatalf("cursor visible during blink %d off phase", blink+1)
+		}
+		on := typingDone + time.Duration(2*blink+2)*deathCursorBlinkInterval
+		if !deathCursorVisible(on) {
+			t.Fatalf("cursor hidden after blink %d on phase", blink+1)
+		}
+	}
+	settled := typingDone + time.Duration(2*deathCursorBlinkCount+3)*deathCursorBlinkInterval
+	if !deathCursorVisible(settled) {
+		t.Fatal("cursor hidden after blink sequence stopped")
 	}
 }
 
