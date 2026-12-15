@@ -62,6 +62,12 @@ type monster struct {
 	pursuing         bool
 	lastTeleportTurn int
 
+	// Caustic AI state. nextWanderTurn is the first game turn on which the
+	// Caustic may pick a new wander destination while awaiting; nextShotTurn
+	// is the first turn on which it may fire again.
+	nextWanderTurn int
+	nextShotTurn   int
+
 	color  sdl.Color
 	hitFor time.Duration // remaining hit-flash time
 
@@ -95,6 +101,9 @@ func (g *Game) spawnMonster(def config.Monster, x, y int) *monster {
 		bumpSpeed:        bumpDuration,
 		color:            color,
 		lastTeleportTurn: g.turn,
+	}
+	if def.Name == causticName {
+		m.nextWanderTurn = g.turn + causticAwaitTurns
 	}
 	g.monsters = append(g.monsters, m)
 	g.monsterPos[pos{x: x, y: y}] = m
@@ -156,6 +165,17 @@ func (g *Game) removeMonster(m *monster) {
 			return
 		}
 	}
+}
+
+// moveMonsterTo slides a monster one step to step and updates its map
+// occupancy immediately, mirroring Player movement.
+func (g *Game) moveMonsterTo(m *monster, step pos) {
+	m.fromX, m.fromY = m.x, m.y
+	m.x, m.y = step.x, step.y
+	m.elapsed = 0
+	m.animating = true
+	delete(g.monsterPos, pos{x: m.fromX, y: m.fromY})
+	g.monsterPos[pos{x: m.x, y: m.y}] = m
 }
 
 // moving reports whether a slide is still in progress.

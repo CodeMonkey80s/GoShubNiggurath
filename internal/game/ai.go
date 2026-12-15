@@ -12,6 +12,21 @@ const (
 	// mindflyerTeleportMinDistance is the minimum Manhattan distance of a
 	// Mindflyer teleport destination, keeping it well outside its wander area.
 	mindflyerTeleportMinDistance = 12
+
+	// causticName identifies the Caustic among the monster definitions.
+	causticName = "Caustic"
+	// causticAwaitTurns is how many game turns a Caustic waits between
+	// wandering trips while it is not pursuing the player.
+	causticAwaitTurns = 7
+	// causticWanderRadius confines Caustic wander targets to a 9x9 tile area
+	// centred on its current cell.
+	causticWanderRadius = 4
+	// causticShotRange is the Manhattan distance at which a Caustic stops
+	// approaching the player and starts shooting from.
+	causticShotRange = 5
+	// causticShotCooldownTurns is the minimum number of game turns between
+	// two Caustic projectiles.
+	causticShotCooldownTurns = 4
 )
 
 // cardinalSteps is the fixed order in which the AI tries neighbouring cells.
@@ -32,6 +47,10 @@ func (g *Game) actMonster(m *monster) {
 		return
 	}
 	if m.teleporting {
+		return
+	}
+	if m.def.Name == causticName {
+		g.actCaustic(m)
 		return
 	}
 
@@ -89,12 +108,158 @@ func (g *Game) actMonster(m *monster) {
 		return
 	}
 
-	m.fromX, m.fromY = m.x, m.y
-	m.x, m.y = step.x, step.y
-	m.elapsed = 0
-	m.animating = true
-	delete(g.monsterPos, pos{x: m.fromX, y: m.fromY})
-	g.monsterPos[pos{x: m.x, y: m.y}] = m
+	g.moveMonsterTo(m, step)
+}
+
+// actCaustic performs one due action for the Caustic. While the player is in
+// sight it closes in until it is causticShotRange tiles away on the same row
+// or column and fires on its cooldown, never backing away if the player closes
+// the distance. Otherwise it awaits for causticAwaitTurns and then walks to a
+// random nearby cell.
+func (g *Game) actCaustic(m *monster) {
+	playerPos := pos{x: g.player.X, y: g.player.Y}
+	if g.hasLineOfSight(m.x, m.y, g.player.X, g.player.Y) {
+		if !m.pursuing {
+			g.spawnMonsterFloater(m, "!", colorOrange)
+			m.pursuing = true
+		}
+		g.actCausticPursuit(m, playerPos)
+		return
+	}
+
+	if m.pursuing {
+		g.spawnMonsterFloater(m, "?", colorOrange)
+		m.pursuing = false
+		m.hasTarget = false
+		m.nextWanderTurn = g.turn + causticAwaitTurns
+	}
+
+	if !m.hasTarget {
+		if g.turn < m.nextWanderTurn {
+			return
+		}
+		target, ok := g.randomWanderTargetAround(pos{x: m.x, y: m.y}, causticWanderRadius)
+		if !ok {
+			m.nextWanderTurn = g.turn + causticAwaitTurns
+			return
+		}
+		m.target = target
+		m.hasTarget = true
+	}
+
+	current := pos{x: m.x, y: m.y}
+	if current == m.target {
+		m.hasTarget = false
+		m.nextWanderTurn = g.turn + causticAwaitTurns
+		return
+	}
+
+	step, ok := g.nextStep(current, m.target)
+	if !ok || !g.monsterCanEnter(step.x, step.y) {
+		m.hasTarget = false
+		m.nextWanderTurn = g.turn + causticAwaitTurns
+		return
+	}
+	g.moveMonsterTo(m, step)
+	if step == m.target {
+		m.hasTarget = false
+		m.nextWanderTurn = g.turn + causticAwaitTurns
+	}
+}
+
+// actCausticPursuit moves the Caustic toward the player while further than
+// its shot range or not aligned on the same row or column, then fires the
+// projectile along a cardinal direction whenever the cooldown allows. It
+// deliberately never steps away when the player gets closer than shot range.
+func (g *Game) actCausticPursuit(m *monster, playerPos pos) {
+	dx := playerPos.x - m.x
+	dy := playerPos.y - m.y
+	dist := abs(dx) + abs(dy)
+	aligned := dx == 0 || dy == 0
+	if dist > causticShotRange || !aligned {
+		step, ok := g.nextStep(pos{x: m.x, y: m.y}, playerPos)
+		if !ok || !g.monsterCanEnter(step.x, step.y) {
+			return
+		}
+		g.moveMonsterTo(m, step)
+		return
+	}
+	if g.turn < m.nextShotTurn {
+		return
+	}
+	g.causticFire(m, playerPos)
+}
+
+// causticFire launches a projectile along a cardinal direction toward
+// playerPos. Damage resolves at the first blocker along the line: another
+// monster takes the hit instead of the player, and walls stop the shot
+// harmlessly. The projectile animation flies from the Caustic to the impact
+// cell.
+func (g *Game) causticFire(m *monster, playerPos pos) {
+	from := pos{x: m.x, y: m.y}
+	impact := playerPos
+	var (
+		hitMonster *monster
+		hitPlayer  bool
+	)
+	for _, cell := range lineCells(from, playerPos) {
+		if tile, ok := g.tileAt(cell.x, cell.y); !ok || !tile.IsTransparent {
+			impact = cell
+			break
+		}
+		if other := g.monsterAt(cell.x, cell.y); other != nil && other != m {
+			impact = cell
+			hitMonster = other
+			break
+		}
+		if cell == playerPos {
+			impact = cell
+			hitPlayer = true
+			break
+		}
+	}
+
+	m.nextShotTurn = g.turn + causticShotCooldownTurns
+	g.projectiles = append(g.projectiles, newProjectile(from, impact, m.color))
+
+	switch {
+	case hitMonster != nil:
+		g.attackMonster(hitMonster)
+	case hitPlayer:
+		g.attackPlayer()
+	}
+}
+
+// lineCells returns the cells a Bresenham line passes through from from to
+// to, excluding from and including to.
+func lineCells(from, to pos) []pos {
+	dx := abs(to.x - from.x)
+	dy := abs(to.y - from.y)
+	sx := -1
+	if from.x < to.x {
+		sx = 1
+	}
+	sy := -1
+	if from.y < to.y {
+		sy = 1
+	}
+
+	x, y := from.x, from.y
+	err := dx - dy
+	var cells []pos
+	for x != to.x || y != to.y {
+		e2 := 2 * err
+		if e2 > -dy {
+			err -= dy
+			x += sx
+		}
+		if e2 < dx {
+			err += dx
+			y += sy
+		}
+		cells = append(cells, pos{x: x, y: y})
+	}
+	return cells
 }
 
 // attackPlayer applies one enemy hit to the player: 1 HP damage, a floating

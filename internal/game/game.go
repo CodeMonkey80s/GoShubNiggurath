@@ -32,11 +32,12 @@ type Game struct {
 	player      *Player
 
 	// World state.
-	turn       int
-	rng        *rand.Rand
-	monsters   []*monster
-	monsterPos map[pos]*monster
-	floaters   []*floater
+	turn        int
+	rng         *rand.Rand
+	monsters    []*monster
+	monsterPos  map[pos]*monster
+	projectiles []*projectile
+	floaters    []*floater
 	// bloody marks cells splattered with blood; corpses marks cells holding a
 	// monster corpse.
 	bloody  map[pos]bool
@@ -465,6 +466,7 @@ func (g *Game) update(dt time.Duration) {
 			}
 		}
 	}
+	g.updateProjectiles(dt)
 	g.updateFloaters(dt)
 }
 
@@ -479,18 +481,37 @@ func (g *Game) advanceTurn() {
 	// action spent on this turn's keypress.
 	g.player.energy.advance()
 
-	for _, m := range g.monsters {
+	// Snapshot the slice because a Caustic projectile can kill another monster
+	// (including another Caustic) while this loop is running.
+	monsters := append([]*monster(nil), g.monsters...)
+	for _, m := range monsters {
 		if g.scene == sceneDeath {
 			break
+		}
+		if !g.monsterAlive(m) {
+			continue
 		}
 		m.energy.advance()
 		for range m.energy.drain() {
 			if g.scene == sceneDeath {
 				break
 			}
+			if !g.monsterAlive(m) {
+				break
+			}
 			g.actMonster(m)
 		}
 	}
+}
+
+// monsterAlive reports whether m is still present in the live monster list.
+func (g *Game) monsterAlive(m *monster) bool {
+	for _, other := range g.monsters {
+		if other == m {
+			return true
+		}
+	}
+	return false
 }
 
 func (g *Game) render() error {
@@ -522,6 +543,12 @@ func (g *Game) render() error {
 			if err := g.drawMonster(m); err != nil {
 				return err
 			}
+		}
+	}
+
+	for _, p := range g.projectiles {
+		if err := g.drawProjectile(p); err != nil {
+			return err
 		}
 	}
 
