@@ -1,3 +1,4 @@
+// Command game runs the lab47v1 game.
 package main
 
 import (

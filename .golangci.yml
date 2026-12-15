@@ -11,13 +11,16 @@ linters:
 
   enable:
     # High-signal, low-noise additions beyond the standard set.
-    - copyloopvar     # unnecessary copies of loop variables (Go 1.22+)
-    - durationcheck   # multiplying time.Duration values
-    - errorlint       # consistent, wrapped error handling
-    - misspell        # common spelling mistakes in comments and strings
-    - nilerr          # returning nil instead of the actual error
-    - unparam         # unused function parameters
-    - wastedassign    # assignments that are never used
+    - copyloopvar
+    - durationcheck
+    - errorlint
+    - intrange
+    - misspell
+    - modernize
+    - nilerr
+    - revive
+    - unparam
+    - wastedassign
 
 formatters:
   enable:

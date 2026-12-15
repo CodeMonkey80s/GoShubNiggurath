@@ -111,24 +111,24 @@ func abilityAvailable(id, ap int) bool {
 // squares recolored bright on top of them. When fromRight is true the current
 // squares fill from the right end toward the left; otherwise they fill from
 // the left end toward the right.
-func (g *Game) drawVitalsBar(x, row float64, current, max int, fromRight bool, bright, shadow sdl.Color) error {
+func (g *Game) drawVitalsBar(x, row float64, current, maxValue int, fromRight bool, bright, shadow sdl.Color) error {
 	if current < 0 {
 		current = 0
 	}
-	if current > max {
-		current = max
+	if current > maxValue {
+		current = maxValue
 	}
 
-	for i := range max {
+	for i := range maxValue {
 		if err := g.blitGlyphAt(x+float64(i), row, hudPointGlyph, shadow); err != nil {
 			return err
 		}
 	}
 	start := 0
 	if fromRight {
-		start = max - current
+		start = maxValue - current
 	}
-	for i := 0; i < current; i++ {
+	for i := range current {
 		if err := g.blitGlyphAt(x+float64(start+i), row, hudPointGlyph, bright); err != nil {
 			return err
 		}

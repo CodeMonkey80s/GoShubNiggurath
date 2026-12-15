@@ -353,7 +353,7 @@ func TestEndScreenCursorBlinksThreeTimesThenStops(t *testing.T) {
 			if !o.cursorVisible(typingDone, text) {
 				t.Fatal("cursor hidden when typing completes")
 			}
-			for blink := 0; blink < o.cursorBlinkCount; blink++ {
+			for blink := range o.cursorBlinkCount {
 				off := typingDone + time.Duration(2*blink+1)*o.cursorBlinkInterval
 				if o.cursorVisible(off, text) {
 					t.Fatalf("cursor visible during blink %d off phase", blink+1)
