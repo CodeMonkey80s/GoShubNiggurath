@@ -1,5 +1,19 @@
 package game
 
+const (
+	// mindflyerName identifies the Mindflyer among the monster definitions.
+	mindflyerName = "Mindflyer"
+	// mindflyerWanderRadius confines the Mindflyer's wander targets to a 9x9
+	// tile area centred on its current cell.
+	mindflyerWanderRadius = 4
+	// mindflyerTeleportTurns is how many game turns pass between Mindflyer
+	// teleports while it is not pursuing the player.
+	mindflyerTeleportTurns = 20
+	// mindflyerTeleportMinDistance is the minimum Manhattan distance of a
+	// Mindflyer teleport destination, keeping it well outside its wander area.
+	mindflyerTeleportMinDistance = 12
+)
+
 // cardinalSteps is the fixed order in which the AI tries neighbouring cells.
 var cardinalSteps = [...]pos{
 	{x: 0, y: -1},
@@ -10,13 +24,18 @@ var cardinalSteps = [...]pos{
 
 // actMonster performs one due action for a monster. It switches its target to
 // the player when it has line of sight, otherwise wanders toward a random
-// walkable point. It attacks when adjacent to the player and moves one step
-// toward its target otherwise.
+// walkable point. The Mindflyer wanders within a small area around itself and
+// periodically teleports far away when not pursuing the player. It attacks
+// when adjacent to the player and moves one step toward its target otherwise.
 func (g *Game) actMonster(m *monster) {
 	if g.player == nil || g.scene == sceneDeath {
 		return
 	}
+	if m.teleporting {
+		return
+	}
 
+	mindflyer := m.def.Name == mindflyerName
 	playerPos := pos{x: g.player.X, y: g.player.Y}
 	if g.hasLineOfSight(m.x, m.y, g.player.X, g.player.Y) {
 		if !m.pursuing {
@@ -31,8 +50,21 @@ func (g *Game) actMonster(m *monster) {
 			m.pursuing = false
 			m.hasTarget = false
 		}
+		if mindflyer && g.turn-m.lastTeleportTurn >= mindflyerTeleportTurns {
+			if g.teleportMindflyer(m) {
+				return
+			}
+		}
 		if !m.hasTarget || m.target == (pos{x: m.x, y: m.y}) {
-			target, ok := g.randomWanderTarget(pos{x: m.x, y: m.y})
+			var (
+				target pos
+				ok     bool
+			)
+			if mindflyer {
+				target, ok = g.randomWanderTargetAround(pos{x: m.x, y: m.y}, mindflyerWanderRadius)
+			} else {
+				target, ok = g.randomWanderTarget(pos{x: m.x, y: m.y})
+			}
 			if !ok {
 				return
 			}
@@ -102,11 +134,87 @@ func (g *Game) monsterCanEnter(x, y int) bool {
 // randomWanderTarget picks a random walkable cell other than the monster's
 // current cell, the player's cell, and cells occupied by other monsters.
 func (g *Game) randomWanderTarget(from pos) (pos, bool) {
-	if g.rng == nil {
+	return g.randomWanderTargetAround(from, -1)
+}
+
+// randomWanderTargetAround picks a random free walkable cell within radius
+// tiles of from in both axes. A negative radius searches the whole map.
+func (g *Game) randomWanderTargetAround(from pos, radius int) (pos, bool) {
+	if g.rng == nil || g.gameMap == nil {
 		return pos{}, false
 	}
 
 	var cells []pos
+	for y, line := range g.gameMap.Grid {
+		for x, key := range []rune(line) {
+			tile, ok := g.tiles.Lookup(string(key))
+			if !ok || !tile.IsWalkable {
+				continue
+			}
+			if radius >= 0 && (abs(x-from.x) > radius || abs(y-from.y) > radius) {
+				continue
+			}
+			p := pos{x: x, y: y}
+			if p == from {
+				continue
+			}
+			if g.player != nil && p == (pos{x: g.player.X, y: g.player.Y}) {
+				continue
+			}
+			if g.monsterAt(x, y) != nil {
+				continue
+			}
+			if radius >= 0 {
+				if _, reachable := g.nextStep(from, p); !reachable {
+					continue
+				}
+			}
+			cells = append(cells, p)
+		}
+	}
+	if len(cells) == 0 {
+		return pos{}, false
+	}
+	return cells[g.rng.Intn(len(cells))], true
+}
+
+// teleportMindflyer moves a Mindflyer to a random far-away free walkable cell
+// and starts its teleport fade animation. It reports whether a destination
+// was found.
+func (g *Game) teleportMindflyer(m *monster) bool {
+	from := pos{x: m.x, y: m.y}
+	target, ok := g.randomMindflyerTeleportTarget(from)
+	if !ok {
+		return false
+	}
+
+	delete(g.monsterPos, from)
+	m.teleportFromX, m.teleportFromY = from.x, from.y
+	m.x, m.y = target.x, target.y
+	g.monsterPos[target] = m
+
+	m.animating = false
+	m.bumping = false
+	m.elapsed = 0
+	m.bumpElapsed = 0
+	m.teleportElapsed = 0
+	m.teleporting = true
+
+	m.hasTarget = false
+	m.lastTeleportTurn = g.turn
+	return true
+}
+
+// randomMindflyerTeleportTarget picks a free walkable cell at least
+// mindflyerTeleportMinDistance Manhattan tiles from from. If the map has no
+// such cell it falls back to the farthest available cells.
+func (g *Game) randomMindflyerTeleportTarget(from pos) (pos, bool) {
+	if g.rng == nil || g.gameMap == nil {
+		return pos{}, false
+	}
+
+	var distant, all []pos
+	maxDist := -1
 	for y, line := range g.gameMap.Grid {
 		for x, key := range []rune(line) {
 			tile, ok := g.tiles.Lookup(string(key))
@@ -123,13 +231,31 @@ func (g *Game) randomWanderTarget(from pos) (pos, bool) {
 			if g.monsterAt(x, y) != nil {
 				continue
 			}
-			cells = append(cells, p)
+			dist := abs(x-from.x) + abs(y-from.y)
+			all = append(all, p)
+			if dist >= mindflyerTeleportMinDistance {
+				distant = append(distant, p)
+			}
+			if dist > maxDist {
+				maxDist = dist
+			}
 		}
 	}
-	if len(cells) == 0 {
+
+	if len(distant) > 0 {
+		return distant[g.rng.Intn(len(distant))], true
+	}
+	if len(all) == 0 {
 		return pos{}, false
 	}
-	return cells[g.rng.Intn(len(cells))], true
+
+	var farthest []pos
+	for _, p := range all {
+		if abs(p.x-from.x)+abs(p.y-from.y) == maxDist {
+			farthest = append(farthest, p)
+		}
+	}
+	return farthest[g.rng.Intn(len(farthest))], true
 }
 
 // nextStep returns the first cell of a shortest four-directional path from

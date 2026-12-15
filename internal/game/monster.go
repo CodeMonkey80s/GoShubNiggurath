@@ -46,12 +46,21 @@ type monster struct {
 	bumpSpeed      time.Duration
 	bumping        bool
 
+	// Teleport fade state, matching Player. While teleporting, the monster
+	// logically occupies x/y but renders at (teleportFromX, teleportFromY)
+	// fading out, then at x/y fading in.
+	teleporting                  bool
+	teleportFromX, teleportFromY int
+	teleportElapsed              time.Duration
+
 	// AI state. target is the cell the monster is moving toward; hasTarget is
 	// false until one is chosen. pursuing is true while the monster currently
-	// sees and chases the player.
-	target    pos
-	hasTarget bool
-	pursuing  bool
+	// sees and chases the player. lastTeleportTurn records the game turn of
+	// the monster's most recent teleport, used by the Mindflyer's cooldown.
+	target           pos
+	hasTarget        bool
+	pursuing         bool
+	lastTeleportTurn int
 
 	color  sdl.Color
 	hitFor time.Duration // remaining hit-flash time
@@ -75,16 +84,17 @@ func (g *Game) spawnMonster(def config.Monster, x, y int) *monster {
 	}
 
 	m := &monster{
-		def:       def,
-		x:         x,
-		y:         y,
-		fromX:     x,
-		fromY:     y,
-		hp:        def.HP,
-		energy:    newTurnMeter(def.Speed),
-		speed:     moveDuration,
-		bumpSpeed: bumpDuration,
-		color:     color,
+		def:              def,
+		x:                x,
+		y:                y,
+		fromX:            x,
+		fromY:            y,
+		hp:               def.HP,
+		energy:           newTurnMeter(def.Speed),
+		speed:            moveDuration,
+		bumpSpeed:        bumpDuration,
+		color:            color,
+		lastTeleportTurn: g.turn,
 	}
 	g.monsters = append(g.monsters, m)
 	g.monsterPos[pos{x: x, y: y}] = m
@@ -174,11 +184,26 @@ func (m *monster) update(dt time.Duration) {
 			m.bumping = false
 		}
 	}
+	if m.teleporting {
+		m.teleportElapsed += dt
+		if m.teleportElapsed >= 2*teleportFadeDuration {
+			m.teleporting = false
+			m.teleportElapsed = 0
+		}
+	}
 }
 
 // renderPosition returns the monster's position in tile space, interpolated
-// during a slide and displaced during a bump, matching Player.renderPosition.
+// during a slide, displaced during a bump, and swapped halfway through a
+// teleport fade, matching Player.renderPosition.
 func (m *monster) renderPosition() (float64, float64) {
+	if m.teleporting {
+		if m.teleportElapsed < teleportFadeDuration {
+			return float64(m.teleportFromX), float64(m.teleportFromY)
+		}
+		return float64(m.x), float64(m.y)
+	}
+
 	if m.moving() {
 		t := float64(m.elapsed) / float64(m.speed)
 		if t < 0 {
@@ -215,9 +240,26 @@ func (m *monster) bumpOffset() float64 {
 	return bumpDistance * math.Sin(math.Pi*t)
 }
 
-// drawMonster renders the monster glyph over its cell. While sliding or
-// bumping it blits transparently at the interpolated position, like the
-// player; at rest a background fill masks any pod glyph beneath.
+// renderAlpha returns the monster's glyph opacity. It fades out at the origin
+// then back in at the destination while teleporting, and is opaque otherwise.
+func (m *monster) renderAlpha() uint8 {
+	if !m.teleporting {
+		return 255
+	}
+	if m.teleportElapsed < teleportFadeDuration {
+		t := float64(m.teleportElapsed) / float64(teleportFadeDuration)
+		return uint8(math.Round(255 * (1 - t)))
+	}
+	t := float64(m.teleportElapsed-teleportFadeDuration) / float64(teleportFadeDuration)
+	if t > 1 {
+		t = 1
+	}
+	return uint8(math.Round(255 * t))
+}
+
+// drawMonster renders the monster glyph over its cell. While teleporting,
+// sliding or bumping it blits transparently at the interpolated position, like
+// the player; at rest a background fill masks any pod glyph beneath.
 func (g *Game) drawMonster(m *monster) error {
 	color := m.color
 	glyph := '?'
@@ -233,6 +275,17 @@ func (g *Game) drawMonster(m *monster) error {
 		}
 	} else if m.hitFor > 0 || g.isBloodied(m.bloodiedUntil) {
 		color = g.bloodBrightColor()
+	}
+
+	if m.teleporting {
+		fx, fy := m.renderPosition()
+		dest := sdl.Rect{
+			X: int32(math.Round(fx * float64(g.font.cellWidth))),
+			Y: int32(math.Round(fy * float64(g.font.cellHeight))),
+			W: g.font.cellWidth,
+			H: g.font.cellHeight,
+		}
+		return g.blitGlyphAlpha(dest, glyph, color, m.renderAlpha())
 	}
 
 	if m.animating || m.bumping {
