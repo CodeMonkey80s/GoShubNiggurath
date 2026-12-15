@@ -63,8 +63,8 @@ func TestAbilityAvailable(t *testing.T) {
 		{name: "mutate unaffordable", id: abilityMutate, ap: 2, want: false},
 		{name: "stomp affordable", id: abilityStomp, ap: 1, want: true},
 		{name: "stomp unaffordable", id: abilityStomp, ap: 0, want: false},
-		{name: "regenerate affordable", id: abilityRegenerate, ap: 3, want: true},
-		{name: "regenerate unaffordable", id: abilityRegenerate, ap: 2, want: false},
+		{name: "regenerate affordable", id: abilityRegenerate, ap: 1, want: true},
+		{name: "regenerate unaffordable", id: abilityRegenerate, ap: 0, want: false},
 		{name: "invalid ability", id: abilityCount, ap: 3, want: false},
 	}
 

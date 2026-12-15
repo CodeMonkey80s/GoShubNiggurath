@@ -33,6 +33,10 @@ const (
 	// lurkerHideTurns is how many turns a newly spawned Lurker is visible
 	// before it disappears from the map while still acting normally.
 	lurkerHideTurns = 4
+
+	// confusedWaitChance is the percentage chance that a confused monster
+	// waits instead of taking a random step on a due action.
+	confusedWaitChance = 75
 )
 
 // cardinalSteps is the fixed order in which the AI tries neighbouring cells.
@@ -53,6 +57,10 @@ func (g *Game) actMonster(m *monster) {
 		return
 	}
 	if m.teleporting {
+		return
+	}
+	if m.confused() {
+		g.actConfused(m)
 		return
 	}
 	if m.def.Name == causticName {
@@ -119,6 +127,23 @@ func (g *Game) actMonster(m *monster) {
 		return
 	}
 
+	g.moveMonsterTo(m, step)
+}
+
+// actConfused performs one due action for a confused monster: it mostly waits
+// and otherwise takes a random cardinal step into a free walkable cell. It
+// never pursues or attacks the player while confused.
+func (g *Game) actConfused(m *monster) {
+	m.pursuing = false
+	m.hasTarget = false
+	if g.rng == nil || g.rng.Intn(100) < confusedWaitChance {
+		return
+	}
+	dir := cardinalSteps[g.rng.Intn(len(cardinalSteps))]
+	step := pos{x: m.x + dir.x, y: m.y + dir.y}
+	if !g.monsterCanEnter(step.x, step.y) {
+		return
+	}
 	g.moveMonsterTo(m, step)
 }
 

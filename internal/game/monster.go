@@ -20,7 +20,19 @@ const (
 	stunBobAmplitude = 0.08 // tile fractions
 )
 
-var colorStun = sdl.Color{R: 127, G: 212, B: 230, A: 255}
+// Confused-enemy presentation: a small amber '?' sways above the monster,
+// while the monster glyph itself takes an amber tint.
+const (
+	confuseGlyph         = '?'
+	confuseSwayPeriod    = 600 * time.Millisecond
+	confuseSwayAmplitude = 0.08 // tile fractions
+	confuseBobAmplitude  = 0.04 // tile fractions
+)
+
+var (
+	colorStun    = sdl.Color{R: 127, G: 212, B: 230, A: 255}
+	colorConfuse = sdl.Color{R: 255, G: 191, B: 71, A: 255}
+)
 
 // pos identifies a map cell.
 type pos struct {
@@ -82,6 +94,10 @@ type monster struct {
 	// of Stomp. Decremented once per game turn in advanceTurn.
 	stunnedTurns int
 
+	// confusedTurns is how many upcoming turns the monster stays confused
+	// because of Bleat. Decremented once per game turn in advanceTurn.
+	confusedTurns int
+
 	// dead marks the monster as removed from the live list so loops holding a
 	// snapshot of g.monsters can skip it in O(1).
 	dead bool
@@ -97,15 +113,30 @@ func (m *monster) stunned() bool {
 	return m.stunnedTurns > 0
 }
 
+// confused reports whether the monster is currently confused.
+func (m *monster) confused() bool {
+	return m.confusedTurns > 0
+}
+
+// confuse marks the monster confused for bleatConfuseTurns turns and clears
+// its pursuit state so it reacquires a target normally after recovering.
+func (m *monster) confuse() {
+	m.confusedTurns = bleatConfuseTurns
+	m.pursuing = false
+	m.hasTarget = false
+	m.repositioning = false
+	m.repositionDir = pos{}
+}
+
 // monsterVisible reports whether the monster should be rendered. Ordinary
 // monsters are always visible; a Lurker is visible for its first
 // lurkerHideTurns turns after spawning, while briefly attacking, and while
-// stunned by Stomp.
+// stunned by Stomp or confused by Bleat.
 func (g *Game) monsterVisible(m *monster) bool {
 	if m.def.Name != lurkerName {
 		return true
 	}
-	return m.stunned() || m.bumping || g.turn-m.spawnTurn < lurkerHideTurns
+	return m.stunned() || m.confused() || m.bumping || g.turn-m.spawnTurn < lurkerHideTurns
 }
 
 // spawnMonster places a live monster of the given definition on the map and
@@ -241,6 +272,8 @@ func (g *Game) drawMonster(m *monster) error {
 		color = g.bloodBrightColor()
 	} else if m.stunned() {
 		color = colorStun
+	} else if m.confused() {
+		color = colorConfuse
 	}
 
 	if m.teleporting {
@@ -292,4 +325,40 @@ func (g *Game) drawStunMarker(m *monster) error {
 		H: indicator.cellHeight,
 	}
 	return g.blitGlyphAlphaFrom(indicator, dest, stunGlyph, colorStun, 255)
+}
+
+// drawConfuseMarker renders the persistent amber '?' indicator swaying above
+// a confused monster. It follows the monster's interpolated position and stays
+// visible under prey vision. When the monster is also stunned its marker is
+// shifted sideways so it does not overlap the stun 'z'.
+func (g *Game) drawConfuseMarker(m *monster) error {
+	if !m.confused() || !g.monsterVisible(m) {
+		return nil
+	}
+	indicator := g.indicatorGlyphFont()
+	if indicator == nil {
+		return nil
+	}
+
+	fx, fy := m.renderPosition()
+	tileW := float64(g.font.cellWidth)
+	tileH := float64(g.font.cellHeight)
+	indW := float64(indicator.cellWidth)
+	indH := float64(indicator.cellHeight)
+
+	phase := 2 * math.Pi * float64(g.animTime) / float64(confuseSwayPeriod)
+	sway := math.Sin(phase) * confuseSwayAmplitude * tileW
+	if m.stunned() {
+		sway += indW * 0.6
+	}
+	bob := math.Cos(phase) * confuseBobAmplitude * tileH
+	y := max(math.Round(fy*tileH-indH+bob), 0)
+
+	dest := sdl.Rect{
+		X: int32(math.Round((fx+0.5)*tileW - indW/2 + sway)),
+		Y: int32(y),
+		W: indicator.cellWidth,
+		H: indicator.cellHeight,
+	}
+	return g.blitGlyphAlphaFrom(indicator, dest, confuseGlyph, colorConfuse, 255)
 }

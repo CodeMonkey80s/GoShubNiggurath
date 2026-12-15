@@ -31,6 +31,10 @@ const (
 	// stompStunTurns is how many turns a monster caught by Stomp misses.
 	stompStunTurns = 4
 
+	// bleatConfuseTurns is how many turns a monster hit by Bleat stays
+	// confused.
+	bleatConfuseTurns = 5
+
 	// teleportFadeDuration is how long the player takes to fade out at the
 	// origin and fade back in at the destination.
 	teleportFadeDuration = 150 * time.Millisecond
@@ -69,10 +73,10 @@ var abilityDefs = [abilityCount]abilityDef{
 	abilityMutate:     {key: 'm', cost: 3},
 	abilityStomp:      {key: 's', cost: 1},
 	abilityPrey:       {key: 'p', cost: 1},
-	abilityTeleport:   {key: 't', cost: 2},
-	abilityBleat:      {key: 'b', cost: 2},
-	abilityFrenzy:     {key: 'f', cost: 2},
-	abilityRegenerate: {key: 'r', cost: 3},
+	abilityTeleport:   {key: 't', cost: 1},
+	abilityBleat:      {key: 'b', cost: 1},
+	abilityFrenzy:     {key: 'f', cost: 1},
+	abilityRegenerate: {key: 'r', cost: 1},
 }
 
 func init() {
@@ -82,6 +86,7 @@ func init() {
 	abilityDefs[abilityStomp].activate = (*Game).stompPlayer
 	abilityDefs[abilityPrey].activate = (*Game).preyPlayer
 	abilityDefs[abilityTeleport].activate = (*Game).teleportPlayer
+	abilityDefs[abilityBleat].activate = (*Game).bleatPlayer
 	abilityDefs[abilityRegenerate].activate = (*Game).regeneratePlayer
 }
 
@@ -158,6 +163,7 @@ func NewPlayer(m *config.Map, seed int64) (*Player, error) {
 			abilityStomp:      true,
 			abilityPrey:       true,
 			abilityTeleport:   true,
+			abilityBleat:      true,
 			abilityRegenerate: true,
 		},
 		speed: moveDuration, bumpSpeed: bumpDuration,
@@ -313,6 +319,34 @@ func (g *Game) stompPlayer() {
 				if m := g.monsterAt(g.player.X+dx, g.player.Y+dy); m != nil {
 					m.stunnedTurns = stompStunTurns
 				}
+			}
+		}
+	})
+}
+
+// bleatPlayer activates the Bleat ability when the player has enough ability
+// points: it spends the ability's AP cost, launches a visual beam in each
+// cardinal direction until it meets a non-walkable tile, confuses every
+// monster along the beams and consumes one turn. Input is ignored during a
+// slide or bump.
+func (g *Game) bleatPlayer() {
+	g.activateAbility(abilityBleat, nil, func() {
+		from := pos{x: g.player.X, y: g.player.Y}
+		for _, d := range cardinalSteps {
+			endpoint := from
+			for {
+				next := pos{x: endpoint.x + d.x, y: endpoint.y + d.y}
+				tile, ok := g.tileAt(next.x, next.y)
+				if !ok || !tile.IsWalkable {
+					break
+				}
+				endpoint = next
+				if m := g.monsterAt(next.x, next.y); m != nil {
+					m.confuse()
+				}
+			}
+			if endpoint != from {
+				g.beams = append(g.beams, newBeam(from, endpoint, colorConfuse))
 			}
 		}
 	})

@@ -71,8 +71,8 @@ func TestScenePlayingRegenerateKeyActivatesAbility(t *testing.T) {
 	if g.handleKey(sdl.K_r) {
 		t.Fatal("r during play reported quit")
 	}
-	if g.player.HP != 5 || g.player.AP != 0 || g.turn != 1 {
-		t.Fatalf("HP = %d, AP = %d, turn = %d; want 5, 0, 1",
+	if g.player.HP != 5 || g.player.AP != 2 || g.turn != 1 {
+		t.Fatalf("HP = %d, AP = %d, turn = %d; want 5, 2, 1",
 			g.player.HP, g.player.AP, g.turn)
 	}
 }
@@ -138,7 +138,7 @@ func TestScenePlayingTeleportKeyTeleportsImmediately(t *testing.T) {
 	if g.handleKey(sdl.K_t) {
 		t.Fatal("t during play reported quit")
 	}
-	if g.player.X != 3 || g.player.Y != 1 || g.player.AP != 1 || g.turn != 1 {
+	if g.player.X != 3 || g.player.Y != 1 || g.player.AP != 2 || g.turn != 1 {
 		t.Fatalf("t did not teleport: pos=(%d,%d) AP=%d turn=%d",
 			g.player.X, g.player.Y, g.player.AP, g.turn)
 	}
@@ -353,7 +353,6 @@ func TestAbilityForKeyMatchesHudKeys(t *testing.T) {
 func TestScenePlayingUnimplementedAbilityKeysAreIgnored(t *testing.T) {
 	g := &Game{scene: scenePlaying}
 	for _, key := range []rune{
-		abilityKeys[abilityBleat],
 		abilityKeys[abilityFrenzy],
 	} {
 		if g.handleKey(sdl.Keycode(key)) {

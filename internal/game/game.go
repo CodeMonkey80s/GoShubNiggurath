@@ -42,6 +42,7 @@ type Game struct {
 	monsters    []*monster
 	monsterPos  map[pos]*monster
 	projectiles []*projectile
+	beams       []*beam
 	floaters    []*floater
 	// bloody marks cells splattered with blood; corpses marks cells holding a
 	// monster corpse.
@@ -355,6 +356,7 @@ func (g *Game) update(dt time.Duration) {
 		}
 	}
 	g.updateProjectiles(dt)
+	g.updateBeams(dt)
 	g.updateFloaters(dt)
 }
 
@@ -379,6 +381,10 @@ func (g *Game) advanceTurn() {
 		if m.dead {
 			continue
 		}
+		confused := m.confused()
+		if confused {
+			m.confusedTurns--
+		}
 		if m.stunned() {
 			m.stunnedTurns--
 			continue
@@ -390,6 +396,10 @@ func (g *Game) advanceTurn() {
 			}
 			if m.dead {
 				break
+			}
+			if confused {
+				g.actConfused(m)
+				continue
 			}
 			g.actMonster(m)
 		}
@@ -416,6 +426,12 @@ func (g *Game) render() error {
 
 	for p := range g.corpses {
 		if err := g.drawGlyph(p.x, p.y, corpseGlyph, g.bloodBrightColor(), g.corpseBackgroundColor(p.x, p.y)); err != nil {
+			return err
+		}
+	}
+
+	for _, b := range g.beams {
+		if err := g.drawBeam(b); err != nil {
 			return err
 		}
 	}
@@ -506,6 +522,9 @@ func (g *Game) drawMonsters() error {
 			return err
 		}
 		if err := g.drawStunMarker(m); err != nil {
+			return err
+		}
+		if err := g.drawConfuseMarker(m); err != nil {
 			return err
 		}
 	}

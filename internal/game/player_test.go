@@ -101,7 +101,7 @@ func TestNewPlayerEnabledAbilities(t *testing.T) {
 	}
 
 	for id := range abilityCount {
-		want := id == abilityMutate || id == abilityStomp || id == abilityPrey || id == abilityTeleport || id == abilityRegenerate
+		want := id == abilityMutate || id == abilityStomp || id == abilityPrey || id == abilityTeleport || id == abilityBleat || id == abilityRegenerate
 		if p.Abilities[id] != want {
 			t.Errorf("ability %d enabled = %v, want %v", id, p.Abilities[id], want)
 		}
@@ -247,8 +247,8 @@ func TestRegeneratePlayerRestoresHealthAndConsumesAPAndTurn(t *testing.T) {
 	if g.player.HP != 5 {
 		t.Fatalf("HP = %d, want 5", g.player.HP)
 	}
-	if g.player.AP != 0 {
-		t.Fatalf("AP = %d, want 0", g.player.AP)
+	if g.player.AP != 2 {
+		t.Fatalf("AP = %d, want 2", g.player.AP)
 	}
 	if g.turn != 1 {
 		t.Fatalf("turn = %d, want 1", g.turn)
@@ -292,7 +292,7 @@ func TestRegeneratePlayerDoesNothingAtFullHealth(t *testing.T) {
 func TestRegeneratePlayerRequiresFullCost(t *testing.T) {
 	g := &Game{
 		player: &Player{
-			X: 2, Y: 1, HP: 1, MaxHP: 5, AP: 2, MaxAP: 3,
+			X: 2, Y: 1, HP: 1, MaxHP: 5, AP: 0, MaxAP: 3,
 			Abilities: [abilityCount]bool{abilityRegenerate: true},
 			speed:     moveDuration, bumpSpeed: bumpDuration,
 			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
@@ -300,7 +300,7 @@ func TestRegeneratePlayerRequiresFullCost(t *testing.T) {
 	}
 
 	g.regeneratePlayer()
-	if g.player.HP != 1 || g.player.AP != 2 || g.turn != 0 {
+	if g.player.HP != 1 || g.player.AP != 0 || g.turn != 0 {
 		t.Fatalf("state changed without enough AP: HP=%d AP=%d turn=%d",
 			g.player.HP, g.player.AP, g.turn)
 	}
@@ -491,8 +491,8 @@ func TestTeleportPlayerTeleportsToVisitedTileAndFades(t *testing.T) {
 	if g.player.X != 3 || g.player.Y != 1 {
 		t.Fatalf("position = (%d, %d), want (3, 1)", g.player.X, g.player.Y)
 	}
-	if g.player.AP != 1 || g.turn != 1 {
-		t.Fatalf("AP = %d, turn = %d, want 1, 1", g.player.AP, g.turn)
+	if g.player.AP != 2 || g.turn != 1 {
+		t.Fatalf("AP = %d, turn = %d, want 2, 1", g.player.AP, g.turn)
 	}
 	if !g.player.teleporting {
 		t.Fatal("teleport fade was not started")
@@ -592,7 +592,7 @@ func TestTeleportPlayerRequiresAPAndEnabledAbility(t *testing.T) {
 		rng:     rand.New(rand.NewSource(1)),
 		visited: map[pos]bool{{x: 3, y: 1}: true},
 		player: &Player{
-			X: 1, Y: 1, AP: 1, MaxAP: 3,
+			X: 1, Y: 1, AP: 0, MaxAP: 3,
 			Abilities: [abilityCount]bool{abilityTeleport: true},
 			speed:     moveDuration, bumpSpeed: bumpDuration,
 			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
@@ -600,7 +600,7 @@ func TestTeleportPlayerRequiresAPAndEnabledAbility(t *testing.T) {
 	}
 
 	g.teleportPlayer()
-	if g.player.X != 1 || g.player.Y != 1 || g.player.AP != 1 || g.turn != 0 || g.player.teleporting {
+	if g.player.X != 1 || g.player.Y != 1 || g.player.AP != 0 || g.turn != 0 || g.player.teleporting {
 		t.Fatalf("teleported without AP: pos=(%d,%d) AP=%d turn=%d teleporting=%v",
 			g.player.X, g.player.Y, g.player.AP, g.turn, g.player.teleporting)
 	}
