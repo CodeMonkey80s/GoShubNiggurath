@@ -42,26 +42,10 @@ type monster struct {
 	// energyPerAction.
 	energy turnMeter
 
-	// Animation state, matching Player. x/y always hold the destination tile;
-	// the sprite is interpolated from (fromX, fromY) over speed.
-	fromX, fromY int
-	elapsed      time.Duration
-	speed        time.Duration
-	animating    bool
-
-	// Bump state, matching Player. A blocked move or attack pushes the sprite
-	// toward (bumpDX, bumpDY) and springs back without changing x/y.
-	bumpDX, bumpDY int
-	bumpElapsed    time.Duration
-	bumpSpeed      time.Duration
-	bumping        bool
-
-	// Teleport fade state, matching Player. While teleporting, the monster
-	// logically occupies x/y but renders at (teleportFromX, teleportFromY)
-	// fading out, then at x/y fading in.
-	teleporting                  bool
-	teleportFromX, teleportFromY int
-	teleportElapsed              time.Duration
+	// spriteMotion holds the slide, bump and teleport animation state. x/y
+	// always hold the destination tile; the sprite is interpolated from
+	// (fromX, fromY) over speed.
+	spriteMotion
 
 	// AI state. target is the cell the monster is moving toward; hasTarget is
 	// false until one is chosen. pursuing is true while the monster currently
@@ -108,7 +92,7 @@ func (m *monster) stunned() bool {
 // returns it.
 func (g *Game) spawnMonster(def config.Monster, x, y int) *monster {
 	color := colorWhite
-	if c, err := parseHexColor(def.Fg); err == nil {
+	if c, err := parseHexColorRGBA(def.Fg); err == nil {
 		color = c
 	}
 
@@ -209,61 +193,11 @@ func (g *Game) moveMonsterTo(m *monster, step pos) {
 	g.monsterPos[pos{x: m.x, y: m.y}] = m
 }
 
-// moving reports whether a slide is still in progress.
-func (m *monster) moving() bool {
-	return m.animating
-}
-
-// bump starts the bump animation toward (dx, dy), mirroring Player.bump.
-func (m *monster) bump(dx, dy int) {
-	m.bumpDX, m.bumpDY = dx, dy
-	m.bumpElapsed = 0
-	m.bumping = true
-}
-
-// update advances the monster's slide, bump and teleport animations by dt.
-func (m *monster) update(dt time.Duration) {
-	advanceTimed(&m.elapsed, &m.animating, dt, m.speed)
-	advanceTimed(&m.bumpElapsed, &m.bumping, dt, m.bumpSpeed)
-	if m.teleporting {
-		m.teleportElapsed += dt
-		if m.teleportElapsed >= 2*teleportFadeDuration {
-			m.teleporting = false
-			m.teleportElapsed = 0
-		}
-	}
-}
-
-// pose snapshots the monster's animation state for shared motion math.
-func (m *monster) pose() motionPose {
-	return motionPose{
-		fromX: m.fromX, fromY: m.fromY, x: m.x, y: m.y,
-		elapsed: m.elapsed, speed: m.speed, animating: m.animating,
-		bumpDX: m.bumpDX, bumpDY: m.bumpDY,
-		bumpElapsed: m.bumpElapsed, bumpSpeed: m.bumpSpeed, bumping: m.bumping,
-		teleporting:   m.teleporting,
-		teleportFromX: m.teleportFromX, teleportFromY: m.teleportFromY,
-		teleportElapsed: m.teleportElapsed,
-	}
-}
-
 // renderPosition returns the monster's position in tile space, interpolated
 // during a slide, displaced during a bump, and swapped halfway through a
 // teleport fade, matching Player.renderPosition.
 func (m *monster) renderPosition() (float64, float64) {
-	return m.pose().renderPosition()
-}
-
-// bumpOffset returns how far, in tile fractions, the sprite is displaced for
-// the current bump phase (a half sine wave, matching Player.bumpOffset).
-func (m *monster) bumpOffset() float64 {
-	return bumpDisplacement(m.bumping, m.bumpElapsed, m.bumpSpeed)
-}
-
-// renderAlpha returns the monster's glyph opacity. It fades out at the origin
-// then back in at the destination while teleporting, and is opaque otherwise.
-func (m *monster) renderAlpha() uint8 {
-	return m.pose().renderAlpha()
+	return m.renderPositionAt(m.x, m.y)
 }
 
 // drawMonster renders the monster glyph over its cell. While teleporting,
@@ -271,10 +205,7 @@ func (m *monster) renderAlpha() uint8 {
 // the player; at rest a background fill masks any pod glyph beneath.
 func (g *Game) drawMonster(m *monster) error {
 	color := m.color
-	glyph := '?'
-	if m.def.Glyph != "" {
-		glyph = []rune(m.def.Glyph)[0]
-	}
+	glyph := firstRune(m.def.Glyph, '?')
 
 	if g.preyVision {
 		glyph = preyGlyph(m.hp)
@@ -315,10 +246,7 @@ func (g *Game) drawStunMarker(m *monster) error {
 	if !m.stunned() {
 		return nil
 	}
-	indicator := g.indicatorFont
-	if indicator == nil {
-		indicator = g.font
-	}
+	indicator := g.indicatorGlyphFont()
 	if indicator == nil {
 		return nil
 	}

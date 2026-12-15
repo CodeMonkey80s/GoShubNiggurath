@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"sort"
 	"strconv"
 	"time"
 
@@ -56,28 +55,54 @@ const (
 	abilityCount
 )
 
-// abilityKeys is the key assigned to each ability, matching the keybindings
-// in the design doc.
-var abilityKeys = [abilityCount]rune{
-	abilityMutate:     'm',
-	abilityStomp:      's',
-	abilityPrey:       'p',
-	abilityTeleport:   't',
-	abilityBleat:      'b',
-	abilityFrenzy:     'f',
-	abilityRegenerate: 'r',
+// abilityDef describes one ability's keybinding, AP cost and activation.
+// Abilities with a nil activate are not implemented yet.
+type abilityDef struct {
+	key      rune
+	cost     int
+	activate func(*Game)
 }
 
-// abilityCosts is the AP cost of each ability.
-var abilityCosts = [abilityCount]int{
-	abilityMutate:     3,
-	abilityStomp:      1,
-	abilityPrey:       1,
-	abilityTeleport:   2,
-	abilityBleat:      2,
-	abilityFrenzy:     2,
-	abilityRegenerate: 3,
+// abilityDefs is the single source of truth for ability keys, costs and
+// activation handlers.
+var abilityDefs = [abilityCount]abilityDef{
+	abilityMutate:     {key: 'm', cost: 3},
+	abilityStomp:      {key: 's', cost: 1},
+	abilityPrey:       {key: 'p', cost: 1},
+	abilityTeleport:   {key: 't', cost: 2},
+	abilityBleat:      {key: 'b', cost: 2},
+	abilityFrenzy:     {key: 'f', cost: 2},
+	abilityRegenerate: {key: 'r', cost: 3},
 }
+
+func init() {
+	// Activations are assigned in init to avoid an initialization cycle with
+	// abilityCosts, which the activation handlers read.
+	abilityDefs[abilityMutate].activate = (*Game).mutatePlayer
+	abilityDefs[abilityStomp].activate = (*Game).stompPlayer
+	abilityDefs[abilityPrey].activate = (*Game).preyPlayer
+	abilityDefs[abilityTeleport].activate = (*Game).teleportPlayer
+	abilityDefs[abilityRegenerate].activate = (*Game).regeneratePlayer
+}
+
+// abilityKeys is the key assigned to each ability, matching the keybindings
+// in the design doc.
+var abilityKeys = func() [abilityCount]rune {
+	var keys [abilityCount]rune
+	for id, def := range abilityDefs {
+		keys[id] = def.key
+	}
+	return keys
+}()
+
+// abilityCosts is the AP cost of each ability.
+var abilityCosts = func() [abilityCount]int {
+	var costs [abilityCount]int
+	for id, def := range abilityDefs {
+		costs[id] = def.cost
+	}
+	return costs
+}()
 
 // Player is the character controlled by the user.
 type Player struct {
@@ -94,19 +119,10 @@ type Player struct {
 	// indexed by ability ID.
 	Abilities [abilityCount]bool
 
-	// Animation state. X/Y always hold the destination tile; the sprite is
-	// interpolated from (fromX, fromY) to (X, Y) over speed.
-	fromX, fromY int
-	elapsed      time.Duration
-	speed        time.Duration
-	animating    bool
-
-	// Bump state. When a move is blocked, the sprite pushes toward the
-	// obstacle (bumpDX, bumpDY) and springs back without changing X/Y.
-	bumpDX, bumpDY int
-	bumpElapsed    time.Duration
-	bumpSpeed      time.Duration
-	bumping        bool
+	// spriteMotion holds the slide, bump and teleport animation state. X/Y
+	// always hold the destination tile; the sprite is interpolated from
+	// (fromX, fromY) to (X, Y) over speed.
+	spriteMotion
 
 	// energy tracks the player's Normal-speed turn meter. The player starts
 	// ready and regains exactly the action it spends each turn.
@@ -118,13 +134,6 @@ type Player struct {
 
 	// healFor is the remaining green flash time after using Regenerate.
 	healFor time.Duration
-
-	// Teleport fade state. While teleporting, the player logically occupies
-	// X/Y but renders at (teleportFromX, teleportFromY) fading out, then at
-	// X/Y fading in.
-	teleporting                  bool
-	teleportFromX, teleportFromY int
-	teleportElapsed              time.Duration
 
 	// dead marks the player as slain. The sprite stops animating, Glyph
 	// becomes the corpse glyph and it is rendered in blood red behind the
@@ -189,49 +198,19 @@ func findSpawn(m *config.Map) (int, int, error) {
 	return sx, sy, nil
 }
 
-// moving reports whether a slide is still in progress.
-func (p *Player) moving() bool {
-	return p.animating
-}
-
-// bump starts the wall-bump animation toward (dx, dy). The logical position is
-// unchanged; only the rendered sprite pushes toward the obstacle and springs
-// back to where it started.
-func (p *Player) bump(dx, dy int) {
-	p.bumpDX, p.bumpDY = dx, dy
-	p.bumpElapsed = 0
-	p.bumping = true
+// busy reports whether a slide, bump or teleport animation is in progress.
+func (p *Player) busy() bool {
+	return p.moving() || p.bumping || p.teleporting
 }
 
 // update advances the slide, bump, heal and teleport animations by dt.
 func (p *Player) update(dt time.Duration) {
-	advanceTimed(&p.elapsed, &p.animating, dt, p.speed)
-	advanceTimed(&p.bumpElapsed, &p.bumping, dt, p.bumpSpeed)
+	p.spriteMotion.update(dt)
 	if p.healFor > 0 {
 		p.healFor -= dt
 		if p.healFor < 0 {
 			p.healFor = 0
 		}
-	}
-	if p.teleporting {
-		p.teleportElapsed += dt
-		if p.teleportElapsed >= 2*teleportFadeDuration {
-			p.teleporting = false
-			p.teleportElapsed = 0
-		}
-	}
-}
-
-// pose snapshots the player's animation state for shared motion math.
-func (p *Player) pose() motionPose {
-	return motionPose{
-		fromX: p.fromX, fromY: p.fromY, x: p.X, y: p.Y,
-		elapsed: p.elapsed, speed: p.speed, animating: p.animating,
-		bumpDX: p.bumpDX, bumpDY: p.bumpDY,
-		bumpElapsed: p.bumpElapsed, bumpSpeed: p.bumpSpeed, bumping: p.bumping,
-		teleporting:   p.teleporting,
-		teleportFromX: p.teleportFromX, teleportFromY: p.teleportFromY,
-		teleportElapsed: p.teleportElapsed,
 	}
 }
 
@@ -240,19 +219,15 @@ func (p *Player) pose() motionPose {
 // pushed toward the obstacle during a wall bump; otherwise it rests on the
 // logical tile.
 func (p *Player) renderPosition() (float64, float64) {
-	return p.pose().renderPosition()
+	return p.renderPositionAt(p.X, p.Y)
 }
 
-// renderAlpha returns the player's glyph opacity. It fades out at the origin
-// then back in at the destination while teleporting, and is opaque otherwise.
-func (p *Player) renderAlpha() uint8 {
-	return p.pose().renderAlpha()
-}
-
-// bumpOffset returns how far, in tile fractions, the sprite is displaced
-// toward the obstacle for the current bump phase.
-func (p *Player) bumpOffset() float64 {
-	return bumpDisplacement(p.bumping, p.bumpElapsed, p.bumpSpeed)
+// resetForMap anchors the player at (x, y) and clears transient per-map state.
+func (p *Player) resetForMap(x, y int) {
+	p.X, p.Y = x, y
+	p.resetAt(x, y)
+	p.healFor = 0
+	p.bloodiedUntil = 0
 }
 
 // tileAt returns the tile definition for the cell (x, y) and whether the cell
@@ -264,7 +239,7 @@ func (g *Game) tileAt(x, y int) (config.Tile, bool) {
 // waitPlayer consumes one player action and advances the world without moving
 // the player. Like movement, it is ignored while a slide or bump is playing.
 func (g *Game) waitPlayer() {
-	if g.player.moving() || g.player.bumping || g.player.teleporting {
+	if g.player.busy() {
 		return
 	}
 	if target, ok := g.forwardExitTarget(); ok {
@@ -279,50 +254,51 @@ func (g *Game) waitPlayer() {
 	g.advanceTurn()
 }
 
-// preyPlayer activates the Prey ability when the player has enough ability
-// points: it spends the ability's AP cost, enables prey vision for the scene
-// and consumes one turn. Input is ignored during a slide or bump.
-func (g *Game) preyPlayer() {
-	if g.player.moving() || g.player.bumping || g.player.teleporting {
+// activateAbility runs the shared ability activation sequence: it ignores
+// input during a slide, bump or teleport, checks the ability is enabled and
+// affordable, spends the energy and AP cost, runs apply and consumes one turn.
+// A failed energy spend still advances the world so time can pass.
+func (g *Game) activateAbility(id int, pre func() bool, apply func()) {
+	if g.player.busy() {
 		return
 	}
-	if !g.player.Abilities[abilityPrey] || g.preyVision {
+	if !g.player.Abilities[id] {
 		return
 	}
-	cost := abilityCosts[abilityPrey]
-	if !abilityAvailable(abilityPrey, g.player.AP, g.player.MaxAP) {
+	if !abilityAvailable(id, g.player.AP) {
+		return
+	}
+	if pre != nil && !pre() {
 		return
 	}
 	if !g.player.energy.spend() {
 		g.advanceTurn()
 		return
 	}
-	g.player.AP -= cost
-	g.preyVision = true
+	g.player.AP -= abilityCosts[id]
+	apply()
 	g.advanceTurn()
+}
+
+// preyPlayer activates the Prey ability when the player has enough ability
+// points: it spends the ability's AP cost, enables prey vision for the scene
+// and consumes one turn. Input is ignored during a slide or bump.
+func (g *Game) preyPlayer() {
+	g.activateAbility(abilityPrey, func() bool {
+		return !g.preyVision
+	}, func() {
+		g.preyVision = true
+	})
 }
 
 // mutatePlayer activates the Mutate ability when the player has enough ability
 // points: it spends the ability's AP cost, raises maximum HP and maximum AP by
 // one each and consumes one turn. Input is ignored during a slide or bump.
 func (g *Game) mutatePlayer() {
-	if g.player.moving() || g.player.bumping || g.player.teleporting {
-		return
-	}
-	if !g.player.Abilities[abilityMutate] {
-		return
-	}
-	if !abilityAvailable(abilityMutate, g.player.AP, g.player.MaxAP) {
-		return
-	}
-	if !g.player.energy.spend() {
-		g.advanceTurn()
-		return
-	}
-	g.player.AP -= abilityCosts[abilityMutate]
-	g.player.MaxHP++
-	g.player.MaxAP++
-	g.advanceTurn()
+	g.activateAbility(abilityMutate, nil, func() {
+		g.player.MaxHP++
+		g.player.MaxAP++
+	})
 }
 
 // stompPlayer activates the Stomp ability when the player has enough ability
@@ -330,62 +306,34 @@ func (g *Game) mutatePlayer() {
 // tiles adjacent to the player for stompStunTurns turns and consumes one turn.
 // Input is ignored during a slide or bump.
 func (g *Game) stompPlayer() {
-	if g.player.moving() || g.player.bumping || g.player.teleporting {
-		return
-	}
-	if !g.player.Abilities[abilityStomp] {
-		return
-	}
-	if !abilityAvailable(abilityStomp, g.player.AP, g.player.MaxAP) {
-		return
-	}
-	if !g.player.energy.spend() {
-		g.advanceTurn()
-		return
-	}
-	g.player.AP -= abilityCosts[abilityStomp]
-	for _, d := range cardinalSteps {
-		if m := g.monsterAt(g.player.X+d.x, g.player.Y+d.y); m != nil {
-			m.stunnedTurns = stompStunTurns
+	g.activateAbility(abilityStomp, nil, func() {
+		for _, d := range cardinalSteps {
+			if m := g.monsterAt(g.player.X+d.x, g.player.Y+d.y); m != nil {
+				m.stunnedTurns = stompStunTurns
+			}
 		}
-	}
-	g.advanceTurn()
+	})
 }
 
 // regeneratePlayer activates the Regenerate ability when the player has enough
 // ability points: it restores the player to full health, spends the ability's
 // AP cost and consumes one turn. Input is ignored during a slide or bump.
 func (g *Game) regeneratePlayer() {
-	if g.player.moving() || g.player.bumping || g.player.teleporting {
-		return
-	}
-	if !g.player.Abilities[abilityRegenerate] {
-		return
-	}
-	if g.player.HP >= g.player.MaxHP {
-		return
-	}
-	cost := abilityCosts[abilityRegenerate]
-	if !abilityAvailable(abilityRegenerate, g.player.AP, g.player.MaxAP) {
-		return
-	}
-	if !g.player.energy.spend() {
-		g.advanceTurn()
-		return
-	}
-	healed := max(g.player.MaxHP-g.player.HP, 0)
-	g.player.AP -= cost
-	g.player.HP = g.player.MaxHP
-	g.player.healFor = healFlashDuration
-	g.spawnFloater(g.player.X, g.player.Y, strconv.Itoa(healed), colorHeal)
-	g.advanceTurn()
+	g.activateAbility(abilityRegenerate, func() bool {
+		return g.player.HP < g.player.MaxHP
+	}, func() {
+		healed := max(g.player.MaxHP-g.player.HP, 0)
+		g.player.HP = g.player.MaxHP
+		g.player.healFor = healFlashDuration
+		g.spawnFloater(g.player.X, g.player.Y, strconv.Itoa(healed), colorHeal)
+	})
 }
 
 // consumePlayer consumes a corpse lying under the player, granting one ability
 // point if the player has not reached the cap, then advances the turn. Without
 // a corpse (or when the ability point cap is reached) it just waits.
 func (g *Game) consumePlayer() {
-	if g.player.moving() || g.player.bumping || g.player.teleporting {
+	if g.player.busy() {
 		return
 	}
 	at := pos{x: g.player.X, y: g.player.Y}
@@ -411,26 +359,18 @@ func (g *Game) randomVisitedTile(from pos) (pos, bool) {
 	if g.rng == nil || g.gameMap == nil {
 		return pos{}, false
 	}
-	cells := make([]pos, 0, len(g.visited))
-	for p, visited := range g.visited {
-		if !visited || p == from {
-			continue
-		}
-		if _, ok := g.gameMap.RuneAt(p.x, p.y); !ok {
-			continue
+	// Walk the grid in row-major order so seeded selection stays deterministic.
+	var cells []pos
+	gridCells(g.gameMap, func(x, y int, _ rune) {
+		p := pos{x: x, y: y}
+		if p == from || !g.visited[p] {
+			return
 		}
 		cells = append(cells, p)
-	}
+	})
 	if len(cells) == 0 {
 		return pos{}, false
 	}
-	// Sort into row-major grid order so seeded selection stays deterministic.
-	sort.Slice(cells, func(i, j int) bool {
-		if cells[i].y != cells[j].y {
-			return cells[i].y < cells[j].y
-		}
-		return cells[i].x < cells[j].x
-	})
 	return cells[g.rng.Intn(len(cells))], true
 }
 
@@ -438,36 +378,22 @@ func (g *Game) randomVisitedTile(from pos) (pos, bool) {
 // player to a pseudo-random previously visited tile. It spends the ability's
 // AP cost and one turn, and kills any monster on the destination.
 func (g *Game) teleportPlayer() {
-	if g.player.moving() || g.player.bumping || g.player.teleporting {
-		return
-	}
-	if !g.player.Abilities[abilityTeleport] {
-		return
-	}
-	if !abilityAvailable(abilityTeleport, g.player.AP, g.player.MaxAP) {
-		return
-	}
-
-	current := pos{x: g.player.X, y: g.player.Y}
-	target, ok := g.randomVisitedTile(current)
-	if !ok {
-		return
-	}
-	if !g.player.energy.spend() {
-		g.advanceTurn()
-		return
-	}
-
-	g.player.AP -= abilityCosts[abilityTeleport]
-	if m := g.monsterAt(target.x, target.y); m != nil {
-		g.killMonster(m)
-	}
-	g.player.teleportFromX, g.player.teleportFromY = g.player.X, g.player.Y
-	g.player.X, g.player.Y = target.x, target.y
-	g.player.teleportElapsed = 0
-	g.player.teleporting = true
-	g.visit(target.x, target.y)
-	g.advanceTurn()
+	var target pos
+	g.activateAbility(abilityTeleport, func() bool {
+		current := pos{x: g.player.X, y: g.player.Y}
+		var ok bool
+		target, ok = g.randomVisitedTile(current)
+		return ok
+	}, func() {
+		if m := g.monsterAt(target.x, target.y); m != nil {
+			g.killMonster(m)
+		}
+		g.player.teleportFromX, g.player.teleportFromY = g.player.X, g.player.Y
+		g.player.X, g.player.Y = target.x, target.y
+		g.player.teleportElapsed = 0
+		g.player.teleporting = true
+		g.visit(target.x, target.y)
+	})
 }
 
 // movePlayer attempts to move the player by the given offset. Movement is
@@ -476,7 +402,7 @@ func (g *Game) teleportPlayer() {
 // plays instead. The logical position is committed immediately on a successful
 // move so collisions never observe an in-between state.
 func (g *Game) movePlayer(dx, dy int) {
-	if g.player.moving() || g.player.bumping || g.player.teleporting {
+	if g.player.busy() {
 		return
 	}
 

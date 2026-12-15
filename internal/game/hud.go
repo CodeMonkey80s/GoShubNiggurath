@@ -29,16 +29,7 @@ func (g *Game) drawHUD() error {
 		W: viewportCols * g.font.cellWidth,
 		H: g.font.cellHeight * 3,
 	}
-	if err := g.renderer.SetDrawBlendMode(sdl.BLENDMODE_BLEND); err != nil {
-		return err
-	}
-	if err := g.renderer.SetDrawColor(g.hudTint.R, g.hudTint.G, g.hudTint.B, g.hudTint.A); err != nil {
-		return err
-	}
-	if err := g.renderer.FillRect(&strip); err != nil {
-		return err
-	}
-	if err := g.renderer.SetDrawBlendMode(sdl.BLENDMODE_NONE); err != nil {
+	if err := g.fillBlendedRect(strip, g.hudTint); err != nil {
 		return err
 	}
 
@@ -85,7 +76,7 @@ func (g *Game) drawAbilities(x, row float64, abilities []int) error {
 	keys := g.cfg != nil && g.cfg.OptionHudAbilityKeys
 	for i, id := range abilities {
 		color := g.themeColors[themeAbilityShade]
-		if abilityAvailable(id, g.player.AP, g.player.MaxAP) {
+		if abilityAvailable(id, g.player.AP) {
 			color = g.themeColors[themeAbility]
 		}
 		if err := g.blitGlyphAt(x+float64(i), row, abilityGlyph(id, keys), color); err != nil {
@@ -109,7 +100,7 @@ func abilityGlyph(id int, keys bool) rune {
 
 // abilityAvailable reports whether an ability is usable at the given action
 // points.
-func abilityAvailable(id, ap, _ int) bool {
+func abilityAvailable(id, ap int) bool {
 	if id < 0 || id >= abilityCount {
 		return false
 	}

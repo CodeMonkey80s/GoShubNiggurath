@@ -33,10 +33,76 @@ func advanceTimed(elapsed *time.Duration, active *bool, dt, duration time.Durati
 	}
 }
 
+// spriteMotion holds the shared slide, bump and teleport animation state of a
+// player or monster sprite. Positions themselves stay on Player/monster and
+// are passed into the render helpers.
+type spriteMotion struct {
+	fromX, fromY int
+	elapsed      time.Duration
+	speed        time.Duration
+	animating    bool
+
+	bumpDX, bumpDY int
+	bumpElapsed    time.Duration
+	bumpSpeed      time.Duration
+	bumping        bool
+
+	teleporting                  bool
+	teleportFromX, teleportFromY int
+	teleportElapsed              time.Duration
+}
+
+// moving reports whether a slide is still in progress.
+func (s *spriteMotion) moving() bool {
+	return s.animating
+}
+
+// bump starts the bump animation toward (dx, dy). The logical position is
+// unchanged; only the rendered sprite pushes toward the obstacle and springs
+// back to where it started.
+func (s *spriteMotion) bump(dx, dy int) {
+	s.bumpDX, s.bumpDY = dx, dy
+	s.bumpElapsed = 0
+	s.bumping = true
+}
+
+// update advances the slide, bump and teleport animations by dt.
+func (s *spriteMotion) update(dt time.Duration) {
+	advanceTimed(&s.elapsed, &s.animating, dt, s.speed)
+	advanceTimed(&s.bumpElapsed, &s.bumping, dt, s.bumpSpeed)
+	if s.teleporting {
+		s.teleportElapsed += dt
+		if s.teleportElapsed >= 2*teleportFadeDuration {
+			s.teleporting = false
+			s.teleportElapsed = 0
+		}
+	}
+}
+
+// stop cancels any in-flight slide, bump or teleport so the sprite rests on
+// its logical tile instead of mid-animation.
+func (s *spriteMotion) stop() {
+	s.animating = false
+	s.bumping = false
+	s.teleporting = false
+}
+
+// resetAt clears the animation state and anchors both the slide and teleport
+// origins at (x, y).
+func (s *spriteMotion) resetAt(x, y int) {
+	s.fromX, s.fromY = x, y
+	s.elapsed = 0
+	s.animating = false
+	s.bumpDX, s.bumpDY = 0, 0
+	s.bumpElapsed = 0
+	s.bumping = false
+	s.teleportFromX, s.teleportFromY = x, y
+	s.teleportElapsed = 0
+	s.teleporting = false
+}
+
 // motionPose is the shared snapshot used to compute the rendered position and
-// opacity of a player or monster sprite. Player and monster keep their fields
-// directly so existing state layout and tests stay unchanged; this type only
-// centralizes the interpolation math.
+// opacity of a player or monster sprite.
 type motionPose struct {
 	fromX, fromY int
 	x, y         int
@@ -53,6 +119,28 @@ type motionPose struct {
 	teleporting                  bool
 	teleportFromX, teleportFromY int
 	teleportElapsed              time.Duration
+}
+
+// poseAt snapshots the sprite's animation state for shared motion math.
+func (s *spriteMotion) poseAt(x, y int) motionPose {
+	return motionPose{
+		fromX: s.fromX, fromY: s.fromY, x: x, y: y,
+		elapsed: s.elapsed, speed: s.speed, animating: s.animating,
+		bumpDX: s.bumpDX, bumpDY: s.bumpDY,
+		bumpElapsed: s.bumpElapsed, bumpSpeed: s.bumpSpeed, bumping: s.bumping,
+		teleporting:     s.teleporting,
+		teleportFromX:   s.teleportFromX,
+		teleportFromY:   s.teleportFromY,
+		teleportElapsed: s.teleportElapsed,
+	}
+}
+
+// renderPositionAt returns the sprite's position in tile space. It is
+// interpolated between the origin and destination tiles during a slide and
+// pushed toward the obstacle during a wall bump; otherwise it rests on the
+// logical tile.
+func (s *spriteMotion) renderPositionAt(x, y int) (float64, float64) {
+	return s.poseAt(x, y).renderPosition()
 }
 
 // renderPosition returns the sprite's interpolated position in tile space.
@@ -90,6 +178,21 @@ func (p motionPose) renderAlpha() uint8 {
 	}
 	t := clamp01(float64(p.teleportElapsed-teleportFadeDuration) / float64(teleportFadeDuration))
 	return uint8(math.Round(255 * t))
+}
+
+// renderAlpha returns the sprite's glyph opacity. It fades out at the origin
+// then back in at the destination while teleporting, and is opaque otherwise.
+func (s *spriteMotion) renderAlpha() uint8 {
+	if !s.teleporting {
+		return 255
+	}
+	return s.poseAt(0, 0).renderAlpha()
+}
+
+// bumpOffset returns how far, in tile fractions, the sprite is displaced for
+// the current bump phase.
+func (s *spriteMotion) bumpOffset() float64 {
+	return bumpDisplacement(s.bumping, s.bumpElapsed, s.bumpSpeed)
 }
 
 // bumpDisplacement returns how far, in tile fractions, a sprite is displaced

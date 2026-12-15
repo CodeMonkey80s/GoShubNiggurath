@@ -51,11 +51,7 @@ type Game struct {
 	// visited marks cells the player has stood on, used as teleport targets.
 	visited map[pos]bool
 
-	window        *sdl.Window
-	renderer      *sdl.Renderer
-	font          *Font
-	indicatorFont *Font
-	overlay       *sdl.Texture
+	display
 	playerColor   sdl.Color
 	bloodBright   sdl.Color
 	bloodDim      sdl.Color
@@ -75,8 +71,6 @@ type Game struct {
 
 	themeColors map[string]sdl.Color
 	tileColors  map[string]sdl.Color
-
-	scale int32
 
 	// animTime accumulates frame time for looping status animations such as
 	// the stunned indicator's bob.
@@ -124,7 +118,8 @@ func Run(configPath string) error {
 	}
 	logger.Info("player spawned", "name", player.Name, "x", player.X, "y", player.Y)
 
-	logConfig(logger, cfg)
+	settings := resolveSettings(cfg, logger)
+	logConfig(logger, cfg, settings)
 
 	mapWidth := 0
 	if len(gameMap.Grid) > 0 {
@@ -137,7 +132,7 @@ func Run(configPath string) error {
 		"map_size", fmt.Sprintf("%dx%d", mapWidth, len(gameMap.Grid)),
 	)
 
-	g, err := newGame(logger, cfg, tiles, gameMap, monsterDefs, player, seed)
+	g, err := newGame(logger, cfg, tiles, gameMap, monsterDefs, player, seed, settings)
 	if err != nil {
 		return err
 	}
@@ -146,15 +141,18 @@ func Run(configPath string) error {
 	return g.run()
 }
 
-func logConfig(logger *slog.Logger, cfg *config.Config) {
-	bloodSplash := ""
-	if cfg.BloodSplash != nil {
-		bloodSplash = *cfg.BloodSplash
+// loggerOrDefault returns the game's logger, falling back to the default
+// logger when none was configured.
+func (g *Game) loggerOrDefault() *slog.Logger {
+	if g.logger != nil {
+		return g.logger
 	}
-	bloodEnabled := true
-	if cfg.BloodEnabled != nil {
-		bloodEnabled = *cfg.BloodEnabled
-	}
+	return slog.Default()
+}
+
+func logConfig(logger *slog.Logger, cfg *config.Config, settings gameSettings) {
+	bloodSplash := bloodSplashString(settings.bloodSplash)
+	bloodEnabled := !settings.bloodDisabled
 
 	logger.Info("configuration loaded",
 		slog.Group("resolution",
@@ -205,25 +203,13 @@ func logConfig(logger *slog.Logger, cfg *config.Config) {
 	)
 }
 
-func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gameMap *config.Map, monsterDefs *config.MonsterSet, player *Player, seed int64) (*Game, error) {
+func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gameMap *config.Map, monsterDefs *config.MonsterSet, player *Player, seed int64, settings gameSettings) (*Game, error) {
 	rng := rand.New(rand.NewSource(seed))
 
-	podSystem, err := newPodSystem(gameMap, monsterDefs, rng)
+	podSystem, terminals, err := newMapRuntime(gameMap, tiles, monsterDefs, rng)
 	if err != nil {
 		return nil, err
 	}
-
-	terminals, err := buildTerminals(gameMap, tiles)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := sdl.Init(sdl.INIT_VIDEO); err != nil {
-		return nil, fmt.Errorf("initializing SDL: %w", err)
-	}
-
-	// Smooth the integer/fractional upscale of the logical surface.
-	sdl.SetHint(sdl.HINT_RENDER_SCALE_QUALITY, "nearest")
 
 	g := &Game{
 		logger:      logger,
@@ -244,118 +230,26 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		version:     latestVersion(logger),
 	}
 	g.visit(player.X, player.Y)
-	resolveSettings(cfg, logger).apply(g)
+	settings.apply(g)
 
-	if err := g.initDisplay(); err != nil {
+	if err := g.init(cfg, logger); err != nil {
 		return nil, err
 	}
 	return g, nil
 }
 
-// initDisplay initializes SDL and creates the window, renderer, fonts and
-// optional CRT overlay. It closes partially created resources on failure.
-func (g *Game) initDisplay() error {
-	cfg := g.cfg
-
-	if err := sdl.Init(sdl.INIT_VIDEO); err != nil {
-		return fmt.Errorf("initializing SDL: %w", err)
-	}
-
-	// Smooth the integer/fractional upscale of the logical surface.
-	sdl.SetHint(sdl.HINT_RENDER_SCALE_QUALITY, "nearest")
-
-	windowFlags := uint32(sdl.WINDOW_SHOWN)
-	if cfg.Fullscreen {
-		windowFlags = sdl.WINDOW_FULLSCREEN_DESKTOP
-	}
-
-	var err error
-	g.window, err = sdl.CreateWindow(
-		"lab47v1",
-		sdl.WINDOWPOS_CENTERED, sdl.WINDOWPOS_CENTERED,
-		cfg.ResolutionWidth, cfg.ResolutionHeight,
-		windowFlags,
-	)
+// newMapRuntime builds the per-map runtime systems shared by the initial map
+// and maps loaded while traveling.
+func newMapRuntime(gameMap *config.Map, tiles *config.TileSet, monsterDefs *config.MonsterSet, rng *rand.Rand) (*podSystem, []*terminal, error) {
+	podSystem, err := newPodSystem(gameMap, monsterDefs, rng)
 	if err != nil {
-		g.Close()
-		return fmt.Errorf("creating window: %w", err)
+		return nil, nil, fmt.Errorf("initializing pods for map %q: %w", gameMap.Name, err)
 	}
-
-	// Hide the OS cursor for the whole session; Close restores it.
-	if _, err := sdl.ShowCursor(sdl.DISABLE); err != nil {
-		g.Close()
-		return fmt.Errorf("hiding cursor: %w", err)
-	}
-
-	g.renderer, err = sdl.CreateRenderer(g.window, -1, sdl.RENDERER_ACCELERATED)
+	terminals, err := buildTerminals(gameMap, tiles)
 	if err != nil {
-		g.Close()
-		return fmt.Errorf("creating renderer: %w", err)
+		return nil, nil, fmt.Errorf("initializing terminals for map %q: %w", gameMap.Name, err)
 	}
-
-	// Render in the configured resolution; SDL scales the logical surface to
-	// the actual window (the desktop resolution when fullscreen).
-	if err := g.renderer.SetLogicalSize(cfg.ResolutionWidth, cfg.ResolutionHeight); err != nil {
-		g.Close()
-		return fmt.Errorf("setting logical size: %w", err)
-	}
-
-	g.scale = computeScale(cfg)
-
-	g.font, err = loadFont(g.renderer, cfg.AssetBitmapFontPath, g.scale)
-	if err != nil {
-		g.Close()
-		return err
-	}
-
-	indicatorScale := indicatorFontScale(g.scale, cfg.IndicatorSize)
-	g.indicatorFont, err = loadFont(g.renderer, cfg.AssetBitmapFontPath, indicatorScale)
-	if err != nil {
-		g.Close()
-		return err
-	}
-
-	if cfg.Scanlines {
-		tint, err := scanlineColor(cfg)
-		if err != nil {
-			g.Close()
-			return err
-		}
-		winWidth, winHeight := g.window.GetSize()
-		g.overlay, err = createGlassOverlay(g.renderer, winWidth, winHeight, tint, cfg.ScanlinesVignette)
-		if err != nil {
-			g.Close()
-			return err
-		}
-	}
-
-	width, height := g.window.GetSize()
-	g.logger.Info("window created",
-		"width",
-		width,
-		"height",
-		height,
-		"fullscreen",
-		cfg.Fullscreen,
-		"scale",
-		g.scale,
-		"scanlines",
-		cfg.Scanlines,
-	)
-
-	return nil
-}
-
-// computeScale derives the integer pixel scale that maps one 8x8 glyph into
-// the configured resolution (e.g. 1920 / (48*8) = 5, i.e. 40x40 tiles).
-func computeScale(cfg *config.Config) int32 {
-	scaleX := cfg.ResolutionWidth / (viewportCols * glyphWidth)
-	scaleY := cfg.ResolutionHeight / (viewportRows * glyphHeight)
-	scale := min(scaleY, scaleX)
-	if scale < 1 {
-		scale = 1
-	}
-	return scale
+	return podSystem, terminals, nil
 }
 
 // validateMap enforces that the map is exactly viewportCols x viewportRows.
@@ -371,32 +265,10 @@ func validateMap(m *config.Map) error {
 	return nil
 }
 
-// Close releases SDL resources in reverse order of creation. It is safe to
-// call multiple times.
+// Close releases the SDL display resources. It is safe to call multiple
+// times.
 func (g *Game) Close() {
-	if g.overlay != nil {
-		_ = g.overlay.Destroy()
-		g.overlay = nil
-	}
-	if g.indicatorFont != nil {
-		g.indicatorFont.Destroy()
-		g.indicatorFont = nil
-	}
-	if g.font != nil {
-		g.font.Destroy()
-		g.font = nil
-	}
-	if g.renderer != nil {
-		_ = g.renderer.Destroy()
-		g.renderer = nil
-	}
-	if g.window != nil {
-		_ = g.window.Destroy()
-		g.window = nil
-	}
-	// Restore the cursor so the desktop is usable after the game exits.
-	_, _ = sdl.ShowCursor(sdl.ENABLE)
-	sdl.Quit()
+	g.display.Close()
 }
 
 // run is the main loop. ESC or closing the window quits.
@@ -441,6 +313,22 @@ func (g *Game) run() error {
 	return nil
 }
 
+// filterActive compacts items in place, keeping those for which keep returns
+// true, and clears the vacated tail for garbage collection.
+func filterActive[T any](items []T, keep func(T) bool) []T {
+	alive := items[:0]
+	for _, item := range items {
+		if keep(item) {
+			alive = append(alive, item)
+		}
+	}
+	var zero T
+	for i := len(alive); i < len(items); i++ {
+		items[i] = zero
+	}
+	return alive
+}
+
 // update advances the frame-based animations (monster hit flashes and floating
 // damage numbers) by dt.
 func (g *Game) update(dt time.Duration) {
@@ -482,7 +370,7 @@ func (g *Game) advanceTurn() {
 		if g.scene == sceneDeath {
 			break
 		}
-		if !g.monsterAlive(m) {
+		if m.dead {
 			continue
 		}
 		if m.stunned() {
@@ -494,17 +382,12 @@ func (g *Game) advanceTurn() {
 			if g.scene == sceneDeath {
 				break
 			}
-			if !g.monsterAlive(m) {
+			if m.dead {
 				break
 			}
 			g.actMonster(m)
 		}
 	}
-}
-
-// monsterAlive reports whether m is still present in the live monster list.
-func (g *Game) monsterAlive(m *monster) bool {
-	return !m.dead
 }
 
 func (g *Game) render() error {
@@ -532,13 +415,8 @@ func (g *Game) render() error {
 	}
 
 	if !g.preyVision {
-		for _, m := range g.monsters {
-			if err := g.drawMonster(m); err != nil {
-				return err
-			}
-			if err := g.drawStunMarker(m); err != nil {
-				return err
-			}
+		if err := g.drawMonsters(); err != nil {
+			return err
 		}
 	}
 
@@ -572,13 +450,8 @@ func (g *Game) render() error {
 		if err := g.drawSceneTint(g.overlayTint); err != nil {
 			return err
 		}
-		for _, m := range g.monsters {
-			if err := g.drawMonster(m); err != nil {
-				return err
-			}
-			if err := g.drawStunMarker(m); err != nil {
-				return err
-			}
+		if err := g.drawMonsters(); err != nil {
+			return err
 		}
 	}
 
@@ -620,14 +493,25 @@ func (g *Game) render() error {
 	return nil
 }
 
+// drawMonsters renders every monster and its stun marker in order.
+func (g *Game) drawMonsters() error {
+	for _, m := range g.monsters {
+		if err := g.drawMonster(m); err != nil {
+			return err
+		}
+		if err := g.drawStunMarker(m); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (g *Game) drawTile(col, row int, key rune) error {
 	glyph := key
 	var fg, bg sdl.Color
 
 	if tile, ok := g.tiles.LookupRune(key); ok {
-		if tile.Glyph != "" {
-			glyph = []rune(tile.Glyph)[0]
-		}
+		glyph = firstRune(tile.Glyph, glyph)
 		fg = g.tileColor(tile.Fg, colorWhite)
 		bg = g.tileColor(tile.Bg, colorBlack)
 	} else {
@@ -697,6 +581,15 @@ func (g *Game) blitGlyph(dest sdl.Rect, glyph rune, fg sdl.Color) error {
 // such as floating damage numbers.
 func (g *Game) blitGlyphAlpha(dest sdl.Rect, glyph rune, fg sdl.Color, alpha uint8) error {
 	return g.blitGlyphAlphaFrom(g.font, dest, glyph, fg, alpha)
+}
+
+// indicatorGlyphFont returns the indicator font, falling back to the main
+// font when no separate indicator font is configured.
+func (g *Game) indicatorGlyphFont() *Font {
+	if g.indicatorFont != nil {
+		return g.indicatorFont
+	}
+	return g.font
 }
 
 // blitGlyphAlphaFrom is blitGlyphAlpha using a specific pre-scaled font.

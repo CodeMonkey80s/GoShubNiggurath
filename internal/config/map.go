@@ -3,9 +3,6 @@ package config
 import (
 	"fmt"
 	"math"
-	"os"
-
-	"github.com/BurntSushi/toml"
 )
 
 // Map is a rectangular grid of tile keys plus any spawner pods declared for it.
@@ -119,14 +116,9 @@ func (t *Trigger) SpawnChance() float64 {
 
 // LoadMap reads and decodes a map definition from a TOML file.
 func LoadMap(path string) (*Map, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("reading map file %q: %w", path, err)
-	}
-
 	var m Map
-	if err := toml.Unmarshal(data, &m); err != nil {
-		return nil, fmt.Errorf("parsing map file %q: %w", path, err)
+	if err := decodeTOMLFile("map", path, &m); err != nil {
+		return nil, err
 	}
 	m.Path = path
 

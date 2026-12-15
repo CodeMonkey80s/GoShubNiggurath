@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"log/slog"
 	"path/filepath"
 	"strings"
 
@@ -50,13 +49,9 @@ func (g *Game) travelForward(target string) error {
 		return err
 	}
 
-	podSystem, err := newPodSystem(nextMap, g.monsterDefs, g.rng)
+	podSystem, terminals, err := newMapRuntime(nextMap, g.tiles, g.monsterDefs, g.rng)
 	if err != nil {
-		return fmt.Errorf("initializing pods for map %q: %w", nextMap.Name, err)
-	}
-	terminals, err := buildTerminals(nextMap, g.tiles)
-	if err != nil {
-		return fmt.Errorf("initializing terminals for map %q: %w", nextMap.Name, err)
+		return err
 	}
 	spawnX, spawnY, err := findSpawn(nextMap)
 	if err != nil {
@@ -76,25 +71,10 @@ func (g *Game) travelForward(target string) error {
 	g.visited = make(map[pos]bool)
 	g.preyVision = false
 
-	g.player.X, g.player.Y = spawnX, spawnY
-	g.player.fromX, g.player.fromY = spawnX, spawnY
-	g.player.elapsed = 0
-	g.player.animating = false
-	g.player.bumpDX, g.player.bumpDY = 0, 0
-	g.player.bumpElapsed = 0
-	g.player.bumping = false
-	g.player.teleportFromX, g.player.teleportFromY = spawnX, spawnY
-	g.player.teleportElapsed = 0
-	g.player.teleporting = false
-	g.player.healFor = 0
-	g.player.bloodiedUntil = 0
+	g.player.resetForMap(spawnX, spawnY)
 	g.visit(spawnX, spawnY)
 
-	logger := g.logger
-	if logger == nil {
-		logger = slog.Default()
-	}
-	logger.Info("loaded map", "map", nextMap.Name, "path", nextMap.Path)
+	g.loggerOrDefault().Info("loaded map", "map", nextMap.Name, "path", nextMap.Path)
 	return nil
 }
 
@@ -133,9 +113,5 @@ func (g *Game) mapDirectory() string {
 }
 
 func (g *Game) logTravelError(err error) {
-	logger := g.logger
-	if logger == nil {
-		logger = slog.Default()
-	}
-	logger.Error("traveling to next map", "error", err)
+	g.loggerOrDefault().Error("traveling to next map", "error", err)
 }

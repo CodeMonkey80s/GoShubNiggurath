@@ -53,27 +53,26 @@ func TestAbilityGlyph(t *testing.T) {
 
 func TestAbilityAvailable(t *testing.T) {
 	tests := []struct {
-		name  string
-		id    int
-		ap    int
-		maxAP int
-		want  bool
+		name string
+		id   int
+		ap   int
+		want bool
 	}{
-		{name: "mutate affordable", id: abilityMutate, ap: 3, maxAP: 3, want: true},
-		{name: "mutate below max AP", id: abilityMutate, ap: 3, maxAP: 4, want: true},
-		{name: "mutate unaffordable", id: abilityMutate, ap: 2, maxAP: 3, want: false},
-		{name: "stomp affordable", id: abilityStomp, ap: 1, maxAP: 3, want: true},
-		{name: "stomp unaffordable", id: abilityStomp, ap: 0, maxAP: 3, want: false},
-		{name: "regenerate affordable", id: abilityRegenerate, ap: 3, maxAP: 3, want: true},
-		{name: "regenerate unaffordable", id: abilityRegenerate, ap: 2, maxAP: 3, want: false},
-		{name: "invalid ability", id: abilityCount, ap: 3, maxAP: 3, want: false},
+		{name: "mutate affordable", id: abilityMutate, ap: 3, want: true},
+		{name: "mutate below max AP", id: abilityMutate, ap: 3, want: true},
+		{name: "mutate unaffordable", id: abilityMutate, ap: 2, want: false},
+		{name: "stomp affordable", id: abilityStomp, ap: 1, want: true},
+		{name: "stomp unaffordable", id: abilityStomp, ap: 0, want: false},
+		{name: "regenerate affordable", id: abilityRegenerate, ap: 3, want: true},
+		{name: "regenerate unaffordable", id: abilityRegenerate, ap: 2, want: false},
+		{name: "invalid ability", id: abilityCount, ap: 3, want: false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := abilityAvailable(tt.id, tt.ap, tt.maxAP); got != tt.want {
-				t.Errorf("abilityAvailable(%d, %d, %d) = %v, want %v",
-					tt.id, tt.ap, tt.maxAP, got, tt.want)
+			if got := abilityAvailable(tt.id, tt.ap); got != tt.want {
+				t.Errorf("abilityAvailable(%d, %d) = %v, want %v",
+					tt.id, tt.ap, got, tt.want)
 			}
 		})
 	}

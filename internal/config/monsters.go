@@ -1,18 +1,12 @@
 package config
 
-import (
-	"fmt"
-	"os"
-
-	"github.com/BurntSushi/toml"
-)
+import "fmt"
 
 // Monster describes a monster type that pods can spawn. Glyph is filled in by
 // LoadMonsters from the table key; the remaining fields come from the TOML.
 type Monster struct {
 	Glyph string // map symbol for the monster (e.g. "B")
 	Name  string `toml:"name"`
-	Dmg   int    `toml:"dmg"`
 	HP    int    `toml:"hp"`
 	Speed int    `toml:"speed"`
 	Fg    string `toml:"fg"`
@@ -27,16 +21,11 @@ type MonsterSet struct {
 
 // LoadMonsters reads and decodes the monster definitions from a TOML file.
 func LoadMonsters(path string) (*MonsterSet, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("reading monsters file %q: %w", path, err)
-	}
-
 	var raw struct {
 		Monster map[string]Monster `toml:"monster"`
 	}
-	if err := toml.Unmarshal(data, &raw); err != nil {
-		return nil, fmt.Errorf("parsing monsters file %q: %w", path, err)
+	if err := decodeTOMLFile("monsters", path, &raw); err != nil {
+		return nil, err
 	}
 
 	ms := &MonsterSet{
@@ -53,6 +42,9 @@ func LoadMonsters(path string) (*MonsterSet, error) {
 		}
 		if m.Speed <= 0 {
 			return nil, fmt.Errorf("monster %q: speed must be positive", m.Name)
+		}
+		if existing, ok := ms.byName[m.Name]; ok {
+			return nil, fmt.Errorf("monster %q: duplicate name %q also used by %q", glyph, m.Name, existing.Glyph)
 		}
 		ms.byGlyph[glyph] = m
 		ms.byName[m.Name] = m

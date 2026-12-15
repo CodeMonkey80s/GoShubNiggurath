@@ -299,9 +299,7 @@ func (g *Game) killPlayer() {
 		g.player.dead = true
 		// Stop any in-flight slide, bump or teleport so the corpse rests on
 		// its logical tile instead of mid-animation.
-		g.player.animating = false
-		g.player.bumping = false
-		g.player.teleporting = false
+		g.player.stop()
 	}
 	g.deathElapsed = 0
 	g.scene = sceneDeath
@@ -342,12 +340,27 @@ func (g *Game) randomWanderTargetAround(from pos, radius int) (pos, bool) {
 	}
 
 	var cells []pos
+	g.forEachFreeWalkableCell(from, func(p pos) {
+		if radius >= 0 && (abs(p.x-from.x) > radius || abs(p.y-from.y) > radius) {
+			return
+		}
+		if radius >= 0 && !reachable[p] {
+			return
+		}
+		cells = append(cells, p)
+	})
+	if len(cells) == 0 {
+		return pos{}, false
+	}
+	return cells[g.rng.Intn(len(cells))], true
+}
+
+// forEachFreeWalkableCell calls fn for every walkable map cell other than from
+// that is free of the player and other monsters, in row-major grid order.
+func (g *Game) forEachFreeWalkableCell(from pos, fn func(pos)) {
 	gridCells(g.gameMap, func(x, y int, key rune) {
 		tile, ok := g.tiles.LookupRune(key)
 		if !ok || !tile.IsWalkable {
-			return
-		}
-		if radius >= 0 && (abs(x-from.x) > radius || abs(y-from.y) > radius) {
 			return
 		}
 		p := pos{x: x, y: y}
@@ -360,15 +373,8 @@ func (g *Game) randomWanderTargetAround(from pos, radius int) (pos, bool) {
 		if g.monsterAt(x, y) != nil {
 			return
 		}
-		if radius >= 0 && !reachable[p] {
-			return
-		}
-		cells = append(cells, p)
+		fn(p)
 	})
-	if len(cells) == 0 {
-		return pos{}, false
-	}
-	return cells[g.rng.Intn(len(cells))], true
 }
 
 // reachableFrom returns every cell reachable from from by a four-directional
@@ -428,22 +434,8 @@ func (g *Game) randomMindflyerTeleportTarget(from pos) (pos, bool) {
 
 	var distant, all []pos
 	maxDist := -1
-	gridCells(g.gameMap, func(x, y int, key rune) {
-		tile, ok := g.tiles.LookupRune(key)
-		if !ok || !tile.IsWalkable {
-			return
-		}
-		p := pos{x: x, y: y}
-		if p == from {
-			return
-		}
-		if g.player != nil && p == (pos{x: g.player.X, y: g.player.Y}) {
-			return
-		}
-		if g.monsterAt(x, y) != nil {
-			return
-		}
-		dist := abs(x-from.x) + abs(y-from.y)
+	g.forEachFreeWalkableCell(from, func(p pos) {
+		dist := abs(p.x-from.x) + abs(p.y-from.y)
 		all = append(all, p)
 		if dist >= mindflyerTeleportMinDistance {
 			distant = append(distant, p)

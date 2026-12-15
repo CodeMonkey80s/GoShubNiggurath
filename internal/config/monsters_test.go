@@ -10,14 +10,12 @@ func TestLoadMonsters(t *testing.T) {
 	data := `
 [monster."B"]
 name = "Bloater"
-dmg = 1
 hp = 3
 speed = 50
 fg = "#6a994e"
 
 [monster."F"]
 name = "Mindflyer"
-dmg = 2
 hp = 2
 speed = 200
 fg = "#480ca8"
@@ -48,8 +46,8 @@ fg = "#480ca8"
 	if !ok {
 		t.Fatal("ByGlyph(F) not found")
 	}
-	if mind.Name != "Mindflyer" || mind.Speed != 200 || mind.Dmg != 2 {
-		t.Errorf("Mindflyer = %+v, want name Mindflyer, dmg 2, speed 200", mind)
+	if mind.Name != "Mindflyer" || mind.Speed != 200 {
+		t.Errorf("Mindflyer = %+v, want name Mindflyer, speed 200", mind)
 	}
 }
 

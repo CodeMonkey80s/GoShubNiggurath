@@ -37,6 +37,14 @@ var glyphsCp437 = [256]rune{
 	'≡', '±', '≥', '≤', '⌠', '⌡', '÷', '≈', '°', '∙', '·', '√', 'ⁿ', '²', '■', '\u00A0',
 }
 
+// firstRune returns the first rune of s, or fallback when s is empty.
+func firstRune(s string, fallback rune) rune {
+	for _, r := range s {
+		return r
+	}
+	return fallback
+}
+
 // glyphIndexByRune is the reverse of glyphsCp437: it maps a rune back to its
 // CP437 cell index in the bitmap atlas. It is derived from glyphsCp437 at
 // package load so the forward and reverse tables can never drift out of sync.

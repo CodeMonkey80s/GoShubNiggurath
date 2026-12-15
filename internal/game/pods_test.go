@@ -17,7 +17,6 @@ func testMonsters(t *testing.T) *config.MonsterSet {
 	data := `
 [monster."B"]
 name = "Bloater"
-dmg = 1
 hp = 3
 speed = 100
 fg = "#6a994e"

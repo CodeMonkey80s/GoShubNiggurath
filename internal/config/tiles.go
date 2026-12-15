@@ -1,11 +1,6 @@
 package config
 
-import (
-	"fmt"
-	"os"
-
-	"github.com/BurntSushi/toml"
-)
+import "fmt"
 
 // Tile describes how a single map cell is rendered and behaves.
 type Tile struct {
@@ -30,16 +25,11 @@ type TileSet struct {
 
 // LoadTiles reads and decodes the tile definitions from a TOML file.
 func LoadTiles(path string) (*TileSet, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("reading tiles file %q: %w", path, err)
-	}
-
 	var raw struct {
 		Tile map[string]Tile `toml:"tile"`
 	}
-	if err := toml.Unmarshal(data, &raw); err != nil {
-		return nil, fmt.Errorf("parsing tiles file %q: %w", path, err)
+	if err := decodeTOMLFile("tiles", path, &raw); err != nil {
+		return nil, err
 	}
 
 	ts := &TileSet{
@@ -48,9 +38,11 @@ func LoadTiles(path string) (*TileSet, error) {
 		byID:   make(map[string]string, len(raw.Tile)),
 	}
 	for key, tile := range raw.Tile {
-		if runes := []rune(key); len(runes) == 1 {
-			ts.byRune[runes[0]] = tile
+		runes := []rune(key)
+		if len(runes) != 1 {
+			return nil, fmt.Errorf("tiles file %q: tile key %q must be a single rune", path, key)
 		}
+		ts.byRune[runes[0]] = tile
 		if tile.ID == "" {
 			continue
 		}

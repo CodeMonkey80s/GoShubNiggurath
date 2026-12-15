@@ -27,7 +27,7 @@ func TestMonsterChasesAndAttacksPlayer(t *testing.T) {
 	player := &Player{X: 3, Y: 1, HP: 3, MaxHP: 5}
 	g := newAITestGame(t, grid, player)
 	g.scene = scenePlaying
-	m := g.spawnMonster(config.Monster{Glyph: "B", Name: "Bloater", HP: 3, Speed: 100, Dmg: 2}, 1, 1)
+	m := g.spawnMonster(config.Monster{Glyph: "B", Name: "Bloater", HP: 3, Speed: 100}, 1, 1)
 
 	g.actMonster(m)
 	if m.target != (pos{x: 3, y: 1}) {

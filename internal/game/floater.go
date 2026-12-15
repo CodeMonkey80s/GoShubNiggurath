@@ -71,17 +71,10 @@ func (g *Game) spawnMonsterFloater(m *monster, text string, color sdl.Color) {
 
 // updateFloaters advances each floater and drops the expired ones.
 func (g *Game) updateFloaters(dt time.Duration) {
-	alive := g.floaters[:0]
-	for _, f := range g.floaters {
+	g.floaters = filterActive(g.floaters, func(f *floater) bool {
 		f.age += dt
-		if f.age < f.life {
-			alive = append(alive, f)
-		}
-	}
-	for i := len(alive); i < len(g.floaters); i++ {
-		g.floaters[i] = nil
-	}
-	g.floaters = alive
+		return f.age < f.life
+	})
 }
 
 // floaterDest computes the destination rectangle for a floater in pixels:
@@ -112,10 +105,7 @@ func (g *Game) floaterDest(f *floater, indicator *Font) sdl.Rect {
 // drawFloater renders a floater at its current risen position with fading
 // alpha.
 func (g *Game) drawFloater(f *floater) error {
-	indicator := g.indicatorFont
-	if indicator == nil {
-		indicator = g.font
-	}
+	indicator := g.indicatorGlyphFont()
 	if indicator == nil {
 		return nil
 	}
@@ -124,9 +114,6 @@ func (g *Game) drawFloater(f *floater) error {
 	alpha := uint8(255 * (1 - t))
 	dest := g.floaterDest(f, indicator)
 
-	r := '?'
-	if f.text != "" {
-		r = []rune(f.text)[0]
-	}
+	r := firstRune(f.text, '?')
 	return g.blitGlyphAlphaFrom(indicator, dest, r, f.color, alpha)
 }

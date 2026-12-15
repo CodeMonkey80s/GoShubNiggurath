@@ -2,6 +2,7 @@ package game
 
 import (
 	"log/slog"
+	"strings"
 
 	"github.com/veandco/go-sdl2/sdl"
 
@@ -53,6 +54,25 @@ func resolveSettings(cfg *config.Config, logger *slog.Logger) gameSettings {
 		s.bloodSplash = offsets
 	}
 	return s
+}
+
+// bloodSplashString formats resolved blood splash offsets as the direction
+// letters accepted by blood_splash.
+func bloodSplashString(offsets []pos) string {
+	var b strings.Builder
+	for _, d := range offsets {
+		switch d {
+		case pos{x: 0, y: -1}:
+			b.WriteByte('N')
+		case pos{x: 0, y: 1}:
+			b.WriteByte('S')
+		case pos{x: 1, y: 0}:
+			b.WriteByte('E')
+		case pos{x: -1, y: 0}:
+			b.WriteByte('W')
+		}
+	}
+	return b.String()
 }
 
 // apply copies the resolved settings onto g.

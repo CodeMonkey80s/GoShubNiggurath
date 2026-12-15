@@ -115,32 +115,24 @@ func abilityForKey(sym sdl.Keycode) (int, bool) {
 // handleAbilityKey activates the ability bound to an input key. Abilities
 // without an implementation yet are ignored.
 func (g *Game) handleAbilityKey(id int) {
-	switch id {
-	case abilityMutate:
-		g.mutatePlayer()
-	case abilityStomp:
-		g.stompPlayer()
-	case abilityPrey:
-		g.preyPlayer()
-	case abilityTeleport:
-		g.teleportPlayer()
-	case abilityRegenerate:
-		g.regeneratePlayer()
+	if id < 0 || id >= abilityCount {
+		return
+	}
+	if activate := abilityDefs[id].activate; activate != nil {
+		activate(g)
 	}
 }
 
 const titleYear = "2026"
 
-// titleLines builds the ASCII-art title block. The heavy box-drawing glyphs
-// from the design mockup are replaced with the light CP437 forms available in
-// the bitmap font. Rich text tags color the art and tagline with theme colors.
-func titleLines() []string {
-	return []string{
-		"{theme_primary} ┌┐┐   ┐   ┬┐•           ┐ ",
-		"{theme_primary} └┐├┐┐┌├┐──││┐┌┐┌┐┐┌┌┐┌┐┼├┐",
-		"{theme_primary} └┘┘└└┴└┘  ┘└└└┤└┤└┴┘ └┴└┘└",
-		"               ┘ ┘{theme_tetrary} microrogue",
-	}
+// titleLines is the ASCII-art title block. The heavy box-drawing glyphs from
+// the design mockup are replaced with the light CP437 forms available in the
+// bitmap font. Rich text tags color the art and tagline with theme colors.
+var titleLines = []string{
+	"{theme_primary} ┌┐┐   ┐   ┬┐•           ┐ ",
+	"{theme_primary} └┐├┐┐┌├┐──││┐┌┐┌┐┐┌┌┐┌┐┼├┐",
+	"{theme_primary} └┘┘└└┴└┘  ┘└└└┤└┤└┴┘ └┴└┘└",
+	"               ┘ ┘{theme_tetrary} microrogue",
 }
 
 // drawTitleScreen renders the title tint overlay, the colored title block and
@@ -149,7 +141,7 @@ func (g *Game) drawTitleScreen() error {
 	if err := g.drawSceneTint(g.titleTint); err != nil {
 		return err
 	}
-	if err := g.drawRichTextBlock(titleLines()); err != nil {
+	if err := g.drawRichTextBlock(titleLines); err != nil {
 		return err
 	}
 	return g.drawTitleFooter()
@@ -266,28 +258,25 @@ func (g *Game) drawWinScreen() error {
 	return g.drawTypingScreen(g.winTint, g.winElapsed, winText, winOverlay)
 }
 
-// drawSceneTint fills the whole logical surface with tint. The renderer is
-// temporarily switched to alpha blending so the tint's alpha is applied, then
-// restored.
+// drawSceneTint fills the whole logical surface with tint.
 func (g *Game) drawSceneTint(tint sdl.Color) error {
+	rect := sdl.Rect{W: g.cfg.ResolutionWidth, H: g.cfg.ResolutionHeight}
+	return g.fillBlendedRect(rect, tint)
+}
+
+// fillBlendedRect fills rect with color using alpha blending. The renderer is
+// temporarily switched to alpha blending, then restored.
+func (g *Game) fillBlendedRect(rect sdl.Rect, color sdl.Color) error {
 	if err := g.renderer.SetDrawBlendMode(sdl.BLENDMODE_BLEND); err != nil {
 		return err
 	}
-	if err := g.renderer.SetDrawColor(tint.R, tint.G, tint.B, tint.A); err != nil {
+	if err := g.renderer.SetDrawColor(color.R, color.G, color.B, color.A); err != nil {
 		return err
 	}
-	rect := sdl.Rect{W: g.cfg.ResolutionWidth, H: g.cfg.ResolutionHeight}
 	if err := g.renderer.FillRect(&rect); err != nil {
 		return err
 	}
 	return g.renderer.SetDrawBlendMode(sdl.BLENDMODE_NONE)
-}
-
-// drawText blits text starting at tile column x on the vertically centered
-// row, tinted with color, advancing one glyph cell per rune. Runes missing
-// from the atlas fall back to '?', matching tile rendering.
-func (g *Game) drawText(text string, x float64, color sdl.Color) error {
-	return g.drawTextRow(text, x, float64(viewportRows)/2, color)
 }
 
 // drawTextRow blits text starting at tile column x on the given tile row,

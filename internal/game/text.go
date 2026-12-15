@@ -145,6 +145,12 @@ func (g *Game) drawRichTextFixedWidth(text string, width int) error {
 // tile row.
 func (g *Game) drawRichTextRow(text string, x, row float64) error {
 	segments := parseRichText(text, g.themeColors[themePrimary], g.resolveTextColor)
+	return g.drawSegmentsRow(segments, x, row)
+}
+
+// drawSegmentsRow renders pre-parsed rich-text segments starting at column x
+// on the given tile row, advancing one glyph cell per rune.
+func (g *Game) drawSegmentsRow(segments []richTextSegment, x, row float64) error {
 	for _, s := range segments {
 		if err := g.drawTextRow(s.text, x, row, s.color); err != nil {
 			return err
@@ -176,12 +182,8 @@ func (g *Game) drawRichTextBlock(lines []string) error {
 	startX := float64(viewportCols-maxWidth) / 2
 	startRow := float64(viewportRows-len(lines)) / 2
 	for i, segments := range segmentsByLine {
-		x := startX
-		for _, s := range segments {
-			if err := g.drawTextRow(s.text, x, startRow+float64(i), s.color); err != nil {
-				return err
-			}
-			x += float64(utf8.RuneCountInString(s.text))
+		if err := g.drawSegmentsRow(segments, startX, startRow+float64(i)); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -191,11 +193,5 @@ func (g *Game) drawRichTextBlock(lines []string) error {
 // width cells as the layout width.
 func (g *Game) drawRichTextSegments(segments []richTextSegment, width int) error {
 	x := float64(viewportCols-width) / 2
-	for _, s := range segments {
-		if err := g.drawText(s.text, x, s.color); err != nil {
-			return err
-		}
-		x += float64(utf8.RuneCountInString(s.text))
-	}
-	return nil
+	return g.drawSegmentsRow(segments, x, float64(viewportRows)/2)
 }

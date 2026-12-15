@@ -51,17 +51,10 @@ func (p *projectile) renderPosition() (float64, float64) {
 // updateProjectiles advances projectile flight animations and drops finished
 // ones.
 func (g *Game) updateProjectiles(dt time.Duration) {
-	alive := g.projectiles[:0]
-	for _, p := range g.projectiles {
+	g.projectiles = filterActive(g.projectiles, func(p *projectile) bool {
 		p.elapsed += dt
-		if p.elapsed < p.duration {
-			alive = append(alive, p)
-		}
-	}
-	for i := len(alive); i < len(g.projectiles); i++ {
-		g.projectiles[i] = nil
-	}
-	g.projectiles = alive
+		return p.elapsed < p.duration
+	})
 }
 
 // drawProjectile renders a projectile at its interpolated tile position

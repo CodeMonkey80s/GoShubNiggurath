@@ -53,6 +53,8 @@ type Config struct {
 	BloodDim     string  `toml:"blood_dim"`
 	BloodSplash  *string `toml:"blood_splash"`
 
+	// OptionMapAlwaysExplored and OptionMapAlwaysVisible are reserved
+	// placeholders and currently have no gameplay effect.
 	OptionMapAlwaysExplored bool `toml:"option_map_always_explored"`
 	OptionMapAlwaysVisible  bool `toml:"option_map_always_visible"`
 	OptionHudAbilityKeys    bool `toml:"option_hud_ability_keys"`
@@ -62,15 +64,22 @@ type Config struct {
 
 // Load reads and decodes the TOML configuration file at path.
 func Load(path string) (*Config, error) {
+	var cfg Config
+	if err := decodeTOMLFile("config", path, &cfg); err != nil {
+		return nil, err
+	}
+	return &cfg, nil
+}
+
+// decodeTOMLFile reads and decodes a TOML file, wrapping read and parse errors
+// with the given file kind.
+func decodeTOMLFile(kind, path string, dst any) error {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("reading config file %q: %w", path, err)
+		return fmt.Errorf("reading %s file %q: %w", kind, path, err)
 	}
-
-	var cfg Config
-	if err := toml.Unmarshal(data, &cfg); err != nil {
-		return nil, fmt.Errorf("parsing config file %q: %w", path, err)
+	if err := toml.Unmarshal(data, dst); err != nil {
+		return fmt.Errorf("parsing %s file %q: %w", kind, path, err)
 	}
-
-	return &cfg, nil
+	return nil
 }

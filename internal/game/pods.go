@@ -43,6 +43,9 @@ type podSystem struct {
 // live pod cells at random.
 func newPodSystem(gameMap *config.Map, monsters *config.MonsterSet, rng *rand.Rand) (*podSystem, error) {
 	ps := &podSystem{rng: rng}
+	if gameMap == nil {
+		return ps, nil
+	}
 
 	for i := range gameMap.Pods {
 		cfg := &gameMap.Pods[i]
