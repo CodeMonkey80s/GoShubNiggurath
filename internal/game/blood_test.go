@@ -124,6 +124,39 @@ func TestBloodDisabledSkipsSplashesAndBloodiedState(t *testing.T) {
 	}
 }
 
+func TestPlayerAttackBloodiesMonsterForThreeTurnsAfterAdvance(t *testing.T) {
+	player := &Player{
+		X: 1, Y: 2, HP: 5,
+		speed: moveDuration, bumpSpeed: bumpDuration,
+		energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+	}
+	g := newBloodTestGame(t, player)
+	g.scene = scenePlaying
+	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 2, Speed: 100}, 2, 2)
+
+	g.movePlayer(1, 0)
+	if m.hp != 1 {
+		t.Fatalf("monster hp = %d, want 1", m.hp)
+	}
+	firstTurn := g.turn // advanceTurn moved to turn 1
+	if firstTurn != 1 {
+		t.Fatalf("turn = %d, want 1", firstTurn)
+	}
+	if m.bloodiedUntil != firstTurn+bloodiedTurns {
+		t.Fatalf("monster bloodiedUntil = %d, want %d", m.bloodiedUntil, firstTurn+bloodiedTurns)
+	}
+	for turn := firstTurn; turn < firstTurn+bloodiedTurns; turn++ {
+		g.turn = turn
+		if !g.isBloodied(m.bloodiedUntil) {
+			t.Fatalf("monster not red on turn %d", turn)
+		}
+	}
+	g.turn = firstTurn + bloodiedTurns
+	if g.isBloodied(m.bloodiedUntil) {
+		t.Fatalf("monster still red on turn %d", g.turn)
+	}
+}
+
 func TestBloodSplashEmptyDisablesNeighbours(t *testing.T) {
 	offsets, invalid := parseBloodSplash("")
 	if len(invalid) != 0 || offsets == nil || len(offsets) != 0 {

@@ -67,6 +67,7 @@ type Game struct {
 	hudTint     sdl.Color
 
 	themeColors map[string]sdl.Color
+	tileColors  map[string]sdl.Color
 
 	scale int32
 }
@@ -226,62 +227,32 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		scene:       sceneTitle,
 	}
 	g.visit(player.X, player.Y)
+	resolveSettings(cfg, logger).apply(g)
 
-	g.bloodBright = colorBloodyRed
-	if cfg.BloodBright != "" {
-		c, err := parseHexColor(cfg.BloodBright)
-		if err != nil {
-			logger.Warn("invalid blood bright color, using default", "blood_bright", cfg.BloodBright, "error", err)
-		} else {
-			g.bloodBright = c
-		}
+	if err := g.initDisplay(); err != nil {
+		return nil, err
+	}
+	return g, nil
+}
+
+// initDisplay initializes SDL and creates the window, renderer, fonts and
+// optional CRT overlay. It closes partially created resources on failure.
+func (g *Game) initDisplay() error {
+	cfg := g.cfg
+
+	if err := sdl.Init(sdl.INIT_VIDEO); err != nil {
+		return fmt.Errorf("initializing SDL: %w", err)
 	}
 
-	g.bloodDim = colorBloodDim
-	if cfg.BloodDim != "" {
-		c, err := parseHexColor(cfg.BloodDim)
-		if err != nil {
-			logger.Warn("invalid blood dim color, using default", "blood_dim", cfg.BloodDim, "error", err)
-		} else {
-			g.bloodDim = c
-		}
-	}
-
-	if cfg.BloodEnabled != nil && !*cfg.BloodEnabled {
-		g.bloodDisabled = true
-	}
-
-	if cfg.BloodSplash != nil {
-		offsets, invalid := parseBloodSplash(*cfg.BloodSplash)
-		if len(invalid) > 0 {
-			logger.Warn("invalid blood splash directions", "blood_splash", *cfg.BloodSplash, "invalid", string(invalid))
-		}
-		g.bloodSplash = offsets
-	}
-
-	g.playerColor = colorWhite
-	if cfg.PlayerColor != "" {
-		c, err := parseHexColor(cfg.PlayerColor)
-		if err != nil {
-			logger.Warn("invalid player color, using white", "player_color", cfg.PlayerColor, "error", err)
-		} else {
-			g.playerColor = c
-		}
-	}
-
-	g.overlayTint = resolveTint(logger, cfg.OverlayTint, defaultOverlayTint, "overlay_tint")
-	g.titleTint = resolveTint(logger, cfg.TitleTint, g.overlayTint, "title_tint")
-	g.deathTint = resolveTint(logger, cfg.DeathTint, g.overlayTint, "death_tint")
-	g.winTint = resolveTint(logger, cfg.WinTint, g.overlayTint, "win_tint")
-	g.hudTint = resolveTint(logger, cfg.HudTint, defaultHudTint, "hud_tint")
-
-	g.themeColors = buildThemeColors(cfg, logger)
+	// Smooth the integer/fractional upscale of the logical surface.
+	sdl.SetHint(sdl.HINT_RENDER_SCALE_QUALITY, "nearest")
 
 	windowFlags := uint32(sdl.WINDOW_SHOWN)
 	if cfg.Fullscreen {
 		windowFlags = sdl.WINDOW_FULLSCREEN_DESKTOP
 	}
 
+	var err error
 	g.window, err = sdl.CreateWindow(
 		"lab47v1",
 		sdl.WINDOWPOS_CENTERED, sdl.WINDOWPOS_CENTERED,
@@ -290,26 +261,26 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 	)
 	if err != nil {
 		g.Close()
-		return nil, fmt.Errorf("creating window: %w", err)
+		return fmt.Errorf("creating window: %w", err)
 	}
 
 	// Hide the OS cursor for the whole session; Close restores it.
 	if _, err := sdl.ShowCursor(sdl.DISABLE); err != nil {
 		g.Close()
-		return nil, fmt.Errorf("hiding cursor: %w", err)
+		return fmt.Errorf("hiding cursor: %w", err)
 	}
 
 	g.renderer, err = sdl.CreateRenderer(g.window, -1, sdl.RENDERER_ACCELERATED)
 	if err != nil {
 		g.Close()
-		return nil, fmt.Errorf("creating renderer: %w", err)
+		return fmt.Errorf("creating renderer: %w", err)
 	}
 
 	// Render in the configured resolution; SDL scales the logical surface to
 	// the actual window (the desktop resolution when fullscreen).
 	if err := g.renderer.SetLogicalSize(cfg.ResolutionWidth, cfg.ResolutionHeight); err != nil {
 		g.Close()
-		return nil, fmt.Errorf("setting logical size: %w", err)
+		return fmt.Errorf("setting logical size: %w", err)
 	}
 
 	g.scale = computeScale(cfg)
@@ -317,27 +288,27 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 	g.font, err = loadFont(g.renderer, cfg.AssetBitmapFontPath, g.scale)
 	if err != nil {
 		g.Close()
-		return nil, err
+		return err
 	}
 
 	indicatorScale := indicatorFontScale(g.scale, cfg.IndicatorSize)
 	g.indicatorFont, err = loadFont(g.renderer, cfg.AssetBitmapFontPath, indicatorScale)
 	if err != nil {
 		g.Close()
-		return nil, err
+		return err
 	}
 
 	if cfg.Scanlines {
 		tint, err := scanlineColor(cfg)
 		if err != nil {
 			g.Close()
-			return nil, err
+			return err
 		}
 		winWidth, winHeight := g.window.GetSize()
 		g.overlay, err = createGlassOverlay(g.renderer, winWidth, winHeight, tint, cfg.ScanlinesVignette)
 		if err != nil {
 			g.Close()
-			return nil, err
+			return err
 		}
 	}
 
@@ -355,7 +326,7 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		cfg.Scanlines,
 	)
 
-	return g, nil
+	return nil
 }
 
 // computeScale derives the integer pixel scale that maps one 8x8 glyph into
@@ -505,12 +476,7 @@ func (g *Game) advanceTurn() {
 
 // monsterAlive reports whether m is still present in the live monster list.
 func (g *Game) monsterAlive(m *monster) bool {
-	for _, other := range g.monsters {
-		if other == m {
-			return true
-		}
-	}
-	return false
+	return !m.dead
 }
 
 func (g *Game) render() error {
@@ -620,7 +586,7 @@ func (g *Game) drawTile(col, row int, key rune) error {
 	glyph := key
 	var fg, bg sdl.Color
 
-	if tile, ok := g.tiles.Lookup(string(key)); ok {
+	if tile, ok := g.tiles.LookupRune(key); ok {
 		if tile.Glyph != "" {
 			glyph = []rune(tile.Glyph)[0]
 		}
@@ -650,12 +616,7 @@ func (g *Game) drawPlayer() error {
 	}
 
 	fx, fy := g.player.renderPosition()
-	dest := sdl.Rect{
-		X: int32(math.Round(fx * float64(g.font.cellWidth))),
-		Y: int32(math.Round(fy * float64(g.font.cellHeight))),
-		W: g.font.cellWidth,
-		H: g.font.cellHeight,
-	}
+	dest := g.glyphDest(fx, fy)
 
 	color := g.playerColor
 	if g.player.healFor > 0 {
@@ -718,10 +679,33 @@ func (g *Game) blitGlyphAlphaFrom(font *Font, dest sdl.Rect, glyph rune, fg sdl.
 	return g.renderer.Copy(font.texture, &src, &dest)
 }
 
+// glyphDest returns the pixel rectangle for a glyph at fractional tile
+// coordinates (fx, fy).
+func (g *Game) glyphDest(fx, fy float64) sdl.Rect {
+	return sdl.Rect{
+		X: int32(math.Round(fx * float64(g.font.cellWidth))),
+		Y: int32(math.Round(fy * float64(g.font.cellHeight))),
+		W: g.font.cellWidth,
+		H: g.font.cellHeight,
+	}
+}
+
+// tileColor parses a configured tile color once per unique value and caches
+// it, returning fallback for empty or invalid values.
 func (g *Game) tileColor(hex string, fallback sdl.Color) sdl.Color {
-	c, err := parseHexColor(hex)
+	if hex == "" {
+		return fallback
+	}
+	if c, ok := g.tileColors[hex]; ok {
+		return c
+	}
+	c, err := parseHexColorRGBA(hex)
 	if err != nil {
 		return fallback
 	}
+	if g.tileColors == nil {
+		g.tileColors = make(map[string]sdl.Color)
+	}
+	g.tileColors[hex] = c
 	return c
 }

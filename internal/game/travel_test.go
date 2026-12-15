@@ -75,17 +75,18 @@ func TestSpaceOnExitTravelsToNextMap(t *testing.T) {
 		energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
 	}
 	g := &Game{
-		scene:      scenePlaying,
-		tiles:      testTiles(t),
-		gameMap:    m,
-		player:     player,
-		rng:        rand.New(rand.NewSource(1)),
-		monsterPos: map[pos]*monster{{x: 1, y: 1}: {}},
-		monsters:   []*monster{{}},
-		floaters:   []*floater{{}},
-		bloody:     map[pos]bool{{x: 1, y: 1}: true},
-		corpses:    map[pos]bool{{x: 1, y: 1}: true},
-		visited:    map[pos]bool{{x: 1, y: 1}: true},
+		scene:       scenePlaying,
+		tiles:       testTiles(t),
+		gameMap:     m,
+		player:      player,
+		rng:         rand.New(rand.NewSource(1)),
+		monsterPos:  map[pos]*monster{{x: 1, y: 1}: {}},
+		monsters:    []*monster{{}},
+		projectiles: []*projectile{{}},
+		floaters:    []*floater{{}},
+		bloody:      map[pos]bool{{x: 1, y: 1}: true},
+		corpses:     map[pos]bool{{x: 1, y: 1}: true},
+		visited:     map[pos]bool{{x: 1, y: 1}: true},
 	}
 
 	if g.handleKey(sdl.K_SPACE) {
@@ -103,7 +104,7 @@ func TestSpaceOnExitTravelsToNextMap(t *testing.T) {
 	if g.player.Name != "Shub-1" || g.player.HP != 2 || g.player.AP != 2 {
 		t.Fatalf("player state not preserved: %+v", g.player)
 	}
-	if g.turn != 0 || len(g.monsters) != 0 || len(g.floaters) != 0 ||
+	if g.turn != 0 || len(g.monsters) != 0 || len(g.projectiles) != 0 || len(g.floaters) != 0 ||
 		len(g.bloody) != 0 || len(g.corpses) != 0 || g.preyVision {
 		t.Fatalf("world state was not reset after travel")
 	}

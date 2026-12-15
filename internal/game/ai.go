@@ -224,7 +224,9 @@ func (g *Game) causticFire(m *monster, playerPos pos) {
 
 	switch {
 	case hitMonster != nil:
-		g.attackMonster(hitMonster)
+		// The shot resolves during advanceTurn, so it belongs to the current
+		// (already incremented) turn rather than the upcoming one.
+		g.attackMonsterOnTurn(hitMonster, g.turn)
 	case hitPlayer:
 		g.attackPlayer()
 	}
@@ -262,14 +264,21 @@ func lineCells(from, to pos) []pos {
 	return cells
 }
 
-// attackPlayer applies one enemy hit to the player: 1 HP damage, a floating
-// red "1", a bright-red bloodied state for bloodiedTurns and a permanent blood
-// splatter on the player's tile. Reaching zero HP ends the run via the death
-// scene.
+// attackPlayer applies one enemy hit to the player on the current turn: 1 HP
+// damage, a floating red "1", a bright-red bloodied state for bloodiedTurns
+// and a permanent blood splatter on the player's tile. Reaching zero HP ends
+// the run via the death scene.
 func (g *Game) attackPlayer() {
+	g.attackPlayerOnTurn(g.turn)
+}
+
+// attackPlayerOnTurn applies an enemy hit attributed to hitTurn, so callers
+// that resolve damage before advanceTurn's increment can mark the upcoming
+// turn instead.
+func (g *Game) attackPlayerOnTurn(hitTurn int) {
 	g.player.HP--
 	if !g.bloodDisabled {
-		g.player.bloodiedUntil = g.turn + bloodiedTurns
+		g.player.bloodiedUntil = hitTurn + bloodiedTurns
 	}
 	g.splashBlood(g.player.X, g.player.Y)
 	g.spawnFloater(g.player.X, g.player.Y, "1", g.bloodBrightColor())
@@ -326,38 +335,59 @@ func (g *Game) randomWanderTargetAround(from pos, radius int) (pos, bool) {
 		return pos{}, false
 	}
 
-	var cells []pos
-	for y, line := range g.gameMap.Grid {
-		for x, key := range []rune(line) {
-			tile, ok := g.tiles.Lookup(string(key))
-			if !ok || !tile.IsWalkable {
-				continue
-			}
-			if radius >= 0 && (abs(x-from.x) > radius || abs(y-from.y) > radius) {
-				continue
-			}
-			p := pos{x: x, y: y}
-			if p == from {
-				continue
-			}
-			if g.player != nil && p == (pos{x: g.player.X, y: g.player.Y}) {
-				continue
-			}
-			if g.monsterAt(x, y) != nil {
-				continue
-			}
-			if radius >= 0 {
-				if _, reachable := g.nextStep(from, p); !reachable {
-					continue
-				}
-			}
-			cells = append(cells, p)
-		}
+	var reachable map[pos]bool
+	if radius >= 0 {
+		reachable = g.reachableFrom(from)
 	}
+
+	var cells []pos
+	gridCells(g.gameMap, func(x, y int, key rune) {
+		tile, ok := g.tiles.LookupRune(key)
+		if !ok || !tile.IsWalkable {
+			return
+		}
+		if radius >= 0 && (abs(x-from.x) > radius || abs(y-from.y) > radius) {
+			return
+		}
+		p := pos{x: x, y: y}
+		if p == from {
+			return
+		}
+		if g.player != nil && p == (pos{x: g.player.X, y: g.player.Y}) {
+			return
+		}
+		if g.monsterAt(x, y) != nil {
+			return
+		}
+		if radius >= 0 && !reachable[p] {
+			return
+		}
+		cells = append(cells, p)
+	})
 	if len(cells) == 0 {
 		return pos{}, false
 	}
 	return cells[g.rng.Intn(len(cells))], true
+}
+
+// reachableFrom returns every cell reachable from from by a four-directional
+// walk over cells a monster may enter. It performs one BFS, used when selecting
+// wander targets so each candidate does not need its own path search.
+func (g *Game) reachableFrom(from pos) map[pos]bool {
+	visited := map[pos]bool{from: true}
+	queue := []pos{from}
+	for head := 0; head < len(queue); head++ {
+		cur := queue[head]
+		for _, d := range cardinalSteps {
+			next := pos{x: cur.x + d.x, y: cur.y + d.y}
+			if visited[next] || !g.monsterCanEnter(next.x, next.y) {
+				continue
+			}
+			visited[next] = true
+			queue = append(queue, next)
+		}
+	}
+	return visited
 }
 
 // teleportMindflyer moves a Mindflyer to a random far-away free walkable cell
@@ -397,32 +427,30 @@ func (g *Game) randomMindflyerTeleportTarget(from pos) (pos, bool) {
 
 	var distant, all []pos
 	maxDist := -1
-	for y, line := range g.gameMap.Grid {
-		for x, key := range []rune(line) {
-			tile, ok := g.tiles.Lookup(string(key))
-			if !ok || !tile.IsWalkable {
-				continue
-			}
-			p := pos{x: x, y: y}
-			if p == from {
-				continue
-			}
-			if g.player != nil && p == (pos{x: g.player.X, y: g.player.Y}) {
-				continue
-			}
-			if g.monsterAt(x, y) != nil {
-				continue
-			}
-			dist := abs(x-from.x) + abs(y-from.y)
-			all = append(all, p)
-			if dist >= mindflyerTeleportMinDistance {
-				distant = append(distant, p)
-			}
-			if dist > maxDist {
-				maxDist = dist
-			}
+	gridCells(g.gameMap, func(x, y int, key rune) {
+		tile, ok := g.tiles.LookupRune(key)
+		if !ok || !tile.IsWalkable {
+			return
 		}
-	}
+		p := pos{x: x, y: y}
+		if p == from {
+			return
+		}
+		if g.player != nil && p == (pos{x: g.player.X, y: g.player.Y}) {
+			return
+		}
+		if g.monsterAt(x, y) != nil {
+			return
+		}
+		dist := abs(x-from.x) + abs(y-from.y)
+		all = append(all, p)
+		if dist >= mindflyerTeleportMinDistance {
+			distant = append(distant, p)
+		}
+		if dist > maxDist {
+			maxDist = dist
+		}
+	})
 
 	if len(distant) > 0 {
 		return distant[g.rng.Intn(len(distant))], true
@@ -450,11 +478,11 @@ func (g *Game) nextStep(from, goal pos) (pos, bool) {
 
 	first := make(map[pos]pos)
 	visited := map[pos]bool{from: true}
-	queue := []pos{from}
+	queue := make([]pos, 0, 32)
+	queue = append(queue, from)
 
-	for len(queue) > 0 {
-		cur := queue[0]
-		queue = queue[1:]
+	for head := 0; head < len(queue); head++ {
+		cur := queue[head]
 
 		for _, d := range cardinalSteps {
 			next := pos{x: cur.x + d.x, y: cur.y + d.y}

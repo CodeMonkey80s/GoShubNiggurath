@@ -741,6 +741,9 @@ func TestMovePlayerBumpsOnObstacle(t *testing.T) {
 	if fx, fy := g.player.renderPosition(); !nearlyEqual(fx, want) || fy != 1 {
 		t.Fatalf("render position at bump peak = (%v, %v), want (~%v, 1)", fx, fy, want)
 	}
+	if off := g.player.bumpOffset(); !nearlyEqual(off, bumpDistance) {
+		t.Fatalf("bump offset at peak = %v, want %v", off, bumpDistance)
+	}
 
 	// The bump plays out and the sprite springs back to its tile.
 	g.player.update(bumpDuration / 2)

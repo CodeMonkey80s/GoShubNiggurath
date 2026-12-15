@@ -64,7 +64,7 @@ is_hazardous = true
 	return tiles
 }
 
-func newTerminalTestGame(t *testing.T, m *config.Map, x, y int) *Game {
+func newTerminalTestGame(t *testing.T, m *config.Map) *Game {
 	t.Helper()
 
 	tiles := terminalTestTiles(t)
@@ -77,7 +77,7 @@ func newTerminalTestGame(t *testing.T, m *config.Map, x, y int) *Game {
 		gameMap:   m,
 		terminals: terminals,
 		player: &Player{
-			X: x, Y: y, HP: 3, MaxHP: 5,
+			X: 1, Y: 1, HP: 3, MaxHP: 5,
 			speed: moveDuration, bumpSpeed: bumpDuration,
 			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
 		},
@@ -96,7 +96,7 @@ func TestPlayerBumpsDestroyTerminalAndTargetTile(t *testing.T) {
 		},
 		Terminals: []config.Terminal{{X: 2, Y: 1, TX: 2, TY: 3, HP: 2}},
 	}
-	g := newTerminalTestGame(t, m, 1, 1)
+	g := newTerminalTestGame(t, m)
 
 	g.movePlayer(1, 0)
 	if g.terminalAt(2, 1).hp != 1 {
@@ -138,7 +138,7 @@ func TestHazardousBlockedTileDamagesPlayerOnBump(t *testing.T) {
 			"#####",
 		},
 	}
-	g := newTerminalTestGame(t, m, 1, 1)
+	g := newTerminalTestGame(t, m)
 
 	g.movePlayer(1, 0)
 	if g.player.HP != 2 {
@@ -161,7 +161,7 @@ func TestHazardousWalkableTileDamagesPlayerOnEntry(t *testing.T) {
 			"#####",
 		},
 	}
-	g := newTerminalTestGame(t, m, 1, 1)
+	g := newTerminalTestGame(t, m)
 
 	g.movePlayer(1, 0)
 	if g.player.HP != 2 {
@@ -172,6 +172,58 @@ func TestHazardousWalkableTileDamagesPlayerOnEntry(t *testing.T) {
 	}
 	if g.turn != 1 {
 		t.Fatalf("turn = %d, want 1", g.turn)
+	}
+}
+
+func TestHazardHitBloodiesPlayerForThreeTurnsAfterAdvance(t *testing.T) {
+	m := &config.Map{
+		Name: "test",
+		Grid: []string{
+			"#####",
+			"#.h.#",
+			"#####",
+		},
+	}
+	g := newTerminalTestGame(t, m)
+
+	g.movePlayer(1, 0)
+	if g.player.HP != 2 {
+		t.Fatalf("HP = %d, want 2", g.player.HP)
+	}
+	firstTurn := g.turn // advanceTurn moved to turn 1
+	if g.player.bloodiedUntil != firstTurn+bloodiedTurns {
+		t.Fatalf("player bloodiedUntil = %d, want %d", g.player.bloodiedUntil, firstTurn+bloodiedTurns)
+	}
+	for turn := firstTurn; turn < firstTurn+bloodiedTurns; turn++ {
+		g.turn = turn
+		if !g.isBloodied(g.player.bloodiedUntil) {
+			t.Fatalf("player not red on turn %d", turn)
+		}
+	}
+	g.turn = firstTurn + bloodiedTurns
+	if g.isBloodied(g.player.bloodiedUntil) {
+		t.Fatalf("player still red on turn %d", g.turn)
+	}
+}
+
+func TestLethalHazardDoesNotAdvanceTurn(t *testing.T) {
+	m := &config.Map{
+		Name: "test",
+		Grid: []string{
+			"#####",
+			"#.h.#",
+			"#####",
+		},
+	}
+	g := newTerminalTestGame(t, m)
+	g.player.HP = 1
+
+	g.movePlayer(1, 0)
+	if g.scene != sceneDeath {
+		t.Fatalf("scene = %v, want sceneDeath", g.scene)
+	}
+	if g.turn != 0 {
+		t.Fatalf("turn = %d, want 0 after lethal hazard", g.turn)
 	}
 }
 

@@ -23,8 +23,9 @@ type Tile struct {
 
 // TileSet is the collection of tile definitions keyed by their map glyph.
 type TileSet struct {
-	tiles map[string]Tile
-	byID  map[string]string
+	tiles  map[string]Tile
+	byRune map[rune]Tile
+	byID   map[string]string
 }
 
 // LoadTiles reads and decodes the tile definitions from a TOML file.
@@ -42,10 +43,14 @@ func LoadTiles(path string) (*TileSet, error) {
 	}
 
 	ts := &TileSet{
-		tiles: raw.Tile,
-		byID:  make(map[string]string, len(raw.Tile)),
+		tiles:  raw.Tile,
+		byRune: make(map[rune]Tile, len(raw.Tile)),
+		byID:   make(map[string]string, len(raw.Tile)),
 	}
 	for key, tile := range raw.Tile {
+		if runes := []rune(key); len(runes) == 1 {
+			ts.byRune[runes[0]] = tile
+		}
 		if tile.ID == "" {
 			continue
 		}
@@ -69,6 +74,13 @@ func LoadTiles(path string) (*TileSet, error) {
 // Lookup returns the tile definition for key and whether it exists.
 func (ts *TileSet) Lookup(key string) (Tile, bool) {
 	t, ok := ts.tiles[key]
+	return t, ok
+}
+
+// LookupRune returns the tile definition for a single-rune map glyph and
+// whether it exists.
+func (ts *TileSet) LookupRune(key rune) (Tile, bool) {
+	t, ok := ts.byRune[key]
 	return t, ok
 }
 

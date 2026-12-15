@@ -28,6 +28,22 @@ type Map struct {
 	Terminals []Terminal `toml:"terminals"`
 }
 
+// RuneAt returns the map glyph at column x of row y and whether the cell is
+// inside the grid. It indexes columns by rune position rather than byte offset.
+func (m *Map) RuneAt(x, y int) (rune, bool) {
+	if m == nil || y < 0 || y >= len(m.Grid) || x < 0 {
+		return 0, false
+	}
+	col := 0
+	for _, r := range m.Grid[y] {
+		if col == x {
+			return r, true
+		}
+		col++
+	}
+	return 0, false
+}
+
 // Terminal maps a destructible terminal cell (X, Y) onto a target cell
 // (TX, TY) that is changed when the terminal is destroyed. HP is the number
 // of bumps needed to destroy the terminal.
@@ -117,15 +133,18 @@ func LoadMap(path string) (*Map, error) {
 	if err := validatePods(&m); err != nil {
 		return nil, err
 	}
-	if err := validateTerminals(&m); err != nil {
+	if err := ValidateTerminals(&m); err != nil {
 		return nil, err
 	}
 
 	return &m, nil
 }
 
-// validateTerminals rejects malformed terminal declarations.
-func validateTerminals(m *Map) error {
+// ValidateTerminals rejects malformed terminal declarations.
+func ValidateTerminals(m *Map) error {
+	if m == nil {
+		return nil
+	}
 	for i, terminal := range m.Terminals {
 		if terminal.HP <= 0 {
 			return fmt.Errorf("map %q: terminals[%d] hp %d must be positive", m.Name, i, terminal.HP)

@@ -67,15 +67,7 @@ func buildThemeColors(cfg *config.Config, logger *slog.Logger) map[string]sdl.Co
 // themeColor parses a single configured theme color, warning and falling back
 // to fallback when the value is empty or invalid.
 func themeColor(hex string, fallback sdl.Color, name string, logger *slog.Logger) sdl.Color {
-	if hex == "" {
-		return fallback
-	}
-	c, err := parseHexColor(hex)
-	if err != nil {
-		logger.Warn("invalid theme color, using fallback", "color", name, "value", hex, "error", err)
-		return fallback
-	}
-	return c
+	return colorOption(logger, name, hex, fallback)
 }
 
 // richTextSegment is one contiguous run of text sharing a single color.

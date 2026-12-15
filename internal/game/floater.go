@@ -78,6 +78,9 @@ func (g *Game) updateFloaters(dt time.Duration) {
 			alive = append(alive, f)
 		}
 	}
+	for i := len(alive); i < len(g.floaters); i++ {
+		g.floaters[i] = nil
+	}
 	g.floaters = alive
 }
 
@@ -85,13 +88,7 @@ func (g *Game) updateFloaters(dt time.Duration) {
 // horizontally centered over the tile the indicator belongs to, starting
 // directly above that tile and rising with its animation progress.
 func (g *Game) floaterDest(f *floater, indicator *Font) sdl.Rect {
-	t := float64(f.age) / float64(f.life)
-	if t < 0 {
-		t = 0
-	}
-	if t > 1 {
-		t = 1
-	}
+	t := clamp01(float64(f.age) / float64(f.life))
 
 	x, y := f.x, f.y
 	if f.anchor != nil {
@@ -123,13 +120,7 @@ func (g *Game) drawFloater(f *floater) error {
 		return nil
 	}
 
-	t := float64(f.age) / float64(f.life)
-	if t < 0 {
-		t = 0
-	}
-	if t > 1 {
-		t = 1
-	}
+	t := clamp01(float64(f.age) / float64(f.life))
 	alpha := uint8(255 * (1 - t))
 	dest := g.floaterDest(f, indicator)
 

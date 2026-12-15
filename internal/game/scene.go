@@ -43,12 +43,6 @@ func (g *Game) handleKey(sym sdl.Keycode) bool {
 			} else {
 				g.consumePlayer()
 			}
-		case sdl.K_p:
-			g.preyPlayer()
-		case sdl.K_t:
-			g.teleportPlayer()
-		case sdl.K_r:
-			g.regeneratePlayer()
 		case sdl.K_h, sdl.K_LEFT:
 			g.movePlayer(-1, 0)
 		case sdl.K_l, sdl.K_RIGHT:
@@ -57,12 +51,40 @@ func (g *Game) handleKey(sym sdl.Keycode) bool {
 			g.movePlayer(0, -1)
 		case sdl.K_j, sdl.K_DOWN:
 			g.movePlayer(0, 1)
+		default:
+			if id, ok := abilityForKey(sym); ok {
+				g.handleAbilityKey(id)
+			}
 		}
 	case sceneDeath, sceneWin:
 		// Any key quits from the death and win screens.
 		return true
 	}
 	return false
+}
+
+// abilityForKey maps a key press to the ability it activates using the same
+// abilityKeys table the HUD displays.
+func abilityForKey(sym sdl.Keycode) (int, bool) {
+	for id, key := range abilityKeys {
+		if sym == sdl.Keycode(key) {
+			return id, true
+		}
+	}
+	return 0, false
+}
+
+// handleAbilityKey activates the ability bound to an input key. Abilities
+// without an implementation yet are ignored.
+func (g *Game) handleAbilityKey(id int) {
+	switch id {
+	case abilityPrey:
+		g.preyPlayer()
+	case abilityTeleport:
+		g.teleportPlayer()
+	case abilityRegenerate:
+		g.regeneratePlayer()
+	}
 }
 
 // drawTitleScreen renders the title tint overlay and the colored title with

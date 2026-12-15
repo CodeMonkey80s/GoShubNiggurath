@@ -68,6 +68,7 @@ func (g *Game) travelForward(target string) error {
 	g.turn = 0
 	g.monsters = nil
 	g.monsterPos = make(map[pos]*monster)
+	g.projectiles = nil
 	g.floaters = nil
 	g.bloody = make(map[pos]bool)
 	g.corpses = make(map[pos]bool)

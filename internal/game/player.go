@@ -2,7 +2,7 @@ package game
 
 import (
 	"fmt"
-	"math"
+	"sort"
 	"strconv"
 	"time"
 
@@ -200,20 +200,10 @@ func (p *Player) bump(dx, dy int) {
 	p.bumping = true
 }
 
-// update advances the slide and bump animations by dt.
+// update advances the slide, bump, heal and teleport animations by dt.
 func (p *Player) update(dt time.Duration) {
-	if p.animating {
-		p.elapsed += dt
-		if p.elapsed >= p.speed {
-			p.animating = false
-		}
-	}
-	if p.bumping {
-		p.bumpElapsed += dt
-		if p.bumpElapsed >= p.bumpSpeed {
-			p.bumping = false
-		}
-	}
+	advanceTimed(&p.elapsed, &p.animating, dt, p.speed)
+	advanceTimed(&p.bumpElapsed, &p.bumping, dt, p.bumpSpeed)
 	if p.healFor > 0 {
 		p.healFor -= dt
 		if p.healFor < 0 {
@@ -229,70 +219,37 @@ func (p *Player) update(dt time.Duration) {
 	}
 }
 
+// pose snapshots the player's animation state for shared motion math.
+func (p *Player) pose() motionPose {
+	return motionPose{
+		fromX: p.fromX, fromY: p.fromY, x: p.X, y: p.Y,
+		elapsed: p.elapsed, speed: p.speed, animating: p.animating,
+		bumpDX: p.bumpDX, bumpDY: p.bumpDY,
+		bumpElapsed: p.bumpElapsed, bumpSpeed: p.bumpSpeed, bumping: p.bumping,
+		teleporting:   p.teleporting,
+		teleportFromX: p.teleportFromX, teleportFromY: p.teleportFromY,
+		teleportElapsed: p.teleportElapsed,
+	}
+}
+
 // renderPosition returns the player's position in tile space. It is
 // interpolated between the origin and destination tiles during a slide and
 // pushed toward the obstacle during a wall bump; otherwise it rests on the
 // logical tile.
 func (p *Player) renderPosition() (float64, float64) {
-	if p.teleporting {
-		if p.teleportElapsed < teleportFadeDuration {
-			return float64(p.teleportFromX), float64(p.teleportFromY)
-		}
-		return float64(p.X), float64(p.Y)
-	}
-
-	if p.moving() {
-		t := float64(p.elapsed) / float64(p.speed)
-		if t < 0 {
-			t = 0
-		}
-		if t > 1 {
-			t = 1
-		}
-		return float64(p.fromX) + float64(p.X-p.fromX)*t,
-			float64(p.fromY) + float64(p.Y-p.fromY)*t
-	}
-
-	if off := p.bumpOffset(); off != 0 {
-		return float64(p.X) + float64(p.bumpDX)*off,
-			float64(p.Y) + float64(p.bumpDY)*off
-	}
-
-	return float64(p.X), float64(p.Y)
+	return p.pose().renderPosition()
 }
 
 // renderAlpha returns the player's glyph opacity. It fades out at the origin
 // then back in at the destination while teleporting, and is opaque otherwise.
 func (p *Player) renderAlpha() uint8 {
-	if !p.teleporting {
-		return 255
-	}
-	if p.teleportElapsed < teleportFadeDuration {
-		t := float64(p.teleportElapsed) / float64(teleportFadeDuration)
-		return uint8(math.Round(255 * (1 - t)))
-	}
-	t := float64(p.teleportElapsed-teleportFadeDuration) / float64(teleportFadeDuration)
-	if t > 1 {
-		t = 1
-	}
-	return uint8(math.Round(255 * t))
+	return p.pose().renderAlpha()
 }
 
 // bumpOffset returns how far, in tile fractions, the sprite is displaced
-// toward the obstacle for the current bump phase. It follows a half sine wave
-// so the push eases in, peaks at the midpoint, and eases back to rest.
+// toward the obstacle for the current bump phase.
 func (p *Player) bumpOffset() float64 {
-	if !p.bumping {
-		return 0
-	}
-	t := float64(p.bumpElapsed) / float64(p.bumpSpeed)
-	if t < 0 {
-		t = 0
-	}
-	if t > 1 {
-		t = 1
-	}
-	return bumpDistance * math.Sin(math.Pi*t)
+	return bumpDisplacement(p.bumping, p.bumpElapsed, p.bumpSpeed)
 }
 
 // tileAt returns the tile definition for the cell (x, y) and whether the cell
@@ -313,10 +270,9 @@ func (g *Game) waitPlayer() {
 		}
 		return
 	}
-	if !g.player.energy.spend() {
-		g.advanceTurn()
-		return
-	}
+	// Consume one action if the meter is ready; advanceTurn then restores the
+	// player's Normal-speed energy for the next turn.
+	g.player.energy.spend()
 	g.advanceTurn()
 }
 
@@ -402,18 +358,26 @@ func (g *Game) randomVisitedTile(from pos) (pos, bool) {
 	if g.rng == nil || g.gameMap == nil {
 		return pos{}, false
 	}
-	var cells []pos
-	for y, line := range g.gameMap.Grid {
-		for x := range []rune(line) {
-			p := pos{x: x, y: y}
-			if p != from && g.visited[p] {
-				cells = append(cells, p)
-			}
+	cells := make([]pos, 0, len(g.visited))
+	for p, visited := range g.visited {
+		if !visited || p == from {
+			continue
 		}
+		if _, ok := g.gameMap.RuneAt(p.x, p.y); !ok {
+			continue
+		}
+		cells = append(cells, p)
 	}
 	if len(cells) == 0 {
 		return pos{}, false
 	}
+	// Sort into row-major grid order so seeded selection stays deterministic.
+	sort.Slice(cells, func(i, j int) bool {
+		if cells[i].y != cells[j].y {
+			return cells[i].y < cells[j].y
+		}
+		return cells[i].x < cells[j].x
+	})
 	return cells[g.rng.Intn(len(cells))], true
 }
 
@@ -488,7 +452,9 @@ func (g *Game) movePlayer(dx, dy int) {
 				}
 			}
 			if ok && tile.IsHazardous {
-				g.attackPlayer()
+				// This hit resolves before advanceTurn increments the turn, so
+				// attribute it to the upcoming turn like player attacks.
+				g.attackPlayerOnTurn(g.turn + 1)
 			}
 		} else {
 			g.player.fromX, g.player.fromY = g.player.X, g.player.Y
@@ -497,9 +463,15 @@ func (g *Game) movePlayer(dx, dy int) {
 			g.player.animating = true
 			g.visit(x, y)
 			if tile.IsHazardous {
-				g.attackPlayer()
+				g.attackPlayerOnTurn(g.turn + 1)
 			}
 		}
+	}
+
+	// Death ends the action before the turn advances, so pods and monsters do
+	// not act after the killing blow.
+	if g.scene == sceneDeath {
+		return
 	}
 
 	// Every move attempt (including a blocked one) advances a turn, so pods

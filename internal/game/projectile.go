@@ -1,7 +1,6 @@
 package game
 
 import (
-	"math"
 	"time"
 
 	"github.com/veandco/go-sdl2/sdl"
@@ -43,16 +42,10 @@ func newProjectile(from, to pos, color sdl.Color) *projectile {
 func (p *projectile) renderPosition() (float64, float64) {
 	t := 1.0
 	if p.duration > 0 {
-		t = float64(p.elapsed) / float64(p.duration)
+		t = clamp01(float64(p.elapsed) / float64(p.duration))
 	}
-	if t < 0 {
-		t = 0
-	}
-	if t > 1 {
-		t = 1
-	}
-	return float64(p.fromX) + float64(p.toX-p.fromX)*t,
-		float64(p.fromY) + float64(p.toY-p.fromY)*t
+	return lerp(float64(p.fromX), float64(p.toX), t),
+		lerp(float64(p.fromY), float64(p.toY), t)
 }
 
 // updateProjectiles advances projectile flight animations and drops finished
@@ -65,6 +58,9 @@ func (g *Game) updateProjectiles(dt time.Duration) {
 			alive = append(alive, p)
 		}
 	}
+	for i := len(alive); i < len(g.projectiles); i++ {
+		g.projectiles[i] = nil
+	}
 	g.projectiles = alive
 }
 
@@ -72,11 +68,5 @@ func (g *Game) updateProjectiles(dt time.Duration) {
 // without filling a background, like the player and moving monsters.
 func (g *Game) drawProjectile(p *projectile) error {
 	fx, fy := p.renderPosition()
-	dest := sdl.Rect{
-		X: int32(math.Round(fx * float64(g.font.cellWidth))),
-		Y: int32(math.Round(fy * float64(g.font.cellHeight))),
-		W: g.font.cellWidth,
-		H: g.font.cellHeight,
-	}
-	return g.blitGlyph(dest, p.glyph, p.color)
+	return g.blitGlyph(g.glyphDest(fx, fy), p.glyph, p.color)
 }

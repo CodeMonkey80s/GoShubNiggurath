@@ -210,6 +210,9 @@ func TestMonsterAnimationInterpolatesAndBumps(t *testing.T) {
 	if !nearlyEqual(fx, 2-bumpDistance) {
 		t.Fatalf("bump peak x = %v, want %v", fx, 2-bumpDistance)
 	}
+	if off := m.bumpOffset(); !nearlyEqual(off, bumpDistance) {
+		t.Fatalf("bump offset at peak = %v, want %v", off, bumpDistance)
+	}
 	m.update(bumpDuration / 2)
 	if m.bumping {
 		t.Fatal("bump still active after duration")

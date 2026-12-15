@@ -1,7 +1,6 @@
 package game
 
 import (
-	"math"
 	"time"
 
 	"github.com/veandco/go-sdl2/sdl"
@@ -22,7 +21,7 @@ type monster struct {
 	def config.Monster
 	// rule is the spawner that created this monster, used to decrement the
 	// rule's alive count when the monster dies. It is nil for monsters that
-	// did not come from a pod (none yet).
+	// did not come from a pod.
 	rule *spawnRule
 
 	x, y int
@@ -74,6 +73,10 @@ type monster struct {
 	// bloodiedUntil is the first turn on which a monster at 1 HP is no longer
 	// bright red. Reset when an attack leaves it with 1 HP.
 	bloodiedUntil int
+
+	// dead marks the monster as removed from the live list so loops holding a
+	// snapshot of g.monsters can skip it in O(1).
+	dead bool
 }
 
 // monsterAt returns the monster occupying the cell (x, y), or nil.
@@ -126,6 +129,15 @@ func preyGlyph(hp int) rune {
 // blood on its tile; a killed monster leaves a corpse and splashes blood on
 // its tile and cardinal neighbours.
 func (g *Game) attackMonster(m *monster) {
+	// Player attacks resolve before advanceTurn increments g.turn, so the hit
+	// belongs to the upcoming turn.
+	g.attackMonsterOnTurn(m, g.turn+1)
+}
+
+// attackMonsterOnTurn applies damage to m attributed to hitTurn, allowing
+// attacks that resolve during advanceTurn (such as a Caustic shot) to use the
+// current turn and keep the bloodied duration identical.
+func (g *Game) attackMonsterOnTurn(m *monster, hitTurn int) {
 	m.hp--
 	m.hitFor = hitFlashDuration
 	g.spawnFloater(m.x, m.y, "1", g.bloodBrightColor())
@@ -134,10 +146,8 @@ func (g *Game) attackMonster(m *monster) {
 	case m.hp <= 0:
 		g.killMonster(m)
 	case m.hp == 1:
-		// Player attacks resolve before advanceTurn increments g.turn, so the
-		// hit belongs to the upcoming turn.
 		if !g.bloodDisabled {
-			m.bloodiedUntil = g.turn + 1 + bloodiedTurns
+			m.bloodiedUntil = hitTurn + bloodiedTurns
 		}
 		g.splashBlood(m.x, m.y)
 	}
@@ -154,6 +164,7 @@ func (g *Game) killMonster(m *monster) {
 // removeMonster deletes a dead monster from the map and returns its cell to
 // normal walkability.
 func (g *Game) removeMonster(m *monster) {
+	m.dead = true
 	if m.rule != nil {
 		m.rule.alive--
 	}
@@ -190,20 +201,10 @@ func (m *monster) bump(dx, dy int) {
 	m.bumping = true
 }
 
-// update advances the monster's slide and bump animations by dt.
+// update advances the monster's slide, bump and teleport animations by dt.
 func (m *monster) update(dt time.Duration) {
-	if m.animating {
-		m.elapsed += dt
-		if m.elapsed >= m.speed {
-			m.animating = false
-		}
-	}
-	if m.bumping {
-		m.bumpElapsed += dt
-		if m.bumpElapsed >= m.bumpSpeed {
-			m.bumping = false
-		}
-	}
+	advanceTimed(&m.elapsed, &m.animating, dt, m.speed)
+	advanceTimed(&m.bumpElapsed, &m.bumping, dt, m.bumpSpeed)
 	if m.teleporting {
 		m.teleportElapsed += dt
 		if m.teleportElapsed >= 2*teleportFadeDuration {
@@ -213,68 +214,36 @@ func (m *monster) update(dt time.Duration) {
 	}
 }
 
+// pose snapshots the monster's animation state for shared motion math.
+func (m *monster) pose() motionPose {
+	return motionPose{
+		fromX: m.fromX, fromY: m.fromY, x: m.x, y: m.y,
+		elapsed: m.elapsed, speed: m.speed, animating: m.animating,
+		bumpDX: m.bumpDX, bumpDY: m.bumpDY,
+		bumpElapsed: m.bumpElapsed, bumpSpeed: m.bumpSpeed, bumping: m.bumping,
+		teleporting:   m.teleporting,
+		teleportFromX: m.teleportFromX, teleportFromY: m.teleportFromY,
+		teleportElapsed: m.teleportElapsed,
+	}
+}
+
 // renderPosition returns the monster's position in tile space, interpolated
 // during a slide, displaced during a bump, and swapped halfway through a
 // teleport fade, matching Player.renderPosition.
 func (m *monster) renderPosition() (float64, float64) {
-	if m.teleporting {
-		if m.teleportElapsed < teleportFadeDuration {
-			return float64(m.teleportFromX), float64(m.teleportFromY)
-		}
-		return float64(m.x), float64(m.y)
-	}
-
-	if m.moving() {
-		t := float64(m.elapsed) / float64(m.speed)
-		if t < 0 {
-			t = 0
-		}
-		if t > 1 {
-			t = 1
-		}
-		return float64(m.fromX) + float64(m.x-m.fromX)*t,
-			float64(m.fromY) + float64(m.y-m.fromY)*t
-	}
-
-	if off := m.bumpOffset(); off != 0 {
-		return float64(m.x) + float64(m.bumpDX)*off,
-			float64(m.y) + float64(m.bumpDY)*off
-	}
-
-	return float64(m.x), float64(m.y)
+	return m.pose().renderPosition()
 }
 
 // bumpOffset returns how far, in tile fractions, the sprite is displaced for
 // the current bump phase (a half sine wave, matching Player.bumpOffset).
 func (m *monster) bumpOffset() float64 {
-	if !m.bumping {
-		return 0
-	}
-	t := float64(m.bumpElapsed) / float64(m.bumpSpeed)
-	if t < 0 {
-		t = 0
-	}
-	if t > 1 {
-		t = 1
-	}
-	return bumpDistance * math.Sin(math.Pi*t)
+	return bumpDisplacement(m.bumping, m.bumpElapsed, m.bumpSpeed)
 }
 
 // renderAlpha returns the monster's glyph opacity. It fades out at the origin
 // then back in at the destination while teleporting, and is opaque otherwise.
 func (m *monster) renderAlpha() uint8 {
-	if !m.teleporting {
-		return 255
-	}
-	if m.teleportElapsed < teleportFadeDuration {
-		t := float64(m.teleportElapsed) / float64(teleportFadeDuration)
-		return uint8(math.Round(255 * (1 - t)))
-	}
-	t := float64(m.teleportElapsed-teleportFadeDuration) / float64(teleportFadeDuration)
-	if t > 1 {
-		t = 1
-	}
-	return uint8(math.Round(255 * t))
+	return m.pose().renderAlpha()
 }
 
 // drawMonster renders the monster glyph over its cell. While teleporting,
@@ -299,24 +268,12 @@ func (g *Game) drawMonster(m *monster) error {
 
 	if m.teleporting {
 		fx, fy := m.renderPosition()
-		dest := sdl.Rect{
-			X: int32(math.Round(fx * float64(g.font.cellWidth))),
-			Y: int32(math.Round(fy * float64(g.font.cellHeight))),
-			W: g.font.cellWidth,
-			H: g.font.cellHeight,
-		}
-		return g.blitGlyphAlpha(dest, glyph, color, m.renderAlpha())
+		return g.blitGlyphAlpha(g.glyphDest(fx, fy), glyph, color, m.renderAlpha())
 	}
 
 	if m.animating || m.bumping {
 		fx, fy := m.renderPosition()
-		dest := sdl.Rect{
-			X: int32(math.Round(fx * float64(g.font.cellWidth))),
-			Y: int32(math.Round(fy * float64(g.font.cellHeight))),
-			W: g.font.cellWidth,
-			H: g.font.cellHeight,
-		}
-		return g.blitGlyph(dest, glyph, color)
+		return g.blitGlyph(g.glyphDest(fx, fy), glyph, color)
 	}
 
 	bg := colorBlack

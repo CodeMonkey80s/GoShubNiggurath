@@ -22,12 +22,13 @@ func buildTerminals(m *config.Map, tiles *config.TileSet) ([]*terminal, error) {
 		return nil, nil
 	}
 
+	if err := config.ValidateTerminals(m); err != nil {
+		return nil, err
+	}
+
 	seen := make(map[pos]bool, len(m.Terminals))
 	terminals := make([]*terminal, 0, len(m.Terminals))
 	for i, cfg := range m.Terminals {
-		if cfg.HP <= 0 {
-			return nil, fmt.Errorf("map %q: terminals[%d] hp %d must be positive", m.Name, i, cfg.HP)
-		}
 		at := pos{x: cfg.X, y: cfg.Y}
 		if seen[at] {
 			return nil, fmt.Errorf("map %q: terminals[%d] duplicates terminal at (%d, %d)", m.Name, i, cfg.X, cfg.Y)
@@ -74,14 +75,14 @@ func buildTerminals(m *config.Map, tiles *config.TileSet) ([]*terminal, error) {
 // tileAtMap returns the tile definition for the cell (x, y) of m and whether
 // the cell is inside the map.
 func tileAtMap(m *config.Map, tiles *config.TileSet, x, y int) (config.Tile, bool) {
-	if m == nil || tiles == nil || y < 0 || y >= len(m.Grid) {
+	if m == nil || tiles == nil {
 		return config.Tile{}, false
 	}
-	row := []rune(m.Grid[y])
-	if x < 0 || x >= len(row) {
+	key, ok := m.RuneAt(x, y)
+	if !ok {
 		return config.Tile{}, false
 	}
-	tile, ok := tiles.Lookup(string(row[x]))
+	tile, ok := tiles.LookupRune(key)
 	return tile, ok
 }
 
@@ -137,4 +138,18 @@ func (g *Game) setTileKey(x, y int, key string) {
 	}
 	row[x] = keyRunes[0]
 	g.gameMap.Grid[y] = string(row)
+}
+
+// gridCells calls fn for every cell of m with its coordinates and glyph rune.
+func gridCells(m *config.Map, fn func(x, y int, key rune)) {
+	if m == nil {
+		return
+	}
+	for y, line := range m.Grid {
+		x := 0
+		for _, key := range line {
+			fn(x, y, key)
+			x++
+		}
+	}
 }

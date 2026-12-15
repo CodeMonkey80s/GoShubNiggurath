@@ -172,6 +172,35 @@ func TestScenePlayingEscapeLeavesCorpse(t *testing.T) {
 	}
 }
 
+func TestAbilityForKeyMatchesHudKeys(t *testing.T) {
+	for id, key := range abilityKeys {
+		got, ok := abilityForKey(sdl.Keycode(key))
+		if !ok || got != id {
+			t.Fatalf("abilityForKey(%q) = %d, %v; want %d, true", key, got, ok, id)
+		}
+	}
+	if _, ok := abilityForKey(sdl.K_z); ok {
+		t.Fatal("unbound key matched an ability")
+	}
+}
+
+func TestScenePlayingUnimplementedAbilityKeysAreIgnored(t *testing.T) {
+	g := &Game{scene: scenePlaying}
+	for _, key := range []rune{
+		abilityKeys[abilityMutate],
+		abilityKeys[abilityStomp],
+		abilityKeys[abilityBleat],
+		abilityKeys[abilityFrenzy],
+	} {
+		if g.handleKey(sdl.Keycode(key)) {
+			t.Fatalf("ability key %q reported quit", key)
+		}
+	}
+	if g.scene != scenePlaying {
+		t.Fatalf("scene = %v, want playing", g.scene)
+	}
+}
+
 func TestSceneDeathAnyKeyQuits(t *testing.T) {
 	for _, key := range []sdl.Keycode{sdl.K_ESCAPE, sdl.K_SPACE, sdl.K_j, sdl.K_a, sdl.K_RETURN} {
 		g := &Game{scene: sceneDeath}

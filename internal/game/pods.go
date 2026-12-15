@@ -80,8 +80,12 @@ func newPodSystem(gameMap *config.Map, monsters *config.MonsterSet, rng *rand.Ra
 }
 
 // pickMonster chooses one of the rule's monsters using the configured
-// relative weights.
+// relative weights. It returns the zero Monster when the rule has no valid
+// choices, so malformed maps cannot panic.
 func (r *spawnRule) pickMonster(rng *rand.Rand) config.Monster {
+	if len(r.monsters) == 0 || r.totalWeight <= 0 {
+		return config.Monster{}
+	}
 	roll := rng.Float64() * r.totalWeight
 	for _, choice := range r.monsters {
 		if roll < choice.weight {
@@ -94,14 +98,17 @@ func (r *spawnRule) pickMonster(rng *rand.Rand) config.Monster {
 
 // matchingCells returns every map cell whose glyph equals the pod glyph.
 func matchingCells(gameMap *config.Map, glyph string) []pos {
-	var cells []pos
-	for y, line := range gameMap.Grid {
-		for x, key := range []rune(line) {
-			if string(key) == glyph {
-				cells = append(cells, pos{x: x, y: y})
-			}
-		}
+	runes := []rune(glyph)
+	if len(runes) != 1 {
+		return nil
 	}
+	target := runes[0]
+	var cells []pos
+	gridCells(gameMap, func(x, y int, key rune) {
+		if key == target {
+			cells = append(cells, pos{x: x, y: y})
+		}
+	})
 	return cells
 }
 
@@ -158,6 +165,9 @@ func (g *Game) tickPods() {
 				continue
 			}
 
+			if len(rule.monsters) == 0 || rule.totalWeight <= 0 {
+				continue
+			}
 			def := rule.pickMonster(g.rng)
 			m := g.spawnMonster(def, pod.x, pod.y)
 			m.rule = rule
@@ -191,33 +201,12 @@ func (g *Game) inTriggerRange(px, py int, tr *config.Trigger) bool {
 // hasLineOfSight reports whether every tile along the line from (x0, y0) to
 // (x1, y1) is transparent. The endpoints themselves are not checked.
 func (g *Game) hasLineOfSight(x0, y0, x1, y1 int) bool {
-	dx := abs(x1 - x0)
-	dy := abs(y1 - y0)
-	sx := -1
-	if x0 < x1 {
-		sx = 1
-	}
-	sy := -1
-	if y0 < y1 {
-		sy = 1
-	}
-
-	x, y := x0, y0
-	err := dx - dy
-	for x != x1 || y != y1 {
-		e2 := 2 * err
-		if e2 > -dy {
-			err -= dy
-			x += sx
-		}
-		if e2 < dx {
-			err += dx
-			y += sy
-		}
-		if x == x1 && y == y1 {
+	goal := pos{x: x1, y: y1}
+	for _, cell := range lineCells(pos{x: x0, y: y0}, goal) {
+		if cell == goal {
 			break
 		}
-		tile, ok := g.tileAt(x, y)
+		tile, ok := g.tileAt(cell.x, cell.y)
 		if !ok || !tile.IsTransparent {
 			return false
 		}

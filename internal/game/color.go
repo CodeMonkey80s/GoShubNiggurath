@@ -12,25 +12,29 @@ import (
 // resolveTint parses a configured tint, returning fallback when the setting is
 // empty or invalid.
 func resolveTint(logger *slog.Logger, value string, fallback sdl.Color, name string) sdl.Color {
+	return colorOption(logger, name, value, fallback)
+}
+
+// colorOption parses a configured color, warning and returning fallback when
+// the value is invalid. An empty value silently uses the fallback.
+func colorOption(logger *slog.Logger, setting, value string, fallback sdl.Color) sdl.Color {
 	if value == "" {
 		return fallback
 	}
 	c, err := parseHexColorRGBA(value)
 	if err != nil {
-		logger.Warn("invalid tint, using fallback", "setting", name, "value", value, "error", err)
+		if logger != nil {
+			logger.Warn("invalid color, using fallback", "setting", setting, "value", value, "error", err)
+		}
 		return fallback
 	}
 	return c
 }
 
-// parseHexColor converts a "#rrggbb" string into an opaque sdl.Color.
+// parseHexColor parses a color using the same accepted formats as
+// parseHexColorRGBA (named colors, #rgb/rgba/rrggbb/rrggbbaa).
 func parseHexColor(s string) (sdl.Color, error) {
-	s = strings.TrimPrefix(s, "#")
-	b, err := hex.DecodeString(s)
-	if err != nil || len(b) != 3 {
-		return sdl.Color{}, fmt.Errorf("invalid hex color %q", s)
-	}
-	return sdl.Color{R: b[0], G: b[1], B: b[2], A: 255}, nil
+	return parseHexColorRGBA(s)
 }
 
 // parseHexColorRGBA converts a "#rrggbb" or "#rrggbbaa" string, or a CSS/X11

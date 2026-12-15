@@ -1,10 +1,6 @@
 package game
 
-import (
-	"math"
-
-	"github.com/veandco/go-sdl2/sdl"
-)
+import "github.com/veandco/go-sdl2/sdl"
 
 // hudPointGlyph is the CP437 square glyph used for health and action-point
 // bars. It lives in the atlas's extended glyph row and blits transparently.
@@ -155,11 +151,5 @@ func (g *Game) drawVitalsBar(x, row float64, current, max int, fromRight bool, b
 // blitGlyphAt blits a single glyph at tile coordinates (x, row) tinted with
 // fg, leaving the background transparent.
 func (g *Game) blitGlyphAt(x, row float64, glyph rune, fg sdl.Color) error {
-	dest := sdl.Rect{
-		X: int32(math.Round(x * float64(g.font.cellWidth))),
-		Y: int32(math.Round(row * float64(g.font.cellHeight))),
-		W: g.font.cellWidth,
-		H: g.font.cellHeight,
-	}
-	return g.blitGlyph(dest, glyph, fg)
+	return g.blitGlyph(g.glyphDest(x, row), glyph, fg)
 }
