@@ -36,7 +36,7 @@ func (g *Game) handleKey(sym sdl.Keycode) bool {
 	case scenePlaying:
 		switch sym {
 		case sdl.K_ESCAPE:
-			g.scene = sceneDeath
+			g.killPlayer()
 		case sdl.K_SPACE:
 			if g.preyVision {
 				g.preyVision = false

@@ -200,6 +200,25 @@ func TestPlayerDeathUsesConfiguredBloodSplashDirections(t *testing.T) {
 	}
 }
 
+func TestPlayerDeathTurnsIntoCorpse(t *testing.T) {
+	player := &Player{X: 2, Y: 2, HP: 1, Glyph: '@'}
+	g := newBloodTestGame(t, player)
+
+	g.attackPlayer()
+	if player.HP != 0 || g.scene != sceneDeath {
+		t.Fatalf("player HP = %d, scene = %v; want 0 and sceneDeath", player.HP, g.scene)
+	}
+	if !player.dead {
+		t.Fatal("player was not marked dead")
+	}
+	if player.Glyph != corpseGlyph {
+		t.Fatalf("player glyph = %q, want %q", player.Glyph, corpseGlyph)
+	}
+	if player.animating || player.bumping || player.teleporting {
+		t.Fatal("dead player is still animating")
+	}
+}
+
 func TestPlayerHitBloodiesTileAndTurnsRedForThreeTurns(t *testing.T) {
 	player := &Player{X: 2, Y: 2, HP: 5}
 	g := newBloodTestGame(t, player)

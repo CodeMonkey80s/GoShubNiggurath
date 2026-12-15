@@ -650,8 +650,13 @@ func (g *Game) drawTile(col, row int, key rune) error {
 
 // drawPlayer renders the player glyph over the map, interpolated between
 // tiles while a slide is in progress. No background is filled: the map tile
-// beneath must stay visible as the sprite passes over it.
+// beneath must stay visible as the sprite passes over it. A dead player is
+// instead drawn as a corpse, matching how killed monsters are rendered.
 func (g *Game) drawPlayer() error {
+	if g.player.dead {
+		return g.drawGlyph(g.player.X, g.player.Y, g.player.Glyph, g.bloodBrightColor(), g.corpseBackgroundColor(g.player.X, g.player.Y))
+	}
+
 	fx, fy := g.player.renderPosition()
 	dest := sdl.Rect{
 		X: int32(math.Round(fx * float64(g.font.cellWidth))),

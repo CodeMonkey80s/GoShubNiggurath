@@ -274,10 +274,27 @@ func (g *Game) attackPlayer() {
 	g.splashBlood(g.player.X, g.player.Y)
 	g.spawnFloater(g.player.X, g.player.Y, "1", g.bloodBrightColor())
 	if g.player.HP <= 0 {
-		g.player.HP = 0
 		g.splashBloodCross(g.player.X, g.player.Y)
-		g.scene = sceneDeath
+		g.killPlayer()
 	}
+}
+
+// killPlayer ends the run: the player's sprite settles on its tile, turns into
+// a blood-red corpse glyph and the death screen replaces the play scene. Blood
+// splashing on death is handled by the caller so quitting via ESC leaves no
+// splatter.
+func (g *Game) killPlayer() {
+	if g.player != nil {
+		g.player.HP = 0
+		g.player.Glyph = corpseGlyph
+		g.player.dead = true
+		// Stop any in-flight slide, bump or teleport so the corpse rests on
+		// its logical tile instead of mid-animation.
+		g.player.animating = false
+		g.player.bumping = false
+		g.player.teleporting = false
+	}
+	g.scene = sceneDeath
 }
 
 // monsterCanEnter reports whether a monster may step into (x, y): the cell

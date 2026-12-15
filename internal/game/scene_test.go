@@ -154,6 +154,24 @@ func TestScenePlayingEscapeGoesToDeath(t *testing.T) {
 	}
 }
 
+func TestScenePlayingEscapeLeavesCorpse(t *testing.T) {
+	player := &Player{X: 2, Y: 1, HP: 3, Glyph: '@', animating: true}
+	g := &Game{scene: scenePlaying, player: player}
+
+	if g.handleKey(sdl.K_ESCAPE) {
+		t.Fatal("escape during play reported quit")
+	}
+	if g.scene != sceneDeath {
+		t.Fatalf("scene = %v, want death", g.scene)
+	}
+	if !player.dead || player.Glyph != corpseGlyph {
+		t.Fatalf("player not left as corpse: dead=%v glyph=%q", player.dead, player.Glyph)
+	}
+	if player.animating {
+		t.Fatal("dead player is still animating")
+	}
+}
+
 func TestSceneDeathAnyKeyQuits(t *testing.T) {
 	for _, key := range []sdl.Keycode{sdl.K_ESCAPE, sdl.K_SPACE, sdl.K_j, sdl.K_a, sdl.K_RETURN} {
 		g := &Game{scene: sceneDeath}

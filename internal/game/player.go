@@ -123,6 +123,11 @@ type Player struct {
 	teleporting                  bool
 	teleportFromX, teleportFromY int
 	teleportElapsed              time.Duration
+
+	// dead marks the player as slain. The sprite stops animating, Glyph
+	// becomes the corpse glyph and it is rendered in blood red behind the
+	// death screen tint.
+	dead bool
 }
 
 // colorHeal tints the player and the floating healed-HP number on Regenerate.
