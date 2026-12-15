@@ -52,7 +52,7 @@ monsters = [
 	{ name = "Caustic", weight = 10 },
 ]
 # Each pod spawns at most this many monsters before it is spent (0 = unlimited).
-total = 1
+total = 2
 
 [pods.trigger]
 # Once the conditions below hold, a pod spawns with this probability per turn.

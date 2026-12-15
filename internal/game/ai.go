@@ -303,6 +303,7 @@ func (g *Game) killPlayer() {
 		g.player.bumping = false
 		g.player.teleporting = false
 	}
+	g.deathElapsed = 0
 	g.scene = sceneDeath
 }
 

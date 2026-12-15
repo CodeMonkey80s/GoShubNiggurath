@@ -11,8 +11,8 @@ scanlines_vignette = true
 # Each screen can override the shared overlay_tint independently below; when
 # a per-screen setting is empty or invalid it falls back to overlay_tint.
 overlay_tint = "#111111F0"
-title_tint = "#111111F0"
-death_tint = "#441111F0"
+title_tint = "#040404F0"
+death_tint = "#551111F0"
 win_tint = "#111111F0"
 
 # Tint drawn behind the HUD strip at the bottom of the viewport. Accepts the
@@ -31,7 +31,7 @@ map_path = "world/maps/drowned-office.toml"
 # Rich-text theme colors, referenced by name in the title/death strings
 # ({theme_primary} ... {theme_primary_shade} ...).
 theme_primary 			= "#ffffff"  # white      - body text
-theme_primary_shade 	= "#888888"  # grey       - ":" separator
+theme_primary_shade 	= "#222222"  # grey       - ":" separator
 theme_secondary 		= "#ff3030"  # orange     - title accent
 theme_secondary_shade 	= "#440000"  # blood red  - death accent
 theme_tetrary 			= "#444444"  

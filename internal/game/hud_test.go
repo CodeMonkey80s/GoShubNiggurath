@@ -59,8 +59,9 @@ func TestAbilityAvailable(t *testing.T) {
 		maxAP int
 		want  bool
 	}{
-		{name: "mutate at full AP", id: abilityMutate, ap: 3, maxAP: 3, want: true},
-		{name: "mutate below full AP", id: abilityMutate, ap: 2, maxAP: 3, want: false},
+		{name: "mutate affordable", id: abilityMutate, ap: 3, maxAP: 3, want: true},
+		{name: "mutate below max AP", id: abilityMutate, ap: 3, maxAP: 4, want: true},
+		{name: "mutate unaffordable", id: abilityMutate, ap: 2, maxAP: 3, want: false},
 		{name: "stomp affordable", id: abilityStomp, ap: 1, maxAP: 3, want: true},
 		{name: "stomp unaffordable", id: abilityStomp, ap: 0, maxAP: 3, want: false},
 		{name: "regenerate affordable", id: abilityRegenerate, ap: 3, maxAP: 3, want: true},

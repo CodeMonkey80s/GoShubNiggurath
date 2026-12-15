@@ -2,9 +2,14 @@ package game
 
 import (
 	"math"
+	"time"
 
 	"github.com/veandco/go-sdl2/sdl"
 )
+
+// deathScreenDelay is how long the corpse and any killing blow animation stay
+// visible before the death screen replaces the play scene.
+const deathScreenDelay = 500 * time.Millisecond
 
 // scene identifies which screen is currently active. The game starts on the
 // title screen, moves to the playing scene once the player presses space,
@@ -78,6 +83,8 @@ func abilityForKey(sym sdl.Keycode) (int, bool) {
 // without an implementation yet are ignored.
 func (g *Game) handleAbilityKey(id int) {
 	switch id {
+	case abilityMutate:
+		g.mutatePlayer()
 	case abilityStomp:
 		g.stompPlayer()
 	case abilityPrey:

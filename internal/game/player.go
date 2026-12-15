@@ -39,7 +39,7 @@ const (
 	// Starting vitals. Health and action points begin below their maximums so
 	// the HUD reads as partially drained from the first frame.
 	initialHP    = 3
-	initialMaxHP = 5
+	initialMaxHP = 3
 	initialAP    = 1
 	initialMaxAP = 3
 )
@@ -68,10 +68,9 @@ var abilityKeys = [abilityCount]rune{
 	abilityRegenerate: 'r',
 }
 
-// abilityCosts is the AP cost of each ability. Mutate (0) has no AP cost; it
-// is available only when AP is full, so its entry is zero here.
+// abilityCosts is the AP cost of each ability.
 var abilityCosts = [abilityCount]int{
-	abilityMutate:     0,
+	abilityMutate:     3,
 	abilityStomp:      1,
 	abilityPrey:       1,
 	abilityTeleport:   2,
@@ -300,6 +299,29 @@ func (g *Game) preyPlayer() {
 	}
 	g.player.AP -= cost
 	g.preyVision = true
+	g.advanceTurn()
+}
+
+// mutatePlayer activates the Mutate ability when the player has enough ability
+// points: it spends the ability's AP cost, raises maximum HP and maximum AP by
+// one each and consumes one turn. Input is ignored during a slide or bump.
+func (g *Game) mutatePlayer() {
+	if g.player.moving() || g.player.bumping || g.player.teleporting {
+		return
+	}
+	if !g.player.Abilities[abilityMutate] {
+		return
+	}
+	if !abilityAvailable(abilityMutate, g.player.AP, g.player.MaxAP) {
+		return
+	}
+	if !g.player.energy.spend() {
+		g.advanceTurn()
+		return
+	}
+	g.player.AP -= abilityCosts[abilityMutate]
+	g.player.MaxHP++
+	g.player.MaxAP++
 	g.advanceTurn()
 }
 

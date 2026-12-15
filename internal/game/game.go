@@ -58,13 +58,14 @@ type Game struct {
 	bloodSplash   []pos
 	bloodDisabled bool
 
-	scene       scene
-	preyVision  bool
-	overlayTint sdl.Color
-	titleTint   sdl.Color
-	deathTint   sdl.Color
-	winTint     sdl.Color
-	hudTint     sdl.Color
+	scene        scene
+	deathElapsed time.Duration
+	preyVision   bool
+	overlayTint  sdl.Color
+	titleTint    sdl.Color
+	deathTint    sdl.Color
+	winTint      sdl.Color
+	hudTint      sdl.Color
 
 	themeColors map[string]sdl.Color
 	tileColors  map[string]sdl.Color
@@ -432,6 +433,9 @@ func (g *Game) run() error {
 // damage numbers) by dt.
 func (g *Game) update(dt time.Duration) {
 	g.animTime += dt
+	if g.scene == sceneDeath {
+		g.deathElapsed += dt
+	}
 	for _, m := range g.monsters {
 		m.update(dt)
 		if m.hitFor > 0 {
@@ -569,8 +573,10 @@ func (g *Game) render() error {
 			return err
 		}
 	case sceneDeath:
-		if err := g.drawDeathScreen(); err != nil {
-			return err
+		if g.deathElapsed >= deathScreenDelay {
+			if err := g.drawDeathScreen(); err != nil {
+				return err
+			}
 		}
 	case sceneWin:
 		if err := g.drawWinScreen(); err != nil {

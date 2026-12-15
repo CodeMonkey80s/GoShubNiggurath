@@ -143,6 +143,26 @@ func TestScenePlayingTeleportKeyTeleportsImmediately(t *testing.T) {
 	}
 }
 
+func TestScenePlayingMutateKeyActivatesAbility(t *testing.T) {
+	g := &Game{
+		scene: scenePlaying,
+		player: &Player{
+			X: 2, Y: 1, HP: 3, MaxHP: 3, AP: 3, MaxAP: 3,
+			Abilities: [abilityCount]bool{abilityMutate: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+
+	if g.handleKey(sdl.K_m) {
+		t.Fatal("m during play reported quit")
+	}
+	if g.player.MaxHP != 4 || g.player.MaxAP != 4 || g.player.AP != 0 || g.turn != 1 {
+		t.Fatalf("MaxHP = %d, MaxAP = %d, AP = %d, turn = %d; want 4, 4, 0, 1",
+			g.player.MaxHP, g.player.MaxAP, g.player.AP, g.turn)
+	}
+}
+
 func TestScenePlayingEscapeGoesToDeath(t *testing.T) {
 	g := &Game{scene: scenePlaying}
 
@@ -172,6 +192,31 @@ func TestScenePlayingEscapeLeavesCorpse(t *testing.T) {
 	}
 }
 
+func TestKillPlayerDelaysDeathScreen(t *testing.T) {
+	g := &Game{
+		scene:  scenePlaying,
+		player: &Player{X: 2, Y: 1, HP: 1, Glyph: '@', animating: true},
+	}
+
+	g.killPlayer()
+	if g.scene != sceneDeath {
+		t.Fatalf("scene = %v, want death", g.scene)
+	}
+	if g.deathElapsed >= deathScreenDelay {
+		t.Fatalf("death screen visible immediately: elapsed = %v, delay = %v", g.deathElapsed, deathScreenDelay)
+	}
+
+	g.update(deathScreenDelay / 2)
+	if g.deathElapsed >= deathScreenDelay {
+		t.Fatalf("death screen visible halfway through delay: elapsed = %v, delay = %v", g.deathElapsed, deathScreenDelay)
+	}
+
+	g.update(deathScreenDelay / 2)
+	if g.deathElapsed < deathScreenDelay {
+		t.Fatalf("death screen still hidden after delay: elapsed = %v, delay = %v", g.deathElapsed, deathScreenDelay)
+	}
+}
+
 func TestAbilityForKeyMatchesHudKeys(t *testing.T) {
 	for id, key := range abilityKeys {
 		got, ok := abilityForKey(sdl.Keycode(key))
@@ -187,7 +232,6 @@ func TestAbilityForKeyMatchesHudKeys(t *testing.T) {
 func TestScenePlayingUnimplementedAbilityKeysAreIgnored(t *testing.T) {
 	g := &Game{scene: scenePlaying}
 	for _, key := range []rune{
-		abilityKeys[abilityMutate],
 		abilityKeys[abilityBleat],
 		abilityKeys[abilityFrenzy],
 	} {

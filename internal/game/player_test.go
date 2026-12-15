@@ -77,8 +77,8 @@ func TestNewPlayerInitialVitals(t *testing.T) {
 		t.Fatalf("NewPlayer: %v", err)
 	}
 
-	if p.HP != 3 || p.MaxHP != 5 {
-		t.Errorf("health = %d/%d, want 3/5", p.HP, p.MaxHP)
+	if p.HP != 3 || p.MaxHP != 3 {
+		t.Errorf("health = %d/%d, want 3/3", p.HP, p.MaxHP)
 	}
 	if p.AP != 1 || p.MaxAP != 3 {
 		t.Errorf("action points = %d/%d, want 1/3", p.AP, p.MaxAP)
@@ -319,6 +319,56 @@ func TestRegeneratePlayerRequiresEnabledAbility(t *testing.T) {
 	if g.player.HP != 1 || g.player.AP != 3 || g.turn != 0 {
 		t.Fatalf("disabled ability activated: HP=%d AP=%d turn=%d",
 			g.player.HP, g.player.AP, g.turn)
+	}
+}
+
+func TestMutatePlayerRaisesMaxHPAndAPAndConsumesCostAndTurn(t *testing.T) {
+	g := &Game{
+		player: &Player{
+			X: 2, Y: 1, HP: 3, MaxHP: 3, AP: 3, MaxAP: 3,
+			Abilities: [abilityCount]bool{abilityMutate: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+
+	g.mutatePlayer()
+	if g.player.MaxHP != 4 || g.player.MaxAP != 4 {
+		t.Fatalf("max vitals = %d/%d, want 4/4", g.player.MaxHP, g.player.MaxAP)
+	}
+	if g.player.HP != 3 || g.player.AP != 0 {
+		t.Fatalf("current vitals = %d/%d, want 3/0", g.player.HP, g.player.AP)
+	}
+	if g.turn != 1 {
+		t.Fatalf("turn = %d, want 1", g.turn)
+	}
+	if g.player.energy.amount != energyPerAction {
+		t.Fatalf("energy = %d, want %d", g.player.energy.amount, energyPerAction)
+	}
+}
+
+func TestMutatePlayerRequiresCostAndEnabledAbility(t *testing.T) {
+	g := &Game{
+		player: &Player{
+			X: 2, Y: 1, HP: 3, MaxHP: 3, AP: 2, MaxAP: 3,
+			Abilities: [abilityCount]bool{abilityMutate: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+
+	g.mutatePlayer()
+	if g.player.MaxHP != 3 || g.player.MaxAP != 3 || g.player.AP != 2 || g.turn != 0 {
+		t.Fatalf("mutated without enough AP: maxHP=%d maxAP=%d AP=%d turn=%d",
+			g.player.MaxHP, g.player.MaxAP, g.player.AP, g.turn)
+	}
+
+	g.player.AP = 3
+	g.player.Abilities[abilityMutate] = false
+	g.mutatePlayer()
+	if g.player.MaxHP != 3 || g.player.MaxAP != 3 || g.player.AP != 3 || g.turn != 0 {
+		t.Fatalf("disabled mutate changed state: maxHP=%d maxAP=%d AP=%d turn=%d",
+			g.player.MaxHP, g.player.MaxAP, g.player.AP, g.turn)
 	}
 }
 

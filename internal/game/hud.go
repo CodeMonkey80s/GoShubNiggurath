@@ -108,11 +108,8 @@ func abilityGlyph(id int, keys bool) rune {
 }
 
 // abilityAvailable reports whether an ability is usable at the given action
-// points. Mutate unlocks only at full AP; every other ability costs AP.
-func abilityAvailable(id, ap, maxAP int) bool {
-	if id == abilityMutate {
-		return ap == maxAP
-	}
+// points.
+func abilityAvailable(id, ap, _ int) bool {
 	if id < 0 || id >= abilityCount {
 		return false
 	}
