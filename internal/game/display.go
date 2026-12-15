@@ -116,10 +116,7 @@ func (d *display) init(cfg *config.Config, logger *slog.Logger) error {
 func computeScale(cfg *config.Config) int32 {
 	scaleX := cfg.ResolutionWidth / (viewportCols * glyphWidth)
 	scaleY := cfg.ResolutionHeight / (viewportRows * glyphHeight)
-	scale := min(scaleY, scaleX)
-	if scale < 1 {
-		scale = 1
-	}
+	scale := max(min(scaleY, scaleX), 1)
 	return scale
 }
 

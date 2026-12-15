@@ -187,10 +187,7 @@ func (o typingOverlay) tintAlpha(elapsed time.Duration, target uint8) uint8 {
 	if fadeElapsed >= o.tintFadeDuration {
 		return target
 	}
-	step := int(fadeElapsed * time.Duration(o.tintFadeSteps) / o.tintFadeDuration)
-	if step < 0 {
-		step = 0
-	}
+	step := max(int(fadeElapsed*time.Duration(o.tintFadeSteps)/o.tintFadeDuration), 0)
 	if step > o.tintFadeSteps {
 		step = o.tintFadeSteps
 	}
