@@ -74,18 +74,3 @@ func bloodSplashString(offsets []pos) string {
 	}
 	return b.String()
 }
-
-// apply copies the resolved settings onto g.
-func (s gameSettings) apply(g *Game) {
-	g.bloodBright = s.bloodBright
-	g.bloodDim = s.bloodDim
-	g.bloodDisabled = s.bloodDisabled
-	g.bloodSplash = s.bloodSplash
-	g.playerColor = s.playerColor
-	g.overlayTint = s.overlayTint
-	g.titleTint = s.titleTint
-	g.deathTint = s.deathTint
-	g.winTint = s.winTint
-	g.hudTint = s.hudTint
-	g.themeColors = s.themeColors
-}

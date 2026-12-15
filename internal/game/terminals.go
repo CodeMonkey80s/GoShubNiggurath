@@ -72,20 +72,6 @@ func buildTerminals(m *config.Map, tiles *config.TileSet) ([]*terminal, error) {
 	return terminals, nil
 }
 
-// tileAtMap returns the tile definition for the cell (x, y) of m and whether
-// the cell is inside the map.
-func tileAtMap(m *config.Map, tiles *config.TileSet, x, y int) (config.Tile, bool) {
-	if m == nil || tiles == nil {
-		return config.Tile{}, false
-	}
-	key, ok := m.RuneAt(x, y)
-	if !ok {
-		return config.Tile{}, false
-	}
-	tile, ok := tiles.LookupRune(key)
-	return tile, ok
-}
-
 // terminalAt returns the live terminal at (x, y), or nil.
 func (g *Game) terminalAt(x, y int) *terminal {
 	for _, t := range g.terminals {
@@ -138,18 +124,4 @@ func (g *Game) setTileKey(x, y int, key string) {
 	}
 	row[x] = keyRunes[0]
 	g.gameMap.Grid[y] = string(row)
-}
-
-// gridCells calls fn for every cell of m with its coordinates and glyph rune.
-func gridCells(m *config.Map, fn func(x, y int, key rune)) {
-	if m == nil {
-		return
-	}
-	for y, line := range m.Grid {
-		x := 0
-		for _, key := range line {
-			fn(x, y, key)
-			x++
-		}
-	}
 }

@@ -381,8 +381,10 @@ func TestConsumePlayerConsumesCorpseAndGrantsAbilityPoint(t *testing.T) {
 			speed: moveDuration, bumpSpeed: bumpDuration,
 			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
 		},
-		corpses:     map[pos]bool{{x: 2, y: 1}: true},
-		themeColors: map[string]sdl.Color{themeAbility: colorBrightAbility},
+		corpses: map[pos]bool{{x: 2, y: 1}: true},
+		gameSettings: gameSettings{
+			themeColors: map[string]sdl.Color{themeAbility: colorBrightAbility},
+		},
 	}
 
 	g.consumePlayer()

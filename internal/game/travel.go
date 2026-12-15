@@ -116,6 +116,13 @@ func (g *Game) travelForward(target string) error {
 		return err
 	}
 
+	g.enterMap(nextMap, podSystem, terminals, spawnX, spawnY)
+	return nil
+}
+
+// enterMap swaps in a newly loaded map and resets all per-map world state,
+// placing the player at the map's spawn cell.
+func (g *Game) enterMap(nextMap *config.Map, podSystem *podSystem, terminals []*terminal, spawnX, spawnY int) {
 	g.gameMap = nextMap
 	g.podSystem = podSystem
 	g.terminals = terminals
@@ -134,7 +141,6 @@ func (g *Game) travelForward(target string) error {
 	g.visit(spawnX, spawnY)
 
 	g.loggerOrDefault().Info("loaded map", "map", nextMap.Name, "path", nextMap.Path)
-	return nil
 }
 
 // loadNextMap resolves a destination name relative to the current map file,

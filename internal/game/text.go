@@ -94,32 +94,35 @@ func parseRichText(text string, defaultColor sdl.Color, resolve func(string) (sd
 		buf = nil
 	}
 
-	runes := []rune(text)
-	for i := 0; i < len(runes); i++ {
-		switch runes[i] {
+	for i := 0; i < len(text); {
+		r, size := utf8.DecodeRuneInString(text[i:])
+		switch r {
 		case '{':
 			end := -1
-			for j := i + 1; j < len(runes); j++ {
-				if runes[j] == '}' {
+			for j := i + 1; j < len(text); j++ {
+				if text[j] == '}' {
 					end = j
 					break
 				}
 			}
 			if end < 0 {
 				buf = append(buf, '{')
+				i += size
 				continue
 			}
 			flush()
-			if c, ok := resolve(string(runes[i+1 : end])); ok {
+			if c, ok := resolve(text[i+1 : end]); ok {
 				current = c
 			} else {
 				current = defaultColor
 			}
-			i = end
+			i = end + 1
 		case '}':
 			buf = append(buf, '}')
+			i += size
 		default:
-			buf = append(buf, runes[i])
+			buf = append(buf, r)
+			i += size
 		}
 	}
 	flush()

@@ -59,17 +59,13 @@ const (
 	abilityCount
 )
 
-// abilityDef describes one ability's keybinding, AP cost and activation.
-// Abilities with a nil activate are either not implemented yet or, like
-// Bleat, activated by a modified direction key instead of directly.
+// abilityDef describes one ability's keybinding and AP cost.
 type abilityDef struct {
-	key      rune
-	cost     int
-	activate func(*Game)
+	key  rune
+	cost int
 }
 
-// abilityDefs is the single source of truth for ability keys, costs and
-// activation handlers.
+// abilityDefs is the single source of truth for ability keys and costs.
 var abilityDefs = [abilityCount]abilityDef{
 	abilityMutate:     {key: 'm', cost: 3},
 	abilityStomp:      {key: 's', cost: 1},
@@ -80,14 +76,17 @@ var abilityDefs = [abilityCount]abilityDef{
 	abilityRegenerate: {key: 'r', cost: 1},
 }
 
-func init() {
-	// Activations are assigned in init to avoid an initialization cycle with
-	// abilityCosts, which the activation handlers read.
-	abilityDefs[abilityMutate].activate = (*Game).mutatePlayer
-	abilityDefs[abilityStomp].activate = (*Game).stompPlayer
-	abilityDefs[abilityPrey].activate = (*Game).preyPlayer
-	abilityDefs[abilityTeleport].activate = (*Game).teleportPlayer
-	abilityDefs[abilityRegenerate].activate = (*Game).regeneratePlayer
+// abilityActivations maps each ability to its activation handler. Abilities
+// with a nil handler are either not implemented yet or, like Bleat, activated
+// by a modified direction key instead of directly. Keeping the handlers in a
+// separate table avoids an initialization cycle with abilityCosts, which the
+// handlers read.
+var abilityActivations = [abilityCount]func(*Game){
+	abilityMutate:     (*Game).mutatePlayer,
+	abilityStomp:      (*Game).stompPlayer,
+	abilityPrey:       (*Game).preyPlayer,
+	abilityTeleport:   (*Game).teleportPlayer,
+	abilityRegenerate: (*Game).regeneratePlayer,
 }
 
 // abilityKeys is the key assigned to each ability, matching the keybindings

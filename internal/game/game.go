@@ -53,11 +53,7 @@ type Game struct {
 	visited map[pos]bool
 
 	display
-	playerColor   sdl.Color
-	bloodBright   sdl.Color
-	bloodDim      sdl.Color
-	bloodSplash   []pos
-	bloodDisabled bool
+	gameSettings
 
 	scene        scene
 	version      string
@@ -70,14 +66,8 @@ type Game struct {
 	travelTarget      string
 	travelFadeElapsed time.Duration
 	preyVision        bool
-	overlayTint       sdl.Color
-	titleTint         sdl.Color
-	deathTint         sdl.Color
-	winTint           sdl.Color
-	hudTint           sdl.Color
 
-	themeColors map[string]sdl.Color
-	tileColors  map[string]sdl.Color
+	tileColors map[string]sdl.Color
 
 	// animTime accumulates frame time for looping status animations such as
 	// the stunned indicator's bob.
@@ -219,25 +209,25 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 	}
 
 	g := &Game{
-		logger:      logger,
-		cfg:         cfg,
-		tiles:       tiles,
-		gameMap:     gameMap,
-		monsterDefs: monsterDefs,
-		podSystem:   podSystem,
-		terminals:   terminals,
-		player:      player,
-		seed:        seed,
-		rng:         rng,
-		monsterPos:  make(map[pos]*monster),
-		bloody:      make(map[pos]bool),
-		corpses:     make(map[pos]bool),
-		visited:     make(map[pos]bool),
-		scene:       sceneTitle,
-		version:     latestVersion(logger),
+		logger:       logger,
+		cfg:          cfg,
+		tiles:        tiles,
+		gameMap:      gameMap,
+		monsterDefs:  monsterDefs,
+		podSystem:    podSystem,
+		terminals:    terminals,
+		player:       player,
+		seed:         seed,
+		rng:          rng,
+		monsterPos:   make(map[pos]*monster),
+		bloody:       make(map[pos]bool),
+		corpses:      make(map[pos]bool),
+		visited:      make(map[pos]bool),
+		gameSettings: settings,
+		scene:        sceneTitle,
+		version:      latestVersion(logger),
 	}
 	g.visit(player.X, player.Y)
-	settings.apply(g)
 
 	if err := g.init(cfg, logger); err != nil {
 		return nil, err

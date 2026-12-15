@@ -34,11 +34,6 @@ var (
 	colorConfuse = sdl.Color{R: 255, G: 191, B: 71, A: 255}
 )
 
-// pos identifies a map cell.
-type pos struct {
-	x, y int
-}
-
 // monster is a live monster occupying a map cell.
 type monster struct {
 	def config.Monster

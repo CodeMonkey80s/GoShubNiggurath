@@ -31,9 +31,9 @@ func colorOption(logger *slog.Logger, setting, value string, fallback sdl.Color)
 	return c
 }
 
-// parseHexColorRGBA converts a "#rgb", "#rgba", "#rrggbb" or "#rrggbbaa"
-// string, or a CSS/X11 color name such as "red", into an sdl.Color. When no
-// alpha is given it is opaque.
+// parseHexColorRGBA converts a "#rrggbb" or "#rrggbbaa" string (the leading
+// '#' is optional), or a CSS/X11 color name such as "red", into an sdl.Color.
+// When no alpha is given it is opaque.
 func parseHexColorRGBA(s string) (sdl.Color, error) {
 	trimmed := strings.TrimSpace(s)
 	if c, ok := namedColors[strings.ToLower(trimmed)]; ok {
@@ -50,6 +50,6 @@ func parseHexColorRGBA(s string) (sdl.Color, error) {
 	case 4:
 		return sdl.Color{R: b[0], G: b[1], B: b[2], A: b[3]}, nil
 	default:
-		return sdl.Color{}, fmt.Errorf("invalid color %q: want #rgb, #rgba, #rrggbb, #rrggbbaa, or a color name", s)
+		return sdl.Color{}, fmt.Errorf("invalid color %q: want #rrggbb, #rrggbbaa, or a color name", s)
 	}
 }

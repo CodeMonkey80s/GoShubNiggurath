@@ -184,7 +184,7 @@ func (g *Game) handleAbilityKey(id int) {
 	if id < 0 || id >= abilityCount {
 		return
 	}
-	if activate := abilityDefs[id].activate; activate != nil {
+	if activate := abilityActivations[id]; activate != nil {
 		activate(g)
 	}
 }

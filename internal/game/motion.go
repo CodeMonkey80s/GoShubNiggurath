@@ -101,83 +101,30 @@ func (s *spriteMotion) resetAt(x, y int) {
 	s.teleporting = false
 }
 
-// motionPose is the shared snapshot used to compute the rendered position and
-// opacity of a player or monster sprite.
-type motionPose struct {
-	fromX, fromY int
-	x, y         int
-
-	elapsed   time.Duration
-	speed     time.Duration
-	animating bool
-
-	bumpDX, bumpDY int
-	bumpElapsed    time.Duration
-	bumpSpeed      time.Duration
-	bumping        bool
-
-	teleporting                  bool
-	teleportFromX, teleportFromY int
-	teleportElapsed              time.Duration
-}
-
-// poseAt snapshots the sprite's animation state for shared motion math.
-func (s *spriteMotion) poseAt(x, y int) motionPose {
-	return motionPose{
-		fromX: s.fromX, fromY: s.fromY, x: x, y: y,
-		elapsed: s.elapsed, speed: s.speed, animating: s.animating,
-		bumpDX: s.bumpDX, bumpDY: s.bumpDY,
-		bumpElapsed: s.bumpElapsed, bumpSpeed: s.bumpSpeed, bumping: s.bumping,
-		teleporting:     s.teleporting,
-		teleportFromX:   s.teleportFromX,
-		teleportFromY:   s.teleportFromY,
-		teleportElapsed: s.teleportElapsed,
-	}
-}
-
 // renderPositionAt returns the sprite's position in tile space. It is
 // interpolated between the origin and destination tiles during a slide and
 // pushed toward the obstacle during a wall bump; otherwise it rests on the
 // logical tile.
 func (s *spriteMotion) renderPositionAt(x, y int) (float64, float64) {
-	return s.poseAt(x, y).renderPosition()
-}
-
-// renderPosition returns the sprite's interpolated position in tile space.
-func (p motionPose) renderPosition() (float64, float64) {
-	if p.teleporting {
-		if p.teleportElapsed < teleportFadeDuration {
-			return float64(p.teleportFromX), float64(p.teleportFromY)
+	if s.teleporting {
+		if s.teleportElapsed < teleportFadeDuration {
+			return float64(s.teleportFromX), float64(s.teleportFromY)
 		}
-		return float64(p.x), float64(p.y)
+		return float64(x), float64(y)
 	}
 
-	if p.animating {
-		t := clamp01(float64(p.elapsed) / float64(p.speed))
-		return lerp(float64(p.fromX), float64(p.x), t),
-			lerp(float64(p.fromY), float64(p.y), t)
+	if s.animating {
+		t := clamp01(float64(s.elapsed) / float64(s.speed))
+		return lerp(float64(s.fromX), float64(x), t),
+			lerp(float64(s.fromY), float64(y), t)
 	}
 
-	if off := bumpDisplacement(p.bumping, p.bumpElapsed, p.bumpSpeed); off != 0 {
-		return float64(p.x) + float64(p.bumpDX)*off,
-			float64(p.y) + float64(p.bumpDY)*off
+	if off := s.bumpOffset(); off != 0 {
+		return float64(x) + float64(s.bumpDX)*off,
+			float64(y) + float64(s.bumpDY)*off
 	}
 
-	return float64(p.x), float64(p.y)
-}
-
-// renderAlpha returns the sprite's opacity, fading out at the origin then back
-// in at the destination while teleporting.
-func (p motionPose) renderAlpha() uint8 {
-	if !p.teleporting {
-		return 255
-	}
-	if p.teleportElapsed < teleportFadeDuration {
-		t := clamp01(float64(p.teleportElapsed) / float64(teleportFadeDuration))
-		return uint8(math.Round(255 * (1 - t)))
-	}
-	t := clamp01(float64(p.teleportElapsed-teleportFadeDuration) / float64(teleportFadeDuration))
-	return uint8(math.Round(255 * t))
+	return float64(x), float64(y)
 }
 
 // renderAlpha returns the sprite's glyph opacity. It fades out at the origin
@@ -186,7 +133,12 @@ func (s *spriteMotion) renderAlpha() uint8 {
 	if !s.teleporting {
 		return 255
 	}
-	return s.poseAt(0, 0).renderAlpha()
+	if s.teleportElapsed < teleportFadeDuration {
+		t := clamp01(float64(s.teleportElapsed) / float64(teleportFadeDuration))
+		return uint8(math.Round(255 * (1 - t)))
+	}
+	t := clamp01(float64(s.teleportElapsed-teleportFadeDuration) / float64(teleportFadeDuration))
+	return uint8(math.Round(255 * t))
 }
 
 // bumpOffset returns how far, in tile fractions, the sprite is displaced for

@@ -26,7 +26,7 @@ func (d *display) init(cfg *config.Config, logger *slog.Logger) error {
 		return fmt.Errorf("initializing SDL: %w", err)
 	}
 
-	// Smooth the integer/fractional upscale of the logical surface.
+	// Keep the integer/fractional upscale of the logical surface crisp.
 	sdl.SetHint(sdl.HINT_RENDER_SCALE_QUALITY, "nearest")
 
 	windowFlags := uint32(sdl.WINDOW_SHOWN)

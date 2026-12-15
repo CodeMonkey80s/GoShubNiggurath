@@ -216,10 +216,3 @@ func (g *Game) hasLineOfSight(x0, y0, x1, y1 int) bool {
 	}
 	return true
 }
-
-func abs(n int) int {
-	if n < 0 {
-		return -n
-	}
-	return n
-}
