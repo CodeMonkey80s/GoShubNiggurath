@@ -133,25 +133,58 @@ func (g *Game) resolveTextColor(name string) (sdl.Color, bool) {
 	return c, ok
 }
 
-// drawRichText renders a formatted string (see parseRichText) centered
-// horizontally on the vertically centered row.
-func (g *Game) drawRichText(text string) error {
-	segments := parseRichText(text, g.themeColors[themePrimary], g.resolveTextColor)
-
-	width := 0
-	for _, s := range segments {
-		width += utf8.RuneCountInString(s.text)
-	}
-
-	return g.drawRichTextSegments(segments, width)
-}
-
 // drawRichTextFixedWidth renders a formatted string using width cells as the
 // centering width. This keeps partially typed text anchored where the final
 // text will sit instead of shifting as characters are added.
 func (g *Game) drawRichTextFixedWidth(text string, width int) error {
 	segments := parseRichText(text, g.themeColors[themePrimary], g.resolveTextColor)
 	return g.drawRichTextSegments(segments, width)
+}
+
+// drawRichTextRow renders a formatted string starting at column x on the given
+// tile row.
+func (g *Game) drawRichTextRow(text string, x, row float64) error {
+	segments := parseRichText(text, g.themeColors[themePrimary], g.resolveTextColor)
+	for _, s := range segments {
+		if err := g.drawTextRow(s.text, x, row, s.color); err != nil {
+			return err
+		}
+		x += float64(utf8.RuneCountInString(s.text))
+	}
+	return nil
+}
+
+// drawRichTextBlock renders multiple rich-text lines as one centered block.
+// Lines share a common left edge and are laid out using the widest line, so
+// internal ASCII-art alignment is preserved across rows.
+func (g *Game) drawRichTextBlock(lines []string) error {
+	segmentsByLine := make([][]richTextSegment, len(lines))
+	maxWidth := 0
+
+	for i, line := range lines {
+		segments := parseRichText(line, g.themeColors[themePrimary], g.resolveTextColor)
+		segmentsByLine[i] = segments
+		lineWidth := 0
+		for _, s := range segments {
+			lineWidth += utf8.RuneCountInString(s.text)
+		}
+		if lineWidth > maxWidth {
+			maxWidth = lineWidth
+		}
+	}
+
+	startX := float64(viewportCols-maxWidth) / 2
+	startRow := float64(viewportRows-len(lines)) / 2
+	for i, segments := range segmentsByLine {
+		x := startX
+		for _, s := range segments {
+			if err := g.drawTextRow(s.text, x, startRow+float64(i), s.color); err != nil {
+				return err
+			}
+			x += float64(utf8.RuneCountInString(s.text))
+		}
+	}
+	return nil
 }
 
 // drawRichTextSegments renders pre-parsed rich-text segments centered using

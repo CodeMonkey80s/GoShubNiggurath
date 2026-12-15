@@ -15,7 +15,7 @@ bg = "#111111"
 
 [tile."Y"]
 id = "terminal_enabled"
-glyph = "¥"
+glyph = "τ"
 name = "terminal"
 is_walkable = false
 is_transparent = true

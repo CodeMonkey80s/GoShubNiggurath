@@ -20,6 +20,9 @@ var (
 	colorYellow = sdl.Color{R: 255, G: 255, B: 0, A: 255}
 )
 
+// maxGameSeed masks the seed to 24 bits so it renders as six hex characters.
+const maxGameSeed = 0xFFFFFF
+
 // Game owns the SDL resources and drives the main loop.
 type Game struct {
 	logger *slog.Logger
@@ -34,6 +37,7 @@ type Game struct {
 
 	// World state.
 	turn        int
+	seed        int64
 	rng         *rand.Rand
 	monsters    []*monster
 	monsterPos  map[pos]*monster
@@ -59,6 +63,7 @@ type Game struct {
 	bloodDisabled bool
 
 	scene        scene
+	version      string
 	deathElapsed time.Duration
 	winElapsed   time.Duration
 	preyVision   bool
@@ -82,6 +87,11 @@ type Game struct {
 func Run(configPath string) error {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
+
+	// The 24-bit game seed is generated first so every dungeon-related system
+	// draws from the same deterministic source and it fits in six hex chars.
+	seed := time.Now().UnixNano() & maxGameSeed
+	logger.Info("game seed", "seed", seed)
 
 	cfg, err := config.Load(configPath)
 	if err != nil {
@@ -107,8 +117,7 @@ func Run(configPath string) error {
 		return err
 	}
 
-	// The player's name is generated once at game start from a random seed.
-	seed := time.Now().UnixNano()
+	// The player's name is generated once at game start from the game seed.
 	player, err := NewPlayer(gameMap, seed)
 	if err != nil {
 		return err
@@ -128,7 +137,7 @@ func Run(configPath string) error {
 		"map_size", fmt.Sprintf("%dx%d", mapWidth, len(gameMap.Grid)),
 	)
 
-	g, err := newGame(logger, cfg, tiles, gameMap, monsterDefs, player)
+	g, err := newGame(logger, cfg, tiles, gameMap, monsterDefs, player, seed)
 	if err != nil {
 		return err
 	}
@@ -196,8 +205,8 @@ func logConfig(logger *slog.Logger, cfg *config.Config) {
 	)
 }
 
-func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gameMap *config.Map, monsterDefs *config.MonsterSet, player *Player) (*Game, error) {
-	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
+func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gameMap *config.Map, monsterDefs *config.MonsterSet, player *Player, seed int64) (*Game, error) {
+	rng := rand.New(rand.NewSource(seed))
 
 	podSystem, err := newPodSystem(gameMap, monsterDefs, rng)
 	if err != nil {
@@ -225,12 +234,14 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		podSystem:   podSystem,
 		terminals:   terminals,
 		player:      player,
+		seed:        seed,
 		rng:         rng,
 		monsterPos:  make(map[pos]*monster),
 		bloody:      make(map[pos]bool),
 		corpses:     make(map[pos]bool),
 		visited:     make(map[pos]bool),
 		scene:       sceneTitle,
+		version:     latestVersion(logger),
 	}
 	g.visit(player.X, player.Y)
 	resolveSettings(cfg, logger).apply(g)

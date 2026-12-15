@@ -1,8 +1,10 @@
 package game
 
 import (
+	"fmt"
 	"math"
 	"time"
+	"unicode/utf8"
 
 	"github.com/veandco/go-sdl2/sdl"
 )
@@ -127,13 +129,48 @@ func (g *Game) handleAbilityKey(id int) {
 	}
 }
 
-// drawTitleScreen renders the title tint overlay and the colored title with
-// the player's generated name over the map beneath it.
+const titleYear = "2026"
+
+// titleLines builds the ASCII-art title block. The heavy box-drawing glyphs
+// from the design mockup are replaced with the light CP437 forms available in
+// the bitmap font. Rich text tags color the art and tagline with theme colors.
+func titleLines() []string {
+	return []string{
+		"{theme_primary} ┌┐┐   ┐   ┬┐•           ┐ ",
+		"{theme_primary} └┐├┐┐┌├┐──││┐┌┐┌┐┐┌┌┐┌┐┼├┐",
+		"{theme_primary} └┘┘└└┴└┘  ┘└└└┤└┤└┴┘ └┴└┘└",
+		"               ┘ ┘{theme_tetrary} microrogue",
+	}
+}
+
+// drawTitleScreen renders the title tint overlay, the colored title block and
+// the bottom footer (version, seed and year) over the map beneath it.
 func (g *Game) drawTitleScreen() error {
 	if err := g.drawSceneTint(g.titleTint); err != nil {
 		return err
 	}
-	return g.drawRichText("{theme_primary_shade}────────────────────[ {theme_primary}lab{theme_secondary}47{theme_primary_shade} ]────────────────────")
+	if err := g.drawRichTextBlock(titleLines()); err != nil {
+		return err
+	}
+	return g.drawTitleFooter()
+}
+
+// drawTitleFooter renders the version, six-character hexadecimal game seed and
+// year in sequence, centered on the bottom row.
+func (g *Game) drawTitleFooter() error {
+	version := g.version
+	if version == "" {
+		version = fallbackVersion
+	}
+
+	hexSeed := fmt.Sprintf("%06x", g.seed&maxGameSeed)
+	plain := version + "  " + hexSeed + "  " + titleYear
+	text := "{theme_primary_shade}" + version +
+		"{theme_primary_shade}  " + hexSeed +
+		"{theme_primary_shade}  " + titleYear
+
+	x := float64(viewportCols-utf8.RuneCountInString(plain)) / 2
+	return g.drawRichTextRow(text, x, float64(viewportRows-1))
 }
 
 // typingStart is when the typewriter text begins: right after the tint has
