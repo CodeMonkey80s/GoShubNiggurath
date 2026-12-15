@@ -95,6 +95,7 @@ func (g *Game) travelForward(target string) error {
 	if target == winDestination {
 		if g.player != nil {
 			g.player.stop()
+			g.player.hidden = true
 		}
 		g.winElapsed = 0
 		g.scene = sceneWin

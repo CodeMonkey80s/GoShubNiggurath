@@ -295,7 +295,7 @@ func (g *Game) run() error {
 				if e.Repeat != 0 {
 					continue
 				}
-				if g.handleKey(e.Keysym.Sym) {
+				if g.handleKeyMod(e.Keysym.Sym, sdl.Keymod(e.Keysym.Mod)) {
 					running = false
 				}
 			}
@@ -560,6 +560,9 @@ func (g *Game) drawTile(col, row int, key rune) error {
 func (g *Game) drawPlayer() error {
 	if g.player.dead {
 		return g.drawGlyph(g.player.X, g.player.Y, g.player.Glyph, g.bloodBrightColor(), g.corpseBackgroundColor(g.player.X, g.player.Y))
+	}
+	if g.player.hidden {
+		return nil
 	}
 
 	fx, fy := g.player.renderPosition()

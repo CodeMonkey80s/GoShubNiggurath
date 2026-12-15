@@ -60,7 +60,8 @@ const (
 )
 
 // abilityDef describes one ability's keybinding, AP cost and activation.
-// Abilities with a nil activate are not implemented yet.
+// Abilities with a nil activate are either not implemented yet or, like
+// Bleat, activated by a modified direction key instead of directly.
 type abilityDef struct {
 	key      rune
 	cost     int
@@ -86,7 +87,6 @@ func init() {
 	abilityDefs[abilityStomp].activate = (*Game).stompPlayer
 	abilityDefs[abilityPrey].activate = (*Game).preyPlayer
 	abilityDefs[abilityTeleport].activate = (*Game).teleportPlayer
-	abilityDefs[abilityBleat].activate = (*Game).bleatPlayer
 	abilityDefs[abilityRegenerate].activate = (*Game).regeneratePlayer
 }
 
@@ -144,6 +144,10 @@ type Player struct {
 	// becomes the corpse glyph and it is rendered in blood red behind the
 	// death screen tint.
 	dead bool
+
+	// hidden keeps the player invisible, e.g. after fading out to leave the
+	// dungeon on the final exit.
+	hidden bool
 }
 
 // colorHeal tints the player and the floating healed-HP number on Regenerate.
@@ -228,12 +232,22 @@ func (p *Player) renderPosition() (float64, float64) {
 	return p.renderPositionAt(p.X, p.Y)
 }
 
+// renderAlpha returns the player's glyph opacity, hiding the player entirely
+// once the exit fade has finished.
+func (p *Player) renderAlpha() uint8 {
+	if p.hidden {
+		return 0
+	}
+	return p.spriteMotion.renderAlpha()
+}
+
 // resetForMap anchors the player at (x, y) and clears transient per-map state.
 func (p *Player) resetForMap(x, y int) {
 	p.X, p.Y = x, y
 	p.resetAt(x, y)
 	p.healFor = 0
 	p.bloodiedUntil = 0
+	p.hidden = false
 }
 
 // tileAt returns the tile definition for the cell (x, y) and whether the cell
@@ -324,30 +338,28 @@ func (g *Game) stompPlayer() {
 	})
 }
 
-// bleatPlayer activates the Bleat ability when the player has enough ability
-// points: it spends the ability's AP cost, launches a visual beam in each
-// cardinal direction until it meets a non-walkable tile, confuses every
-// monster along the beams and consumes one turn. Input is ignored during a
-// slide or bump.
-func (g *Game) bleatPlayer() {
+// bleatPlayer activates the Bleat ability in direction dir when the player
+// has enough ability points: it spends the ability's AP cost, launches a
+// visual beam until it meets a non-walkable tile, confuses every monster
+// along the beam and consumes one turn. Input is ignored during a slide or
+// bump.
+func (g *Game) bleatPlayer(dir pos) {
 	g.activateAbility(abilityBleat, nil, func() {
 		from := pos{x: g.player.X, y: g.player.Y}
-		for _, d := range cardinalSteps {
-			endpoint := from
-			for {
-				next := pos{x: endpoint.x + d.x, y: endpoint.y + d.y}
-				tile, ok := g.tileAt(next.x, next.y)
-				if !ok || !tile.IsWalkable {
-					break
-				}
-				endpoint = next
-				if m := g.monsterAt(next.x, next.y); m != nil {
-					m.confuse()
-				}
+		endpoint := from
+		for {
+			next := pos{x: endpoint.x + dir.x, y: endpoint.y + dir.y}
+			tile, ok := g.tileAt(next.x, next.y)
+			if !ok || !tile.IsWalkable {
+				break
 			}
-			if endpoint != from {
-				g.beams = append(g.beams, newBeam(from, endpoint, colorConfuse))
+			endpoint = next
+			if m := g.monsterAt(next.x, next.y); m != nil {
+				m.confuse()
 			}
+		}
+		if endpoint != from {
+			g.beams = append(g.beams, newBeam(from, endpoint, colorConfuse))
 		}
 	})
 }

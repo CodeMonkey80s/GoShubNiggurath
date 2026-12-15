@@ -11,7 +11,7 @@ scanlines_vignette = true
 # Each screen can override the shared overlay_tint independently below; when
 # a per-screen setting is empty or invalid it falls back to overlay_tint.
 overlay_tint = "#111111F0"
-title_tint = "#000000F2"
+title_tint = "#240046F8"
 death_tint = "#551111F0"
 win_tint = "#111111F0"
 
@@ -31,10 +31,10 @@ map_path = "world/maps/01-Crew-Quarters.toml"
 # Rich-text theme colors, referenced by name in the title/death strings
 # ({theme_primary} ... {theme_primary_shade} ...).
 theme_primary 			= "#ffffff"  # white      - body text
-theme_primary_shade 	= "#222222"  # grey       - ":" separator
+theme_primary_shade 	= "#3c096c"  # grey       - ":" separator
 theme_secondary 		= "#ff3030"  # orange     - title accent
 theme_secondary_shade 	= "#440000"  # blood red  - death accent
-theme_tetrary 			= "#222222"  
+theme_tetrary 			= "#5a189a"  
 theme_tetrary_shade 	= "#111111"  
 
 # HUD. Health and action points are drawn as squares: the bright color fills

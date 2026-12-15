@@ -228,6 +228,13 @@ func TestSpaceOnFinalExitShowsWinScene(t *testing.T) {
 	if g.winElapsed != 0 {
 		t.Fatalf("win elapsed = %v, want 0", g.winElapsed)
 	}
+	if !g.player.hidden || g.player.renderAlpha() != 0 {
+		t.Fatalf("player visible on win screen: hidden=%v alpha=%d", g.player.hidden, g.player.renderAlpha())
+	}
+	g.player.update(travelHoldDuration)
+	if alpha := g.player.renderAlpha(); alpha != 0 {
+		t.Fatalf("player became visible on win screen: alpha=%d", alpha)
+	}
 }
 
 func TestExitTravelFadeIgnoresInputUntilTransition(t *testing.T) {

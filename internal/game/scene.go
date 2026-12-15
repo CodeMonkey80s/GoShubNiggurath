@@ -60,9 +60,15 @@ const (
 // defaultOverlayTint is used when a scene tint is not set: 70% black.
 var defaultOverlayTint = sdl.Color{R: 0, G: 0, B: 0, A: 179}
 
-// handleKey routes a key press based on the active scene and reports whether
-// the game should quit.
+// handleKey routes an unmodified key press based on the active scene and
+// reports whether the game should quit.
 func (g *Game) handleKey(sym sdl.Keycode) bool {
+	return g.handleKeyMod(sym, 0)
+}
+
+// handleKeyMod routes a key press with its modifier state based on the active
+// scene and reports whether the game should quit.
+func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 	switch g.scene {
 	case sceneTitle:
 		switch sym {
@@ -72,6 +78,12 @@ func (g *Game) handleKey(sym sdl.Keycode) bool {
 			return true
 		}
 	case scenePlaying:
+		if mod&sdl.KMOD_SHIFT != 0 {
+			if dir, ok := bleatDirectionForKey(sym); ok {
+				g.bleatPlayer(dir)
+				return false
+			}
+		}
 		switch sym {
 		case sdl.K_ESCAPE:
 			g.killPlayer()
@@ -99,6 +111,23 @@ func (g *Game) handleKey(sym sdl.Keycode) bool {
 		return true
 	}
 	return false
+}
+
+// bleatDirectionForKey maps the vim hjkl direction keys to the cardinal
+// direction of a Bleat beam: h is west, j is south, k is north and l is east.
+func bleatDirectionForKey(sym sdl.Keycode) (pos, bool) {
+	switch sym {
+	case sdl.K_h:
+		return pos{x: -1, y: 0}, true
+	case sdl.K_j:
+		return pos{x: 0, y: 1}, true
+	case sdl.K_k:
+		return pos{x: 0, y: -1}, true
+	case sdl.K_l:
+		return pos{x: 1, y: 0}, true
+	default:
+		return pos{}, false
+	}
 }
 
 // abilityForKey maps a key press to the ability it activates using the same

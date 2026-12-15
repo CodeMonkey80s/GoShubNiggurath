@@ -58,7 +58,7 @@ func newBleatTestGame(t *testing.T, grid []string, px, py int) (*Game, *Player) 
 	return g, player
 }
 
-func TestBleatKeyConfusesEnemiesAlongCardinalBeamsAndSpendsAP(t *testing.T) {
+func TestBleatShiftDirectionConfusesEnemiesAlongBeamAndSpendsAP(t *testing.T) {
 	grid := []string{
 		"#########",
 		"#.......#",
@@ -70,62 +70,84 @@ func TestBleatKeyConfusesEnemiesAlongCardinalBeamsAndSpendsAP(t *testing.T) {
 		"#.......#",
 		"#########",
 	}
-	g, player := newBleatTestGame(t, grid, 4, 4)
-	def := config.Monster{Glyph: "B", HP: 3, Speed: 0}
-	northNear := g.spawnMonster(def, 4, 3)
-	northFar := g.spawnMonster(def, 4, 1)
-	south := g.spawnMonster(def, 4, 6)
-	westNear := g.spawnMonster(def, 2, 4)
-	westFar := g.spawnMonster(def, 1, 4)
-	east := g.spawnMonster(def, 6, 4)
-	diagonal := g.spawnMonster(def, 3, 3)
-	northNear.pursuing = true
-	northNear.hasTarget = true
+	tests := []struct {
+		name    string
+		key     sdl.Keycode
+		dir     pos
+		perpHit pos
+	}{
+		{name: "shift+h west", key: sdl.K_h, dir: pos{x: -1, y: 0}, perpHit: pos{x: 4, y: 3}},
+		{name: "shift+j south", key: sdl.K_j, dir: pos{x: 0, y: 1}, perpHit: pos{x: 5, y: 4}},
+		{name: "shift+k north", key: sdl.K_k, dir: pos{x: 0, y: -1}, perpHit: pos{x: 5, y: 4}},
+		{name: "shift+l east", key: sdl.K_l, dir: pos{x: 1, y: 0}, perpHit: pos{x: 4, y: 5}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			g, player := newBleatTestGame(t, grid, 4, 4)
+			def := config.Monster{Glyph: "B", HP: 3, Speed: 0}
+			near := g.spawnMonster(def, 4+tc.dir.x, 4+tc.dir.y)
+			far := g.spawnMonster(def, 4+2*tc.dir.x, 4+2*tc.dir.y)
+			perpendicular := g.spawnMonster(def, tc.perpHit.x, tc.perpHit.y)
+			near.pursuing = true
+			near.hasTarget = true
+
+			if g.handleKeyMod(tc.key, sdl.KMOD_SHIFT) {
+				t.Fatal("bleat key reported quit")
+			}
+
+			if player.AP != 2 || g.turn != 1 {
+				t.Fatalf("AP = %d, turn = %d; want 2, 1", player.AP, g.turn)
+			}
+			if player.X != 4 || player.Y != 4 {
+				t.Fatalf("player moved to (%d, %d), want (4, 4)", player.X, player.Y)
+			}
+			for _, m := range []*monster{near, far} {
+				if !m.confused() {
+					t.Errorf("monster at (%d, %d) is not confused", m.x, m.y)
+				}
+				if m.confusedTurns != bleatConfuseTurns-1 {
+					t.Errorf("monster at (%d, %d) confusedTurns = %d, want %d",
+						m.x, m.y, m.confusedTurns, bleatConfuseTurns-1)
+				}
+			}
+			if near.pursuing || near.hasTarget {
+				t.Fatal("confusion did not clear the monster's pursuit state")
+			}
+			if perpendicular.confused() {
+				t.Fatal("bleat confused a monster outside the requested beam")
+			}
+
+			if len(g.beams) != 1 {
+				t.Fatalf("beams = %d, want 1", len(g.beams))
+			}
+			b := g.beams[0]
+			if b.fromX != 4 || b.fromY != 4 {
+				t.Errorf("beam starts at (%d, %d), want (4, 4)", b.fromX, b.fromY)
+			}
+			to := pos{x: 4 + 3*tc.dir.x, y: 4 + 3*tc.dir.y}
+			if b.toX != to.x || b.toY != to.y {
+				t.Errorf("beam ends at (%d, %d), want (%d, %d)", b.toX, b.toY, to.x, to.y)
+			}
+		})
+	}
+}
+
+func TestBleatNormalKeyIsHudIndicatorOnly(t *testing.T) {
+	grid := []string{
+		"#####",
+		"#.@.#",
+		"#####",
+	}
+	g, player := newBleatTestGame(t, grid, 2, 1)
+	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 3, Speed: 0}, 1, 1)
 
 	if g.handleKey(sdl.Keycode(abilityKeys[abilityBleat])) {
-		t.Fatal("bleat key reported quit")
+		t.Fatal("b reported quit")
 	}
-
-	if player.AP != 2 || g.turn != 1 {
-		t.Fatalf("AP = %d, turn = %d; want 2, 1", player.AP, g.turn)
-	}
-	for _, m := range []*monster{northNear, northFar, south, westNear, westFar, east} {
-		if !m.confused() {
-			t.Errorf("monster at (%d, %d) is not confused", m.x, m.y)
-		}
-		if m.confusedTurns != bleatConfuseTurns-1 {
-			t.Errorf("monster at (%d, %d) confusedTurns = %d, want %d",
-				m.x, m.y, m.confusedTurns, bleatConfuseTurns-1)
-		}
-	}
-	if northNear.pursuing || northNear.hasTarget {
-		t.Fatal("confusion did not clear the monster's pursuit state")
-	}
-	if diagonal.confused() {
-		t.Fatal("bleat confused a monster outside its cardinal beams")
-	}
-
-	if len(g.beams) != 4 {
-		t.Fatalf("beams = %d, want 4", len(g.beams))
-	}
-	wantEndpoints := map[pos]bool{
-		{x: 4, y: 1}: true,
-		{x: 4, y: 7}: true,
-		{x: 1, y: 4}: true,
-		{x: 7, y: 4}: true,
-	}
-	for _, b := range g.beams {
-		if b.fromX != 4 || b.fromY != 4 {
-			t.Errorf("beam starts at (%d, %d), want (4, 4)", b.fromX, b.fromY)
-		}
-		end := pos{x: b.toX, y: b.toY}
-		if !wantEndpoints[end] {
-			t.Errorf("unexpected beam endpoint %+v", end)
-		}
-		delete(wantEndpoints, end)
-	}
-	if len(wantEndpoints) != 0 {
-		t.Errorf("missing beam endpoints: %v", wantEndpoints)
+	if player.AP != 3 || g.turn != 0 || len(g.beams) != 0 || m.confused() {
+		t.Fatalf("normal b activated bleat: AP=%d turn=%d beams=%d confused=%v",
+			player.AP, g.turn, len(g.beams), m.confused())
 	}
 }
 
@@ -144,7 +166,7 @@ func TestBleatStopsOnNonWalkableTransparentTile(t *testing.T) {
 	before := g.spawnMonster(def, 3, 2)
 	after := g.spawnMonster(def, 3, 0)
 
-	g.bleatPlayer()
+	g.handleKeyMod(sdl.K_k, sdl.KMOD_SHIFT)
 
 	if !before.confused() {
 		t.Fatal("monster before the non-walkable tile was not confused")
@@ -152,18 +174,12 @@ func TestBleatStopsOnNonWalkableTransparentTile(t *testing.T) {
 	if after.confused() {
 		t.Fatal("beam passed through a non-walkable tile and confused a monster beyond it")
 	}
-	if len(g.beams) != 4 {
-		t.Fatalf("beams = %d, want 4", len(g.beams))
+	if len(g.beams) != 1 {
+		t.Fatalf("beams = %d, want 1", len(g.beams))
 	}
-	for _, b := range g.beams {
-		if b.toX == 3 && b.toY < 3 {
-			if b.toX != 3 || b.toY != 2 {
-				t.Fatalf("north beam ends at (%d, %d), want (3, 2)", b.toX, b.toY)
-			}
-			return
-		}
+	if b := g.beams[0]; b.toX != 3 || b.toY != 2 {
+		t.Fatalf("north beam ends at (%d, %d), want (3, 2)", b.toX, b.toY)
 	}
-	t.Fatal("no north beam found")
 }
 
 func TestBleatConfusionExpiresAfterFiveTurns(t *testing.T) {
@@ -175,7 +191,7 @@ func TestBleatConfusionExpiresAfterFiveTurns(t *testing.T) {
 	g, player := newBleatTestGame(t, grid, 2, 1)
 	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 3, Speed: 100}, 1, 1)
 
-	g.bleatPlayer()
+	g.handleKeyMod(sdl.K_h, sdl.KMOD_SHIFT)
 	if !m.confused() {
 		t.Fatal("monster was not confused by bleat")
 	}
@@ -215,9 +231,9 @@ func TestBleatRefreshesConfusionDuration(t *testing.T) {
 	g, _ := newBleatTestGame(t, grid, 2, 1)
 	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 3, Speed: 100}, 1, 1)
 
-	g.bleatPlayer() // one confused turn elapsed
-	g.advanceTurn() // two
-	g.bleatPlayer() // refreshed: one confused turn elapsed again
+	g.handleKeyMod(sdl.K_h, sdl.KMOD_SHIFT) // one confused turn elapsed
+	g.advanceTurn()                         // two
+	g.handleKeyMod(sdl.K_h, sdl.KMOD_SHIFT) // refreshed: one confused turn elapsed again
 
 	if m.confusedTurns != bleatConfuseTurns-1 {
 		t.Fatalf("confusedTurns = %d after refresh, want %d", m.confusedTurns, bleatConfuseTurns-1)
@@ -234,7 +250,7 @@ func TestBleatRequiresAbilityPointAndEnabledAbility(t *testing.T) {
 	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 3, Speed: 100}, 1, 1)
 
 	player.AP = 0
-	g.bleatPlayer()
+	g.handleKeyMod(sdl.K_h, sdl.KMOD_SHIFT)
 	if m.confused() || len(g.beams) != 0 || g.turn != 0 {
 		t.Fatalf("bleat succeeded without AP: confused=%v beams=%d turn=%d",
 			m.confused(), len(g.beams), g.turn)
@@ -242,7 +258,7 @@ func TestBleatRequiresAbilityPointAndEnabledAbility(t *testing.T) {
 
 	player.AP = 3
 	player.Abilities[abilityBleat] = false
-	g.bleatPlayer()
+	g.handleKeyMod(sdl.K_h, sdl.KMOD_SHIFT)
 	if m.confused() || len(g.beams) != 0 || g.turn != 0 {
 		t.Fatalf("disabled bleat succeeded: confused=%v beams=%d turn=%d",
 			m.confused(), len(g.beams), g.turn)
@@ -298,16 +314,16 @@ func TestBeamAnimationExpires(t *testing.T) {
 	g, _ := newBleatTestGame(t, grid, 2, 2)
 	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 3, Speed: 0}, 2, 1)
 
-	g.bleatPlayer()
+	g.handleKeyMod(sdl.K_k, sdl.KMOD_SHIFT)
 	if !m.confused() {
 		t.Fatal("test setup: monster was not confused")
 	}
-	if len(g.beams) != 4 {
-		t.Fatalf("beams = %d after cast, want 4", len(g.beams))
+	if len(g.beams) != 1 {
+		t.Fatalf("beams = %d after cast, want 1", len(g.beams))
 	}
 	g.update(beamExtendDuration)
-	if len(g.beams) != 4 {
-		t.Fatalf("beams = %d while extending, want 4", len(g.beams))
+	if len(g.beams) != 1 {
+		t.Fatalf("beams = %d while extending, want 1", len(g.beams))
 	}
 	g.update(beamFadeDuration)
 	if len(g.beams) != 0 {
