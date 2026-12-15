@@ -141,18 +141,18 @@ func (g *Game) drawRichTextFixedWidth(text string, width int) error {
 	return g.drawRichTextSegments(segments, width)
 }
 
-// drawRichTextRow renders a formatted string starting at column x on the given
-// tile row.
-func (g *Game) drawRichTextRow(text string, x, row float64) error {
+// drawRichTextRowAlpha renders a formatted string starting at column x on the
+// given tile row with the glyphs faded to alpha.
+func (g *Game) drawRichTextRowAlpha(text string, x, row float64, alpha uint8) error {
 	segments := parseRichText(text, g.themeColors[themePrimary], g.resolveTextColor)
-	return g.drawSegmentsRow(segments, x, row)
+	return g.drawSegmentsRowAlpha(segments, x, row, alpha)
 }
 
-// drawSegmentsRow renders pre-parsed rich-text segments starting at column x
-// on the given tile row, advancing one glyph cell per rune.
-func (g *Game) drawSegmentsRow(segments []richTextSegment, x, row float64) error {
+// drawSegmentsRowAlpha renders pre-parsed rich-text segments starting at
+// column x on the given tile row with the glyphs faded to alpha.
+func (g *Game) drawSegmentsRowAlpha(segments []richTextSegment, x, row float64, alpha uint8) error {
 	for _, s := range segments {
-		if err := g.drawTextRow(s.text, x, row, s.color); err != nil {
+		if err := g.drawTextRowAlpha(s.text, x, row, s.color, alpha); err != nil {
 			return err
 		}
 		x += float64(utf8.RuneCountInString(s.text))
@@ -160,10 +160,11 @@ func (g *Game) drawSegmentsRow(segments []richTextSegment, x, row float64) error
 	return nil
 }
 
-// drawRichTextBlock renders multiple rich-text lines as one centered block.
-// Lines share a common left edge and are laid out using the widest line, so
-// internal ASCII-art alignment is preserved across rows.
-func (g *Game) drawRichTextBlock(lines []string) error {
+// drawRichTextBlockAlpha renders multiple rich-text lines as one centered block
+// with the glyphs faded to alpha. Lines share a common left edge and are laid
+// out using the widest line, so internal ASCII-art alignment is preserved
+// across rows.
+func (g *Game) drawRichTextBlockAlpha(lines []string, alpha uint8) error {
 	segmentsByLine := make([][]richTextSegment, len(lines))
 	maxWidth := 0
 
@@ -182,7 +183,7 @@ func (g *Game) drawRichTextBlock(lines []string) error {
 	startX := float64(viewportCols-maxWidth) / 2
 	startRow := float64(viewportRows-len(lines)) / 2
 	for i, segments := range segmentsByLine {
-		if err := g.drawSegmentsRow(segments, startX, startRow+float64(i)); err != nil {
+		if err := g.drawSegmentsRowAlpha(segments, startX, startRow+float64(i), alpha); err != nil {
 			return err
 		}
 	}
@@ -193,5 +194,5 @@ func (g *Game) drawRichTextBlock(lines []string) error {
 // width cells as the layout width.
 func (g *Game) drawRichTextSegments(segments []richTextSegment, width int) error {
 	x := float64(viewportCols-width) / 2
-	return g.drawSegmentsRow(segments, x, float64(viewportRows)/2)
+	return g.drawSegmentsRowAlpha(segments, x, float64(viewportRows)/2, 255)
 }

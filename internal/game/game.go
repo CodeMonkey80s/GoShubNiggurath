@@ -61,6 +61,7 @@ type Game struct {
 
 	scene        scene
 	version      string
+	titleElapsed time.Duration
 	deathElapsed time.Duration
 	winElapsed   time.Duration
 
@@ -340,6 +341,8 @@ func filterActive[T any](items []T, keep func(T) bool) []T {
 func (g *Game) update(dt time.Duration) {
 	g.animTime += dt
 	switch g.scene {
+	case sceneTitle:
+		g.titleElapsed += dt
 	case sceneDeath:
 		g.deathElapsed += dt
 	case sceneWin:

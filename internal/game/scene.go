@@ -21,7 +21,44 @@ type typingOverlay struct {
 	cursorBlinkCount    int
 }
 
+// fadeOverlay holds the timing for a stepped fade-in. The fade lasts duration
+// and is quantized into steps visible alpha levels.
+type fadeOverlay struct {
+	duration time.Duration
+	steps    int
+}
+
+// alpha returns the faded alpha at elapsed time into the fade. It starts
+// transparent, steps up over the duration, then holds the target alpha.
+func (o fadeOverlay) alpha(elapsed time.Duration, target uint8) uint8 {
+	if elapsed <= 0 {
+		return 0
+	}
+	if elapsed >= o.duration {
+		return target
+	}
+	step := int(elapsed * time.Duration(o.steps) / o.duration)
+	if step > o.steps {
+		step = o.steps
+	}
+	return uint8(int(target) * step / o.steps)
+}
+
+// titleCoverAlpha returns the alpha of the black cover drawn over the title
+// screen. It starts fully opaque at the beginning of the game and fades to
+// transparent, revealing the finished title screen beneath it.
+func titleCoverAlpha(elapsed time.Duration) uint8 {
+	return 255 - titleFade.alpha(elapsed, 255)
+}
+
 var (
+	// titleFade controls how the black cover fades away from the title screen
+	// at the start of the game.
+	titleFade = fadeOverlay{
+		duration: 500 * time.Millisecond,
+		steps:    10,
+	}
+
 	// deathOverlay keeps the corpse and any killing blow animation visible
 	// before the death screen replaces the play scene.
 	deathOverlay = typingOverlay{
@@ -165,20 +202,26 @@ var titleLines = []string{
 }
 
 // drawTitleScreen renders the title tint overlay, the colored title block and
-// the bottom footer (version, seed and year) over the map beneath it.
+// the bottom footer (version, seed and year) over the map beneath it. At the
+// start of the game the whole screen is covered in black, which fades away to
+// reveal the finished title screen.
 func (g *Game) drawTitleScreen() error {
 	if err := g.drawSceneTint(g.titleTint); err != nil {
 		return err
 	}
-	if err := g.drawRichTextBlock(titleLines); err != nil {
+	if err := g.drawRichTextBlockAlpha(titleLines, 255); err != nil {
 		return err
 	}
-	return g.drawTitleFooter()
+	if err := g.drawTitleFooter(255); err != nil {
+		return err
+	}
+	cover := sdl.Color{R: 0, G: 0, B: 0, A: titleCoverAlpha(g.titleElapsed)}
+	return g.drawSceneTint(cover)
 }
 
 // drawTitleFooter renders the version, six-character hexadecimal game seed and
 // year in sequence, centered on the bottom row.
-func (g *Game) drawTitleFooter() error {
+func (g *Game) drawTitleFooter(alpha uint8) error {
 	version := g.version
 	if version == "" {
 		version = fallbackVersion
@@ -191,7 +234,7 @@ func (g *Game) drawTitleFooter() error {
 		"{theme_primary_shade}  " + titleYear
 
 	x := float64(viewportCols-utf8.RuneCountInString(plain)) / 2
-	return g.drawRichTextRow(text, x, float64(viewportRows-1))
+	return g.drawRichTextRowAlpha(text, x, float64(viewportRows-1), alpha)
 }
 
 // typingStart is when the typewriter text begins: right after the tint has
@@ -305,10 +348,10 @@ func (g *Game) fillBlendedRect(rect sdl.Rect, color sdl.Color) error {
 	return g.renderer.SetDrawBlendMode(sdl.BLENDMODE_NONE)
 }
 
-// drawTextRow blits text starting at tile column x on the given tile row,
-// tinted with color, advancing one glyph cell per rune. Runes missing from the
-// atlas fall back to '?', matching tile rendering.
-func (g *Game) drawTextRow(text string, x, row float64, color sdl.Color) error {
+// drawTextRowAlpha blits text starting at tile column x on the given tile row,
+// tinted with color and faded to alpha, advancing one glyph cell per rune.
+// Runes missing from the atlas fall back to '?', matching tile rendering.
+func (g *Game) drawTextRowAlpha(text string, x, row float64, color sdl.Color, alpha uint8) error {
 	dest := sdl.Rect{
 		Y: int32(math.Round(row * float64(g.font.cellHeight))),
 		W: g.font.cellWidth,
@@ -316,7 +359,7 @@ func (g *Game) drawTextRow(text string, x, row float64, color sdl.Color) error {
 	}
 	for _, r := range text {
 		dest.X = int32(math.Round(x * float64(g.font.cellWidth)))
-		if err := g.blitGlyph(dest, r, color); err != nil {
+		if err := g.blitGlyphAlpha(dest, r, color, alpha); err != nil {
 			return err
 		}
 		x++

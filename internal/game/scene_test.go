@@ -40,6 +40,39 @@ func TestSceneTitleEscapeQuits(t *testing.T) {
 	}
 }
 
+func TestTitleScreenAdvancesDuringTitleScene(t *testing.T) {
+	g := &Game{scene: sceneTitle}
+
+	g.update(titleFade.duration / 2)
+	if g.titleElapsed != titleFade.duration/2 {
+		t.Fatalf("title elapsed = %v, want %v", g.titleElapsed, titleFade.duration/2)
+	}
+}
+
+func TestTitleScreenFadesFromBlackInSteps(t *testing.T) {
+	if got := titleCoverAlpha(0); got != 255 {
+		t.Fatalf("cover alpha at start = %d, want 255", got)
+	}
+
+	stepDuration := titleFade.duration / time.Duration(titleFade.steps)
+	var prev uint8 = 255
+	for step := 1; step <= titleFade.steps; step++ {
+		elapsed := time.Duration(step) * stepDuration
+		got := titleCoverAlpha(elapsed)
+		want := uint8(255 - 255*step/titleFade.steps)
+		if got != want {
+			t.Fatalf("cover alpha at step %d = %d, want %d", step, got, want)
+		}
+		if got > prev {
+			t.Fatalf("cover alpha increased at step %d: %d -> %d", step, prev, got)
+		}
+		prev = got
+	}
+	if got := titleCoverAlpha(titleFade.duration); got != 0 {
+		t.Fatalf("cover alpha after fade = %d, want 0", got)
+	}
+}
+
 func TestScenePlayingSpaceConsumesCorpse(t *testing.T) {
 	g := &Game{
 		scene:   scenePlaying,
