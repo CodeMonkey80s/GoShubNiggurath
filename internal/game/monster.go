@@ -62,6 +62,15 @@ type monster struct {
 	nextWanderTurn int
 	nextShotTurn   int
 
+	// Lurker state. spawnTurn is the turn the monster spawned, used to hide it
+	// after lurkerHideTurns. lastAttackDir is the side of the player it last
+	// attacked from, and repositioning marks that it should walk around to a
+	// different randomly chosen side before attacking again.
+	spawnTurn     int
+	lastAttackDir pos
+	repositioning bool
+	repositionDir pos
+
 	color  sdl.Color
 	hitFor time.Duration // remaining hit-flash time
 
@@ -88,6 +97,17 @@ func (m *monster) stunned() bool {
 	return m.stunnedTurns > 0
 }
 
+// monsterVisible reports whether the monster should be rendered. Ordinary
+// monsters are always visible; a Lurker is visible for its first
+// lurkerHideTurns turns after spawning, while briefly attacking, and while
+// stunned by Stomp.
+func (g *Game) monsterVisible(m *monster) bool {
+	if m.def.Name != lurkerName {
+		return true
+	}
+	return m.stunned() || m.bumping || g.turn-m.spawnTurn < lurkerHideTurns
+}
+
 // spawnMonster places a live monster of the given definition on the map and
 // returns it.
 func (g *Game) spawnMonster(def config.Monster, x, y int) *monster {
@@ -108,6 +128,7 @@ func (g *Game) spawnMonster(def config.Monster, x, y int) *monster {
 		bumpSpeed:        bumpDuration,
 		color:            color,
 		lastTeleportTurn: g.turn,
+		spawnTurn:        g.turn,
 	}
 	if def.Name == causticName {
 		m.nextWanderTurn = g.turn + causticAwaitTurns
@@ -204,6 +225,9 @@ func (m *monster) renderPosition() (float64, float64) {
 // sliding or bumping it blits transparently at the interpolated position, like
 // the player; at rest a background fill masks any pod glyph beneath.
 func (g *Game) drawMonster(m *monster) error {
+	if !g.monsterVisible(m) {
+		return nil
+	}
 	color := m.color
 	glyph := firstRune(m.def.Glyph, '?')
 
@@ -243,7 +267,7 @@ func (g *Game) drawMonster(m *monster) error {
 // stunned monster, bobbing gently so it reads as an active status. It follows
 // the monster's interpolated position and stays visible under prey vision.
 func (g *Game) drawStunMarker(m *monster) error {
-	if !m.stunned() {
+	if !m.stunned() || !g.monsterVisible(m) {
 		return nil
 	}
 	indicator := g.indicatorGlyphFont()

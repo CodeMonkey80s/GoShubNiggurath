@@ -42,6 +42,7 @@ monsters = [
 	{ name = "Bloater", weight = 50 },
 	{ name = "Mindflyer", weight = 25 },
 	{ name = "Caustic", weight = 25 },
+	{ name = "Lurker", weight = 15 },
 ]
 # Each pod spawns at most this many monsters before it is spent (0 = unlimited).
 total = 1

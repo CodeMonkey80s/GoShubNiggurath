@@ -45,11 +45,12 @@ terminals = [
 # Randomly activate 3 of the map's pod cells when the map loads (0 = all).
 count = 5
 # What this pod can spawn; one is picked per spawn using relative weights
-# (75/15/10 normalizes to 75% Bloater, 15% Mindflyer, 10% Caustic).
+# (65/25/10/15 normalizes to 57% Bloater, 22% Mindflyer, 9% Caustic, 13% Lurker).
 monsters = [
 	{ name = "Bloater", weight = 65 },
-	{ name = "Mindflyer", weight = 25 },
+	{ name = "Mindflyer", weight = 20 },
 	{ name = "Caustic", weight = 10 },
+	{ name = "Lurker", weight = 20 },
 ]
 # Each pod spawns at most this many monsters before it is spent (0 = unlimited).
 total = 2

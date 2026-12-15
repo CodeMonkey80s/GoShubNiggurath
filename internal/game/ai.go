@@ -27,6 +27,12 @@ const (
 	// causticShotCooldownTurns is the minimum number of game turns between
 	// two Caustic projectiles.
 	causticShotCooldownTurns = 4
+
+	// lurkerName identifies the Lurker among the monster definitions.
+	lurkerName = "Lurker"
+	// lurkerHideTurns is how many turns a newly spawned Lurker is visible
+	// before it disappears from the map while still acting normally.
+	lurkerHideTurns = 4
 )
 
 // cardinalSteps is the fixed order in which the AI tries neighbouring cells.
@@ -51,6 +57,10 @@ func (g *Game) actMonster(m *monster) {
 	}
 	if m.def.Name == causticName {
 		g.actCaustic(m)
+		return
+	}
+	if m.def.Name == lurkerName {
+		g.actLurker(m)
 		return
 	}
 
@@ -109,6 +119,137 @@ func (g *Game) actMonster(m *monster) {
 	}
 
 	g.moveMonsterTo(m, step)
+}
+
+// actLurker performs one due action for the Lurker. It pursues the player like
+// a regular monster, but after each attack it walks around to a different,
+// randomly chosen side of the player before attacking again. Status floaters
+// are suppressed while hidden so they do not reveal its position.
+func (g *Game) actLurker(m *monster) {
+	playerPos := pos{x: g.player.X, y: g.player.Y}
+	if g.hasLineOfSight(m.x, m.y, g.player.X, g.player.Y) {
+		if !m.pursuing {
+			if g.monsterVisible(m) {
+				g.spawnMonsterFloater(m, "!", colorOrange)
+			}
+			m.pursuing = true
+		}
+		m.target = playerPos
+		m.hasTarget = true
+	} else {
+		if m.pursuing {
+			if g.monsterVisible(m) {
+				g.spawnMonsterFloater(m, "?", colorOrange)
+			}
+			m.pursuing = false
+			m.hasTarget = false
+		}
+		m.repositioning = false
+		m.repositionDir = pos{}
+		if !m.hasTarget || m.target == (pos{x: m.x, y: m.y}) {
+			target, ok := g.randomWanderTarget(pos{x: m.x, y: m.y})
+			if !ok {
+				return
+			}
+			m.target = target
+			m.hasTarget = true
+		}
+		step, ok := g.nextStep(pos{x: m.x, y: m.y}, m.target)
+		if !ok || !g.monsterCanEnter(step.x, step.y) {
+			m.hasTarget = false
+			return
+		}
+		g.moveMonsterTo(m, step)
+		return
+	}
+
+	if m.repositioning && g.actLurkerReposition(m, playerPos) {
+		return
+	}
+
+	dx, dy := g.player.X-m.x, g.player.Y-m.y
+	if abs(dx)+abs(dy) == 1 {
+		m.bump(dx, dy)
+		g.attackPlayer()
+		m.lastAttackDir = pos{x: -dx, y: -dy}
+		m.repositioning = true
+		m.repositionDir = pos{}
+		m.hasTarget = false
+		return
+	}
+
+	step, ok := g.nextStep(pos{x: m.x, y: m.y}, m.target)
+	if !ok || !g.monsterCanEnter(step.x, step.y) {
+		m.hasTarget = false
+		return
+	}
+	g.moveMonsterTo(m, step)
+}
+
+// actLurkerReposition takes one step toward the adjacent tile on the Lurker's
+// chosen side of the player. It reports whether it consumed the action
+// moving; when the Lurker has reached the new side, or no alternate side is
+// available, it clears the reposition state so the next action can attack.
+func (g *Game) actLurkerReposition(m *monster, playerPos pos) bool {
+	current := pos{x: m.x, y: m.y}
+	target := pos{x: playerPos.x + m.repositionDir.x, y: playerPos.y + m.repositionDir.y}
+	if m.repositionDir == (pos{}) || !g.monsterCanEnter(target.x, target.y) {
+		dir, ok := g.lurkerRepositionDir(m, playerPos)
+		if !ok {
+			m.repositioning = false
+			m.repositionDir = pos{}
+			return false
+		}
+		m.repositionDir = dir
+		target = pos{x: playerPos.x + dir.x, y: playerPos.y + dir.y}
+	}
+	if current == target {
+		m.repositioning = false
+		m.repositionDir = pos{}
+		return false
+	}
+	step, ok := g.nextStep(current, target)
+	if !ok || !g.monsterCanEnter(step.x, step.y) {
+		m.repositioning = false
+		m.repositionDir = pos{}
+		return false
+	}
+	g.moveMonsterTo(m, step)
+	if step == target {
+		m.repositioning = false
+		m.repositionDir = pos{}
+	}
+	return true
+}
+
+// lurkerRepositionDir picks a random cardinal side of the player different
+// from the Lurker's last attack side whose adjacent tile is free, walkable and
+// reachable. It returns false if no such side exists.
+func (g *Game) lurkerRepositionDir(m *monster, playerPos pos) (pos, bool) {
+	current := pos{x: m.x, y: m.y}
+	candidates := make([]pos, 0, len(cardinalSteps)-1)
+	for _, d := range cardinalSteps {
+		if d == m.lastAttackDir {
+			continue
+		}
+		target := pos{x: playerPos.x + d.x, y: playerPos.y + d.y}
+		if !g.monsterCanEnter(target.x, target.y) {
+			continue
+		}
+		if current != target {
+			if _, ok := g.nextStep(current, target); !ok {
+				continue
+			}
+		}
+		candidates = append(candidates, d)
+	}
+	if len(candidates) == 0 {
+		return pos{}, false
+	}
+	if g.rng == nil {
+		return candidates[0], true
+	}
+	return candidates[g.rng.Intn(len(candidates))], true
 }
 
 // actCaustic performs one due action for the Caustic. While the player is in
