@@ -101,6 +101,33 @@ Maximum number of ap is [level]
 2   .X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X
 3   ...X...X...X...X...X...X...X...X...X
 
+#& Enemies
+#& ---------------------------------------------------------------------------------------------------------------------
+
+#* Basic
+Z Zombie    hp:2    s:100
+B Bloater   hp:5    s:50
+
+#* Special
+F Mindflyer hp:1    s:200   teleporting
+C Caustic   hp:1    s:100   shooting
+L Lurker    hp:2    s:100   invisible
+
+#* Static
+I Ivy (Blue)   hp:1        charges when enemy in LOS, 2 turns, then fires, enemy hit is stunned 
+I Ivy (Red)    hp:1        charges when enemy in LOS, 2 turns, then fires, enemy hit is damaged
+
+#* Bosses
+S Soggoth   hp:4    s:50    spawning soggothees every 3 turns up to 7 total, regenerate hp every 2 turns,
+                            teleport away from player when hp below 2
+s soggothee hp:1    s:100   leaves not corpse
+
+#& Dungeon Elements
+#& ---------------------------------------------------------------------------------------------------------------------
+
+N Locker    when smashed, a corpse or two can fall out (defined in map config)
+% Corpse    a corpse lying around
+
 #& Corpses & Blood
 #& ---------------------------------------------------------------------------------------------------------------------
 

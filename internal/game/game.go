@@ -55,11 +55,13 @@ type Game struct {
 	display
 	gameSettings
 
-	scene        scene
-	version      string
-	titleElapsed time.Duration
-	deathElapsed time.Duration
-	winElapsed   time.Duration
+	scene               scene
+	version             string
+	titleElapsed        time.Duration
+	titleExiting        bool
+	titleFadeOutElapsed time.Duration
+	deathElapsed        time.Duration
+	winElapsed          time.Duration
 
 	// travelTarget is the destination queued while the player fades out at a
 	// forward exit. It is empty when no travel fade is in progress.
@@ -332,7 +334,16 @@ func (g *Game) update(dt time.Duration) {
 	g.animTime += dt
 	switch g.scene {
 	case sceneTitle:
-		g.titleElapsed += dt
+		if g.titleExiting {
+			g.titleFadeOutElapsed += dt
+			if g.titleFadeOutElapsed >= titleFadeOut.duration {
+				g.scene = scenePlaying
+				g.titleExiting = false
+				g.titleFadeOutElapsed = 0
+			}
+		} else {
+			g.titleElapsed += dt
+		}
 	case sceneDeath:
 		g.deathElapsed += dt
 	case sceneWin:

@@ -10,14 +10,22 @@ import (
 	"lab47v1/internal/config"
 )
 
-func TestSceneTitleSpaceStartsPlaying(t *testing.T) {
+func TestSceneTitleSpaceFadesOutToPlaying(t *testing.T) {
 	g := &Game{scene: sceneTitle}
 
 	if g.handleKey(sdl.K_SPACE) {
 		t.Fatal("space on title reported quit")
 	}
+	if g.scene != sceneTitle {
+		t.Fatalf("scene = %v immediately after space, want title fading out", g.scene)
+	}
+	g.update(titleFadeOut.duration / 2)
+	if g.scene != sceneTitle {
+		t.Fatalf("scene = %v mid fade-out, want title", g.scene)
+	}
+	g.update(titleFadeOut.duration / 2)
 	if g.scene != scenePlaying {
-		t.Fatalf("scene = %v, want playing", g.scene)
+		t.Fatalf("scene = %v after fade-out, want playing", g.scene)
 	}
 }
 
@@ -70,6 +78,26 @@ func TestTitleScreenFadesFromBlackInSteps(t *testing.T) {
 	}
 	if got := titleCoverAlpha(titleFade.duration); got != 0 {
 		t.Fatalf("cover alpha after fade = %d, want 0", got)
+	}
+}
+
+func TestTitleCoverFadesOutInSteps(t *testing.T) {
+	stepDuration := titleFadeOut.duration / time.Duration(titleFadeOut.steps)
+	var prev uint8
+	for step := 1; step <= titleFadeOut.steps; step++ {
+		elapsed := time.Duration(step) * stepDuration
+		got := titleFadeOut.alpha(elapsed)
+		want := uint8(255 * step / titleFadeOut.steps)
+		if got != want {
+			t.Fatalf("fade-out alpha at step %d = %d, want %d", step, got, want)
+		}
+		if got < prev {
+			t.Fatalf("fade-out alpha decreased at step %d: %d -> %d", step, prev, got)
+		}
+		prev = got
+	}
+	if got := titleFadeOut.alpha(titleFadeOut.duration); got != 255 {
+		t.Fatalf("fade-out alpha after fade = %d, want 255", got)
 	}
 }
 

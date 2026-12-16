@@ -29,41 +29,48 @@ type fadeOverlay struct {
 }
 
 // alpha returns the faded alpha at elapsed time into the fade. It starts
-// transparent, steps up over the duration, then holds the target alpha.
-func (o fadeOverlay) alpha(elapsed time.Duration, target uint8) uint8 {
+// transparent, steps up over the duration, then holds full opacity.
+func (o fadeOverlay) alpha(elapsed time.Duration) uint8 {
 	if elapsed <= 0 {
 		return 0
 	}
 	if elapsed >= o.duration {
-		return target
+		return 255
 	}
 	step := min(int(elapsed*time.Duration(o.steps)/o.duration), o.steps)
-	return uint8(int(target) * step / o.steps)
+	return uint8(255 * step / o.steps)
 }
 
 // titleCoverAlpha returns the alpha of the black cover drawn over the title
 // screen. It starts fully opaque at the beginning of the game and fades to
 // transparent, revealing the finished title screen beneath it.
 func titleCoverAlpha(elapsed time.Duration) uint8 {
-	return 255 - titleFade.alpha(elapsed, 255)
+	return 255 - titleFade.alpha(elapsed)
 }
 
 var (
 	// titleFade controls how the black cover fades away from the title screen
 	// at the start of the game.
 	titleFade = fadeOverlay{
-		duration: 500 * time.Millisecond,
+		duration: 200 * time.Millisecond,
+		steps:    10,
+	}
+
+	// titleFadeOut controls how the black cover fades in over the title screen
+	// before switching to the game map.
+	titleFadeOut = fadeOverlay{
+		duration: 200 * time.Millisecond,
 		steps:    10,
 	}
 
 	// deathOverlay keeps the corpse and any killing blow animation visible
 	// before the death screen replaces the play scene.
 	deathOverlay = typingOverlay{
-		delay:               500 * time.Millisecond,
-		tintFadeDuration:    500 * time.Millisecond,
+		delay:               200 * time.Millisecond,
+		tintFadeDuration:    200 * time.Millisecond,
 		tintFadeSteps:       10,
-		typeInterval:        150 * time.Millisecond,
-		cursorBlinkInterval: 200 * time.Millisecond,
+		typeInterval:        100 * time.Millisecond,
+		cursorBlinkInterval: 100 * time.Millisecond,
 		cursorBlinkCount:    3,
 	}
 
@@ -107,7 +114,10 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 	case sceneTitle:
 		switch sym {
 		case sdl.K_SPACE:
-			g.scene = scenePlaying
+			if !g.titleExiting {
+				g.titleExiting = true
+				g.titleFadeOutElapsed = 0
+			}
 		case sdl.K_ESCAPE:
 			return true
 		}
@@ -212,7 +222,11 @@ func (g *Game) drawTitleScreen() error {
 	if err := g.drawTitleFooter(255); err != nil {
 		return err
 	}
-	cover := sdl.Color{R: 0, G: 0, B: 0, A: titleCoverAlpha(g.titleElapsed)}
+	coverAlpha := titleCoverAlpha(g.titleElapsed)
+	if g.titleExiting {
+		coverAlpha = max(coverAlpha, titleFadeOut.alpha(g.titleFadeOutElapsed))
+	}
+	cover := sdl.Color{R: 0, G: 0, B: 0, A: coverAlpha}
 	return g.drawSceneTint(cover)
 }
 
