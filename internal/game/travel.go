@@ -162,6 +162,7 @@ func (g *Game) enterMap(nextMap *config.Map, podSystem *podSystem, terminals []*
 	g.monsterPos = make(map[pos]*monster)
 	g.projectiles = nil
 	g.beams = nil
+	g.frenzies = nil
 	g.floaters = nil
 	g.bloody = make(map[pos]bool)
 	g.corpses = make(map[pos]bool)

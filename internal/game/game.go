@@ -43,6 +43,7 @@ type Game struct {
 	monsterPos  map[pos]*monster
 	projectiles []*projectile
 	beams       []*beam
+	frenzies    []*frenzyBurst
 	floaters    []*floater
 	// bloody marks cells splattered with blood; corpses marks cells holding a
 	// monster corpse.
@@ -366,6 +367,7 @@ func (g *Game) update(dt time.Duration) {
 	}
 	g.updateProjectiles(dt)
 	g.updateBeams(dt)
+	g.updateFrenzies(dt)
 	g.updateFloaters(dt)
 }
 
@@ -453,6 +455,12 @@ func (g *Game) render() error {
 
 	for _, p := range g.projectiles {
 		if err := g.drawProjectile(p); err != nil {
+			return err
+		}
+	}
+
+	for _, f := range g.frenzies {
+		if err := g.drawFrenzy(f); err != nil {
 			return err
 		}
 	}

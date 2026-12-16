@@ -86,6 +86,7 @@ var abilityActivations = [abilityCount]func(*Game){
 	abilityStomp:      (*Game).stompPlayer,
 	abilityPrey:       (*Game).preyPlayer,
 	abilityTeleport:   (*Game).teleportPlayer,
+	abilityFrenzy:     (*Game).frenzyPlayer,
 	abilityRegenerate: (*Game).regeneratePlayer,
 }
 
@@ -167,6 +168,7 @@ func NewPlayer(m *config.Map, seed int64) (*Player, error) {
 			abilityPrey:       true,
 			abilityTeleport:   true,
 			abilityBleat:      true,
+			abilityFrenzy:     true,
 			abilityRegenerate: true,
 		},
 		speed: moveDuration, bumpSpeed: bumpDuration,
@@ -362,6 +364,27 @@ func (g *Game) bleatPlayer(dir pos) {
 		if endpoint != from {
 			g.beams = append(g.beams, newBeam(from, endpoint, colorConfuse))
 		}
+	})
+}
+
+// frenzyPlayer activates the Frenzy ability when the player has enough ability
+// points: it spends the ability's AP cost, deals one damage to every monster
+// on the four cardinal neighbouring tiles, plays the four-way tentacle burst
+// and consumes one turn. Diagonals and pods are not affected. Input is ignored
+// during a slide or bump.
+func (g *Game) frenzyPlayer() {
+	g.activateAbility(abilityFrenzy, nil, func() {
+		from := pos{x: g.player.X, y: g.player.Y}
+		targets := make([]*monster, 0, len(cardinalSteps))
+		for _, d := range cardinalSteps {
+			if m := g.monsterAt(from.x+d.x, from.y+d.y); m != nil {
+				targets = append(targets, m)
+			}
+		}
+		for _, m := range targets {
+			g.attackMonster(m)
+		}
+		g.frenzies = append(g.frenzies, newFrenzyBurst(from))
 	})
 }
 

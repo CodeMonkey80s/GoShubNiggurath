@@ -411,20 +411,6 @@ func TestAbilityForKeyMatchesHudKeys(t *testing.T) {
 	}
 }
 
-func TestScenePlayingUnimplementedAbilityKeysAreIgnored(t *testing.T) {
-	g := &Game{scene: scenePlaying}
-	for _, key := range []rune{
-		abilityKeys[abilityFrenzy],
-	} {
-		if g.handleKey(sdl.Keycode(key)) {
-			t.Fatalf("ability key %q reported quit", key)
-		}
-	}
-	if g.scene != scenePlaying {
-		t.Fatalf("scene = %v, want playing", g.scene)
-	}
-}
-
 func TestSceneDeathAnyKeyQuits(t *testing.T) {
 	for _, key := range []sdl.Keycode{sdl.K_ESCAPE, sdl.K_SPACE, sdl.K_j, sdl.K_a, sdl.K_RETURN} {
 		g := &Game{scene: sceneDeath}
