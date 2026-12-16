@@ -115,9 +115,15 @@ func (g *Game) enabledAbilities() []int {
 // ability is bright when usable with the current AP and shaded otherwise.
 func (g *Game) drawAbilities(x, row float64, abilities []int) error {
 	keys := g.cfg != nil && g.cfg.OptionHudAbilityKeys
+	return g.drawAbilitiesFor(x, row, abilities, g.player, keys)
+}
+
+// drawAbilitiesFor renders ability glyphs for a specific player state, using
+// keys instead of numbers when keys is true.
+func (g *Game) drawAbilitiesFor(x, row float64, abilities []int, p *Player, keys bool) error {
 	for i, id := range abilities {
 		color := g.themeColors[themeAbilityShade]
-		if abilityAvailable(id, g.player) {
+		if abilityAvailable(id, p) {
 			color = g.themeColors[themeAbility]
 		}
 		if err := g.blitGlyphAt(x+float64(i), row, abilityGlyph(id, keys), color); err != nil {

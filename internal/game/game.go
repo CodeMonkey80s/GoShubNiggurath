@@ -525,6 +525,10 @@ func (g *Game) render() error {
 		if err := g.drawHelpScreen(); err != nil {
 			return err
 		}
+	case sceneHUDHelp:
+		if err := g.drawHUDHelpScreen(); err != nil {
+			return err
+		}
 	}
 
 	if alpha := g.travelFadeAlpha(); alpha > 0 {

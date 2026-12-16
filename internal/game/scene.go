@@ -101,8 +101,8 @@ const (
 // scene identifies which screen is currently active. The game starts on the
 // title screen, moves to the playing scene once the player presses space,
 // moves to the death scene when the player presses escape, and moves to the
-// win scene after leaving the final map. The help scene overlays the map while
-// playing and returns to it when space is pressed.
+// win scene after leaving the final map. The help and HUD help scenes overlay
+// the map while playing and return to it when space is pressed.
 type scene int
 
 const (
@@ -111,6 +111,7 @@ const (
 	sceneDeath
 	sceneWin
 	sceneHelp
+	sceneHUDHelp
 )
 
 // defaultOverlayTint is used when a scene tint is not set: 70% black.
@@ -145,6 +146,10 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 			g.scene = sceneHelp
 			return false
 		}
+		if isHUDHelpKey(sym, mod) {
+			g.scene = sceneHUDHelp
+			return false
+		}
 		if g.player != nil && g.player.stunned() && isPlayerActionKey(sym, mod) {
 			g.skipStunnedPlayerTurn()
 			return false
@@ -177,7 +182,7 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 				g.handleAbilityKey(id)
 			}
 		}
-	case sceneHelp:
+	case sceneHelp, sceneHUDHelp:
 		if sym == sdl.K_SPACE {
 			g.scene = scenePlaying
 		}
@@ -192,6 +197,13 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 // by Shift+/ on a US layout, or the dedicated '?' key on layouts that have one.
 func isHelpKey(sym sdl.Keycode, mod sdl.Keymod) bool {
 	return sym == sdl.K_QUESTION || (sym == sdl.K_SLASH && mod&sdl.KMOD_SHIFT != 0)
+}
+
+// isHUDHelpKey reports whether a key press is the HUD explanation shortcut:
+// '@' as produced by Shift+2 on a US layout, or the dedicated '@' key on
+// layouts that have one.
+func isHUDHelpKey(sym sdl.Keycode, mod sdl.Keymod) bool {
+	return sym == sdl.K_AT || (sym == sdl.K_2 && mod&sdl.KMOD_SHIFT != 0)
 }
 
 // isPlayerActionKey reports whether a key would normally consume a player
