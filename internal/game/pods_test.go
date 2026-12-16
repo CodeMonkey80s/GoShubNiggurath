@@ -168,6 +168,57 @@ func TestTickPodsSpawnsMonster(t *testing.T) {
 	}
 }
 
+func TestTickPodsNeverSpawnsOnPlayer(t *testing.T) {
+	g := newPodTestGame(t, []config.PodRule{{
+		Glyph:    "0",
+		Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
+		Trigger:  &config.Trigger{Chance: new(1.0)},
+	}})
+	g.player.X, g.player.Y = 1, 1
+
+	g.advanceTurn()
+	if len(g.monsters) != 0 {
+		t.Fatalf("monsters = %d, want 0 (pod must not spawn on player)", len(g.monsters))
+	}
+}
+
+func TestTickPodsRespectsMaxAliveAcrossPods(t *testing.T) {
+	gameMap := &config.Map{
+		Name: "test",
+		Grid: []string{
+			"#####",
+			"#0.0#",
+			"#####",
+		},
+		Pods: []config.PodRule{{
+			Glyph:    "0",
+			Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
+			Trigger: &config.Trigger{
+				Chance:   new(1.0),
+				MaxAlive: 1,
+			},
+		}},
+	}
+	g := &Game{
+		tiles:       testTiles(t),
+		gameMap:     gameMap,
+		monsterDefs: testMonsters(t),
+		player:      &Player{X: 2, Y: 1, HP: 3},
+		rng:         rand.New(rand.NewSource(1)),
+		monsterPos:  make(map[pos]*monster),
+	}
+	ps, err := newPodSystem(gameMap, g.monsterDefs, g.rng)
+	if err != nil {
+		t.Fatalf("newPodSystem: %v", err)
+	}
+	g.podSystem = ps
+
+	g.advanceTurn()
+	if len(g.monsters) != 1 {
+		t.Fatalf("monsters = %d, want 1 (max_alive cap)", len(g.monsters))
+	}
+}
+
 func TestTickPodsCooldown(t *testing.T) {
 	g := newPodTestGame(t, []config.PodRule{{
 		Glyph:    "0",

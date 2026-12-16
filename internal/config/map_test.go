@@ -162,7 +162,14 @@ count = 1
 }
 
 func TestLoadMapPodsChanceOutOfRange(t *testing.T) {
-	data := `
+	tests := map[string]string{
+		"above one":  "1.5",
+		"below zero": "-0.5",
+		"nan":        "nan",
+	}
+	for name, chance := range tests {
+		t.Run(name, func(t *testing.T) {
+			data := `
 name = "test"
 
 grid = ["###"]
@@ -171,11 +178,13 @@ grid = ["###"]
 monsters = [{ name = "Bloater", weight = 1 }]
 
 [pods.trigger]
-chance = 1.5
+chance = ` + chance + `
 `
 
-	if _, err := loadMapFile(t, data); err == nil {
-		t.Fatal("LoadMap succeeded with chance > 1, want error")
+			if _, err := loadMapFile(t, data); err == nil {
+				t.Fatalf("LoadMap succeeded with chance %s, want error", chance)
+			}
+		})
 	}
 }
 

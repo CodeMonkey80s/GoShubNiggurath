@@ -184,7 +184,7 @@ func validateTrigger(name string, i int, t *Trigger) error {
 	if t == nil {
 		return nil
 	}
-	if t.Chance != nil && (*t.Chance < 0 || *t.Chance > 1) {
+	if t.Chance != nil && (math.IsNaN(*t.Chance) || *t.Chance < 0 || *t.Chance > 1) {
 		return fmt.Errorf("map %q: pods[%d].trigger.chance %v out of range [0, 1]", name, i, *t.Chance)
 	}
 	if t.Range < 0 {

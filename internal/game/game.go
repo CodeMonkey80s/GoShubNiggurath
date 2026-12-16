@@ -648,15 +648,15 @@ func (g *Game) tileColor(hex string, fallback sdl.Color) sdl.Color {
 	if hex == "" {
 		return fallback
 	}
+	if g.tileColors == nil {
+		g.tileColors = make(map[string]sdl.Color)
+	}
 	if c, ok := g.tileColors[hex]; ok {
 		return c
 	}
 	c, err := parseHexColorRGBA(hex)
 	if err != nil {
-		return fallback
-	}
-	if g.tileColors == nil {
-		g.tileColors = make(map[string]sdl.Color)
+		c = fallback
 	}
 	g.tileColors[hex] = c
 	return c

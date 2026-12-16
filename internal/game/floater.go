@@ -21,7 +21,7 @@ const (
 // glyph pixel scale. Snapping to whole font pixels keeps the bitmap glyphs
 // crisp and free of scaling artifacts.
 func indicatorFontScale(baseScale int32, size float64) int32 {
-	if size <= 0 {
+	if math.IsNaN(size) || math.IsInf(size, 0) || size <= 0 {
 		size = defaultIndicatorSize
 	}
 	if size > 1 {

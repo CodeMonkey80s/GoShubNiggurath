@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/veandco/go-sdl2/img"
 	"github.com/veandco/go-sdl2/sdl"
 
 	"lab47v1/internal/config"
@@ -17,6 +18,9 @@ type display struct {
 	indicatorFont *Font
 	overlay       *sdl.Texture
 	scale         int32
+
+	sdlReady bool
+	imgReady bool
 }
 
 // init initializes SDL and creates the window, renderer, fonts and optional
@@ -25,6 +29,13 @@ func (d *display) init(cfg *config.Config, logger *slog.Logger) error {
 	if err := sdl.Init(sdl.INIT_VIDEO); err != nil {
 		return fmt.Errorf("initializing SDL: %w", err)
 	}
+	d.sdlReady = true
+
+	if err := img.Init(img.INIT_PNG); err != nil {
+		d.Close()
+		return fmt.Errorf("initializing SDL_image: %w", err)
+	}
+	d.imgReady = true
 
 	// Keep the integer/fractional upscale of the logical surface crisp.
 	sdl.SetHint(sdl.HINT_RENDER_SCALE_QUALITY, "nearest")
@@ -143,7 +154,14 @@ func (d *display) Close() {
 		_ = d.window.Destroy()
 		d.window = nil
 	}
-	// Restore the cursor so the desktop is usable after the game exits.
-	_, _ = sdl.ShowCursor(sdl.ENABLE)
-	sdl.Quit()
+	if d.imgReady {
+		img.Quit()
+		d.imgReady = false
+	}
+	if d.sdlReady {
+		// Restore the cursor so the desktop is usable after the game exits.
+		_, _ = sdl.ShowCursor(sdl.ENABLE)
+		sdl.Quit()
+		d.sdlReady = false
+	}
 }

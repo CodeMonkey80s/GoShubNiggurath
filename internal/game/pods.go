@@ -35,16 +35,18 @@ type livePod struct {
 
 // podSystem owns every live pod and rolls to spawn monsters on game turns.
 type podSystem struct {
-	rng   *rand.Rand
 	rules []*spawnRule
 }
 
 // newPodSystem resolves a map's pod rules against the monster set and picks the
 // live pod cells at random.
 func newPodSystem(gameMap *config.Map, monsters *config.MonsterSet, rng *rand.Rand) (*podSystem, error) {
-	ps := &podSystem{rng: rng}
+	ps := &podSystem{}
 	if gameMap == nil {
 		return ps, nil
+	}
+	if monsters == nil && len(gameMap.Pods) > 0 {
+		return nil, fmt.Errorf("map %q: monster set is nil", gameMap.Name)
 	}
 
 	for i := range gameMap.Pods {
@@ -130,7 +132,7 @@ func selectCells(cells []pos, count int, rng *rand.Rand) []pos {
 // tick advances the spawner logic one turn, spawning monsters when trigger
 // conditions hold.
 func (g *Game) tickPods() {
-	if g.podSystem == nil {
+	if g.podSystem == nil || g.rng == nil || g.player == nil {
 		return
 	}
 	for _, rule := range g.podSystem.rules {
@@ -150,6 +152,9 @@ func (g *Game) tickPods() {
 		}
 
 		for _, pod := range rule.pods {
+			if tr.MaxAlive > 0 && rule.alive >= tr.MaxAlive {
+				break
+			}
 			// A spent pod (positive Total, zero remaining) never spawns again.
 			if rule.cfg.Total > 0 && pod.remaining <= 0 {
 				continue
@@ -165,6 +170,9 @@ func (g *Game) tickPods() {
 			}
 			// Never spawn on top of an existing monster or the player.
 			if g.monsterAt(pod.x, pod.y) != nil {
+				continue
+			}
+			if g.player != nil && g.player.X == pod.x && g.player.Y == pod.y {
 				continue
 			}
 
