@@ -47,6 +47,7 @@ monsters = [
 total = 1
 
 [pods.trigger]
+# Empty pods start a 4-turn charge with this probability per turn.
 chance = 0.8
 line_of_sight = false
 range = 50

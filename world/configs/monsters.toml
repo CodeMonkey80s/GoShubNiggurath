@@ -1,6 +1,6 @@
 [monster."Z"]
 name = "Zombie"
-hp = 2
+hp = 1
 speed = 100
 fg = "#432818"
 

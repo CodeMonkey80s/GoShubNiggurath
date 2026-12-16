@@ -49,7 +49,7 @@ glyph = "%"
 name = "destroyed pod"
 is_walkable = false
 is_transparent = true
-fg = "#4cc9f0"
+fg = "#266f80"
 bg = "#111111"
 
 [tile.">"]

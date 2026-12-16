@@ -1,21 +1,20 @@
 
 #! =====================================================================================================================
-#! Project: "Lab47" 
+#! Project: "Shub-Niggurath" 
 #! =====================================================================================================================
-
 
  ┏┓┓   ┓   ┳┓•           ┓ 
  ┗┓┣┓┓┏┣┓━━┃┃┓┏┓┏┓┓┏┏┓┏┓╋┣┓
  ┗┛┛┗┗┻┗┛  ┛┗┗┗┫┗┫┗┻┛ ┗┻┗┛┗
- v001          ┛ ┛ a micro-rogue game
-
-Lab47 the roguelike game
+  v01          ┛ ┛ microrogue
                
-#! =====================================================================================================================
-
-"Reduce the scope, stick to the plan.", Atomic Habits
+ "Reduce the scope, stick to the plan.", Atomic Habits
 
 #! =====================================================================================================================
+
+#! This is not really a design document.
+#! It's more like a guide in what direction to go.
+#! It can drift away from game implementations.
 
 #& Lore
 #& ---------------------------------------------------------------------------------------------------------------------
@@ -129,6 +128,11 @@ s soggothee hp:1    s:100   leaves not corpse
 
 N Locker    when smashed, a corpse or two can fall out (defined in map config)
 % Corpse    a corpse lying around
+Ω Portal    teleports monsters from one portal to other (defined in map config)
+            when monster wonder it can actively look for portal to move to other part of the map
+            
+Questions:
+- Why do player smashes Pods? To limit spawning of monsters behind him, but why?
 
 #& Corpses & Blood
 #& ---------------------------------------------------------------------------------------------------------------------
@@ -140,12 +144,16 @@ Killed monster leaves a corpse % on the ground. Single corpse glyph is dim blood
 tile background is dim red. Another monster dying on the same tile stacks into a corpse pile:
 tile background stays the same, corpse glyph turns bright blood red, consumes in 1 turn and refills all ability points.
 
-#! =====================================================================================================================
-
 #& Resources:
 #& ---------------------------------------------------------------------------------------------------------------------
 
 # Colors
 https://coolors.co/palettes/trending
+
+# Music (Ambient)
+- title screen
+- death screen
+- win screen
+https://captnphantom.itch.io/psx-ambient-pack
 
 #! =====================================================================================================================

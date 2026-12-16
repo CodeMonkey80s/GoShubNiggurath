@@ -56,7 +56,8 @@ monsters = [
 total = 2
 
 [pods.trigger]
-# Once the conditions below hold, a pod spawns with this probability per turn.
+# Once the conditions below hold, an empty pod starts a 4-turn charge with this
+# probability per turn. A charged pod spawns after 4 turns.
 chance = 0.5
 # The pod must see the player...
 line_of_sight = false

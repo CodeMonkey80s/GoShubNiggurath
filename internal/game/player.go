@@ -487,14 +487,24 @@ func (g *Game) movePlayer(dx, dy int) {
 		return
 	}
 
+	x, y := g.player.X+dx, g.player.Y+dy
+
+	// Smashing an empty pod is free: it destroys the pod without spending a
+	// turn so the player can preempt pods before they get charged.
+	if m := g.monsterAt(x, y); m == nil {
+		if tile, ok := g.tileAt(x, y); ok && tile.IsPod && !g.podContainsMonster(x, y) {
+			g.player.bump(dx, dy)
+			g.destroyPod(x, y)
+			return
+		}
+	}
+
 	// One keypress is one player action. If a future slow effect leaves the
 	// player without energy, let time advance until it can act again.
 	if !g.player.energy.spend() {
 		g.advanceTurn()
 		return
 	}
-
-	x, y := g.player.X+dx, g.player.Y+dy
 
 	// Resolve the player's action before monsters take their turns.
 	if m := g.monsterAt(x, y); m != nil {

@@ -107,7 +107,7 @@ terminals = [
 #   total = 1 - each live pod spawns this many monsters and is then spent.
 #               0 would let it keep spawning forever.
 [[pods]]
-count = 10
+count = 8
 monsters = [
 	{ name = "Zombie", weight = 95 },
 	{ name = "Bloater", weight = 5 },
@@ -117,8 +117,9 @@ total = 1
 # When this pod rule is allowed to spawn.
 #
 #   chance = 0.7         - once the conditions below are met, there is a 70%
-#                          chance to try spawning on each turn. Omit it to
-#                          default to 1.0 (always).
+#                          chance to start a 4-turn charge on each turn.
+#                          Omit it to default to 1.0 (always). A charged pod
+#                          turns light cyan and spawns after 4 turns.
 #   line_of_sight = false - the pod does not need to see the player.
 #   range = 20           - the player must be within 20 tiles of the pod;
 #                          0 would turn the distance check off.
@@ -130,4 +131,4 @@ total = 1
 [pods.trigger]
 chance = 0.6
 line_of_sight = false
-range = 20
+range = 8

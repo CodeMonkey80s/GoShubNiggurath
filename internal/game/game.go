@@ -15,9 +15,11 @@ import (
 )
 
 var (
-	colorWhite  = sdl.Color{R: 255, G: 255, B: 255, A: 255}
-	colorBlack  = sdl.Color{R: 0, G: 0, B: 0, A: 255}
-	colorYellow = sdl.Color{R: 255, G: 255, B: 0, A: 255}
+	colorWhite      = sdl.Color{R: 255, G: 255, B: 255, A: 255}
+	colorBlack      = sdl.Color{R: 0, G: 0, B: 0, A: 255}
+	colorYellow     = sdl.Color{R: 255, G: 255, B: 0, A: 255}
+	colorPodEmpty   = sdl.Color{R: 38, G: 111, B: 128, A: 255}
+	colorPodCharged = sdl.Color{R: 126, G: 232, B: 255, A: 255}
 )
 
 // maxGameSeed masks the seed to 24 bits so it renders as six hex characters.
@@ -564,6 +566,12 @@ func (g *Game) drawTile(col, row int, key rune) error {
 		glyph = firstRune(tile.Glyph, glyph)
 		fg = g.tileColor(tile.Fg, colorWhite)
 		bg = g.tileColor(tile.Bg, colorBlack)
+		if tile.IsPod {
+			fg = colorPodEmpty
+			if g.podContainsMonster(col, row) {
+				fg = colorPodCharged
+			}
+		}
 	} else {
 		glyph = '?'
 		fg = colorYellow

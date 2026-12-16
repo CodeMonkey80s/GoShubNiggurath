@@ -145,7 +145,7 @@ func TestNewPodSystemSkipsNilTrigger(t *testing.T) {
 	}
 }
 
-func TestTickPodsSpawnsMonster(t *testing.T) {
+func TestTickPodsSpawnsMonsterAfterChargeDelay(t *testing.T) {
 	g := newPodTestGame(t, []config.PodRule{{
 		Glyph:    "0",
 		Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
@@ -153,18 +153,64 @@ func TestTickPodsSpawnsMonster(t *testing.T) {
 		Trigger:  &config.Trigger{Chance: new(1.0)},
 	}})
 
-	g.advanceTurn()
+	g.advanceTurn() // turn 1: starts charging, no spawn yet
+	if len(g.monsters) != 0 {
+		t.Fatalf("monsters = %d after turn 1, want 0 while charging", len(g.monsters))
+	}
+	pod := g.livePodAt(1, 1)
+	if pod == nil || !pod.hasMonster {
+		t.Fatalf("pod = %+v, want charged with a monster", pod)
+	}
+
+	for turn := 2; turn <= podChargeTurns; turn++ {
+		g.advanceTurn()
+		if len(g.monsters) != 0 {
+			t.Fatalf("monsters = %d after turn %d, want 0 before charge completes", len(g.monsters), turn)
+		}
+	}
+
+	g.advanceTurn() // turn 5: spawns after four waiting turns
 	if len(g.monsters) != 1 {
-		t.Fatalf("monsters = %d after turn 1, want 1", len(g.monsters))
+		t.Fatalf("monsters = %d after turn %d, want 1", len(g.monsters), g.turn)
 	}
 	if got := g.monsters[0].def.Name; got != "Bloater" {
 		t.Fatalf("spawned monster = %q, want Bloater", got)
 	}
 
-	// The pod is spent: a second turn must not spawn another monster.
+	// The pod is spent: it must stay empty and not spawn another monster.
 	g.advanceTurn()
 	if len(g.monsters) != 1 {
-		t.Fatalf("monsters = %d after turn 2, want 1", len(g.monsters))
+		t.Fatalf("monsters = %d after spent pod turn, want 1", len(g.monsters))
+	}
+	if pod.hasMonster {
+		t.Fatal("spent pod should not hold another monster")
+	}
+}
+
+func TestTickPodsChargeContinuesOutOfRange(t *testing.T) {
+	g := newPodTestGame(t, []config.PodRule{{
+		Glyph:    "0",
+		Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
+		Total:    1,
+		Trigger:  &config.Trigger{Chance: new(1.0), Range: 2},
+	}})
+
+	g.advanceTurn() // turn 1: player is adjacent, charging starts
+	if !g.podContainsMonster(1, 1) {
+		t.Fatal("pod did not start charging in range")
+	}
+
+	g.player.X, g.player.Y = 10, 10 // leave trigger range
+	for range podChargeTurns - 1 {
+		g.advanceTurn()
+	}
+	if len(g.monsters) != 0 {
+		t.Fatalf("monsters = %d before charge completes, want 0", len(g.monsters))
+	}
+
+	g.advanceTurn()
+	if len(g.monsters) != 1 {
+		t.Fatalf("monsters = %d after charge completes out of range, want 1", len(g.monsters))
 	}
 }
 
@@ -176,9 +222,14 @@ func TestTickPodsNeverSpawnsOnPlayer(t *testing.T) {
 	}})
 	g.player.X, g.player.Y = 1, 1
 
-	g.advanceTurn()
+	for range podChargeTurns + 1 {
+		g.advanceTurn()
+	}
 	if len(g.monsters) != 0 {
 		t.Fatalf("monsters = %d, want 0 (pod must not spawn on player)", len(g.monsters))
+	}
+	if !g.podContainsMonster(1, 1) {
+		t.Fatal("blocked pod should keep its charged monster")
 	}
 }
 
@@ -213,7 +264,9 @@ func TestTickPodsRespectsMaxAliveAcrossPods(t *testing.T) {
 	}
 	g.podSystem = ps
 
-	g.advanceTurn()
+	for range podChargeTurns + 1 {
+		g.advanceTurn()
+	}
 	if len(g.monsters) != 1 {
 		t.Fatalf("monsters = %d, want 1 (max_alive cap)", len(g.monsters))
 	}
@@ -226,20 +279,35 @@ func TestTickPodsCooldown(t *testing.T) {
 		Trigger:  &config.Trigger{Chance: new(1.0), Cooldown: 2},
 	}})
 
-	g.advanceTurn() // turn 1: spawns
+	g.advanceTurn() // turn 1: charge starts
+	if len(g.monsters) != 0 {
+		t.Fatalf("monsters after turn 1 = %d, want 0 (charging)", len(g.monsters))
+	}
+	for range podChargeTurns - 1 {
+		g.advanceTurn()
+	}
+	g.advanceTurn() // turn 5: spawns
 	if len(g.monsters) != 1 {
-		t.Fatalf("monsters after turn 1 = %d, want 1", len(g.monsters))
+		t.Fatalf("monsters after turn %d = %d, want 1", g.turn, len(g.monsters))
 	}
 	g.removeMonster(g.monsters[0])
 
-	g.advanceTurn() // turn 2: still cooling down
-	if len(g.monsters) != 0 {
-		t.Fatalf("monsters after turn 2 = %d, want 0 (cooldown)", len(g.monsters))
+	g.advanceTurn() // turn 6: cooldown blocks starting the next charge
+	if len(g.monsters) != 0 || g.podContainsMonster(1, 1) {
+		t.Fatalf("monsters = %d, charged = %v; want 0, false during cooldown",
+			len(g.monsters), g.podContainsMonster(1, 1))
 	}
 
-	g.advanceTurn() // turn 3: cooldown elapsed
+	g.advanceTurn() // turn 7: cooldown elapsed, next charge starts
+	if !g.podContainsMonster(1, 1) {
+		t.Fatal("pod did not start charging after cooldown elapsed")
+	}
+	for range podChargeTurns - 1 {
+		g.advanceTurn()
+	}
+	g.advanceTurn() // turn 11: second monster spawns
 	if len(g.monsters) != 1 {
-		t.Fatalf("monsters after turn 3 = %d, want 1", len(g.monsters))
+		t.Fatalf("monsters after turn %d = %d, want 1", g.turn, len(g.monsters))
 	}
 }
 
@@ -403,7 +471,7 @@ id = "pod_destroyed"
 glyph = "%"
 is_walkable = false
 is_transparent = true
-fg = "#4cc9f0"
+fg = "#266f80"
 bg = "#111111"
 `
 	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
@@ -445,7 +513,7 @@ func newPodDestructionTestGame(t *testing.T, grid []string, pods []config.PodRul
 	return g, player
 }
 
-func TestNewPodSystemPreallocatesOneMonster(t *testing.T) {
+func TestNewPodSystemStartsPodsEmpty(t *testing.T) {
 	gameMap := &config.Map{
 		Name: "test",
 		Grid: []string{"0"},
@@ -462,12 +530,15 @@ func TestNewPodSystemPreallocatesOneMonster(t *testing.T) {
 		t.Fatalf("newPodSystem: %v", err)
 	}
 	pod := ps.rules[0].pods[0]
-	if !pod.hasMonster || pod.monster.Name != "Bloater" {
-		t.Fatalf("preallocated monster = %+v, hasMonster = %v; want Bloater", pod.monster, pod.hasMonster)
+	if pod.hasMonster || pod.monster.Name != "" {
+		t.Fatalf("pod = %+v, want empty before trigger check", pod)
+	}
+	if pod.readyTurn != -1 {
+		t.Fatalf("readyTurn = %d, want -1 for empty pod", pod.readyTurn)
 	}
 }
 
-func TestBumpDestroysPodAndKillsContainedMonster(t *testing.T) {
+func TestBumpChargedPodKillsContainedMonsterAndGrantsAP(t *testing.T) {
 	grid := []string{
 		"#####",
 		"#0..#",
@@ -478,10 +549,16 @@ func TestBumpDestroysPodAndKillsContainedMonster(t *testing.T) {
 		Glyph:    "0",
 		Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
 		Total:    2,
-		Trigger:  &config.Trigger{Chance: new(0.0)},
+		Trigger:  &config.Trigger{Chance: new(1.0)},
 	}})
 	player.X, player.Y = 2, 1
 	player.fromX, player.fromY = 2, 1
+	player.AP = 1
+
+	g.advanceTurn() // turn 1: pod starts charging
+	if !g.podContainsMonster(1, 1) {
+		t.Fatal("pod did not charge")
+	}
 
 	g.movePlayer(-1, 0)
 
@@ -497,6 +574,53 @@ func TestBumpDestroysPodAndKillsContainedMonster(t *testing.T) {
 	}
 	if len(g.corpses) != 0 || len(g.bloody) != 0 {
 		t.Fatalf("corpses = %v, bloody = %v; want no corpse or blood for contained monster", g.corpses, g.bloody)
+	}
+	if player.AP != 2 {
+		t.Fatalf("AP = %d, want 2 (smashing charged pod grants +1 AP)", player.AP)
+	}
+	if g.turn != 2 {
+		t.Fatalf("turn = %d, want 2 (smashing charged pod consumes a turn)", g.turn)
+	}
+}
+
+func TestBumpEmptyPodIsFreeAndPreventsSpawn(t *testing.T) {
+	grid := []string{
+		"#####",
+		"#0..#",
+		"#...#",
+		"#####",
+	}
+	g, player := newPodDestructionTestGame(t, grid, []config.PodRule{{
+		Glyph:    "0",
+		Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
+		Total:    1,
+		Trigger:  &config.Trigger{Chance: new(1.0)},
+	}})
+	player.X, player.Y = 2, 1
+	player.fromX, player.fromY = 2, 1
+	player.AP = 1
+
+	g.movePlayer(-1, 0)
+
+	tile, ok := g.tileAt(1, 1)
+	if !ok || tile.ID != "pod_destroyed" {
+		t.Fatalf("destroyed pod tile = %+v ok=%v; want pod_destroyed", tile, ok)
+	}
+	if pod := g.livePodAt(1, 1); pod != nil {
+		t.Fatal("destroyed pod is still live")
+	}
+	if player.AP != 1 {
+		t.Fatalf("AP = %d, want 1 (empty pod yields no AP)", player.AP)
+	}
+	if g.turn != 0 {
+		t.Fatalf("turn = %d, want 0 (smashing empty pod is free)", g.turn)
+	}
+
+	for range podChargeTurns + 1 {
+		g.advanceTurn()
+	}
+	if len(g.monsters) != 0 {
+		t.Fatalf("monsters = %d, want 0 (destroyed pod must not spawn)", len(g.monsters))
 	}
 }
 

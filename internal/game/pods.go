@@ -23,6 +23,9 @@ type spawnRule struct {
 	alive       int // monsters currently alive that this rule spawned
 }
 
+// podChargeTurns is how long a pod stays charged before its monster spawns.
+const podChargeTurns = 4
+
 // livePod is a single pod cell chosen as a spawner.
 type livePod struct {
 	x, y int
@@ -31,10 +34,14 @@ type livePod struct {
 	remaining int
 	// lastSpawn is the turn of the last spawn, or -1 before the first spawn.
 	lastSpawn int
-	// monster is the next monster pre-rolled and held invisibly in the pod.
-	// hasMonster is false once the pod has no spawns left.
+	// monster is the monster assigned to the pod while it is charging.
+	// hasMonster is true from assignment until the monster spawns or the pod
+	// is destroyed.
 	monster    config.Monster
 	hasMonster bool
+	// readyTurn is the turn on which the charged monster spawns, or -1 while
+	// the pod is empty.
+	readyTurn int
 	// destroyed marks a pod that has been smashed so it no longer spawns.
 	destroyed bool
 }
@@ -82,8 +89,7 @@ func newPodSystem(gameMap *config.Map, monsters *config.MonsterSet, rng *rand.Ra
 
 		rule := &spawnRule{cfg: *cfg, monsters: choices, totalWeight: totalWeight}
 		for _, c := range selectCells(cells, cfg.Count, rng) {
-			pod := &livePod{x: c.x, y: c.y, remaining: cfg.Total, lastSpawn: -1}
-			rule.allocate(pod, rng)
+			pod := &livePod{x: c.x, y: c.y, remaining: cfg.Total, lastSpawn: -1, readyTurn: -1}
 			rule.pods = append(rule.pods, pod)
 		}
 		ps.rules = append(ps.rules, rule)
@@ -92,19 +98,11 @@ func newPodSystem(gameMap *config.Map, monsters *config.MonsterSet, rng *rand.Ra
 	return ps, nil
 }
 
-// allocate pre-rolls the monster a pod holds invisibly until its next spawn.
-// A spent pod (positive Total, zero remaining) holds no monster.
-func (r *spawnRule) allocate(pod *livePod, rng *rand.Rand) {
-	pod.monster = config.Monster{}
-	pod.hasMonster = false
-	if rng == nil || len(r.monsters) == 0 || r.totalWeight <= 0 {
-		return
-	}
-	if r.cfg.Total > 0 && pod.remaining <= 0 {
-		return
-	}
+// charge assigns a monster to a pod and starts its spawn countdown.
+func (r *spawnRule) charge(pod *livePod, turn int, rng *rand.Rand) {
 	pod.monster = r.pickMonster(rng)
 	pod.hasMonster = true
+	pod.readyTurn = turn + podChargeTurns
 }
 
 // pickMonster chooses one of the rule's monsters using the configured
@@ -152,8 +150,9 @@ func selectCells(cells []pos, count int, rng *rand.Rand) []pos {
 	return shuffled[:count]
 }
 
-// tick advances the spawner logic one turn, spawning monsters when trigger
-// conditions hold.
+// tick advances the spawner logic one turn. Trigger conditions decide when an
+// empty pod charges; once charged, its countdown runs and it spawns after
+// podChargeTurns turns regardless of range or line of sight.
 func (g *Game) tickPods() {
 	if g.podSystem == nil || g.rng == nil || g.player == nil {
 		return
@@ -164,25 +163,54 @@ func (g *Game) tickPods() {
 			continue
 		}
 
-		if tr.MinTurn > 0 && g.turn < tr.MinTurn {
-			continue
-		}
-		if tr.MaxTurn > 0 && g.turn > tr.MaxTurn {
-			continue
-		}
-		if tr.MaxAlive > 0 && rule.alive >= tr.MaxAlive {
-			continue
-		}
-
 		for _, pod := range rule.pods {
-			if tr.MaxAlive > 0 && rule.alive >= tr.MaxAlive {
-				break
-			}
-			if pod.destroyed || !pod.hasMonster {
+			if pod.destroyed {
 				continue
 			}
-			// A spent pod (positive Total, zero remaining) never spawns again.
+
+			if pod.hasMonster {
+				if g.turn < pod.readyTurn {
+					continue
+				}
+				if tr.MaxAlive > 0 && rule.alive >= tr.MaxAlive {
+					continue
+				}
+				if len(rule.monsters) == 0 || rule.totalWeight <= 0 {
+					continue
+				}
+				// Never spawn on top of an existing monster or the player.
+				if g.monsterAt(pod.x, pod.y) != nil {
+					continue
+				}
+				if g.player != nil && g.player.X == pod.x && g.player.Y == pod.y {
+					continue
+				}
+
+				m := g.spawnMonster(pod.monster, pod.x, pod.y)
+				m.rule = rule
+				rule.alive++
+				if rule.cfg.Total > 0 {
+					pod.remaining--
+				}
+				pod.lastSpawn = g.turn
+				pod.monster = config.Monster{}
+				pod.hasMonster = false
+				pod.readyTurn = -1
+				continue
+			}
+
+			// Trigger conditions only gate when an empty pod starts charging.
+			if tr.MinTurn > 0 && g.turn < tr.MinTurn {
+				continue
+			}
+			if tr.MaxTurn > 0 && g.turn > tr.MaxTurn {
+				continue
+			}
+			// A spent pod (positive Total, zero remaining) never charges again.
 			if rule.cfg.Total > 0 && pod.remaining <= 0 {
+				continue
+			}
+			if tr.MaxAlive > 0 && rule.alive >= tr.MaxAlive {
 				continue
 			}
 			if tr.Cooldown > 0 && pod.lastSpawn >= 0 && g.turn-pod.lastSpawn < tr.Cooldown {
@@ -194,25 +222,10 @@ func (g *Game) tickPods() {
 			if g.rng.Float64() >= tr.SpawnChance() {
 				continue
 			}
-			// Never spawn on top of an existing monster or the player.
-			if g.monsterAt(pod.x, pod.y) != nil {
-				continue
-			}
-			if g.player != nil && g.player.X == pod.x && g.player.Y == pod.y {
-				continue
-			}
-
 			if len(rule.monsters) == 0 || rule.totalWeight <= 0 {
 				continue
 			}
-			m := g.spawnMonster(pod.monster, pod.x, pod.y)
-			m.rule = rule
-			rule.alive++
-			if rule.cfg.Total > 0 {
-				pod.remaining--
-			}
-			pod.lastSpawn = g.turn
-			rule.allocate(pod, g.rng)
+			rule.charge(pod, g.turn, g.rng)
 		}
 	}
 }
@@ -266,18 +279,32 @@ func (g *Game) livePodAt(x, y int) *livePod {
 	return nil
 }
 
-// destroyPod smashes a pod tile in one hit. Any monster allocated inside the
-// pod is killed without leaving a corpse or blood, and the pod tile becomes
-// its destroyed variant.
+// podContainsMonster reports whether the pod cell at (x, y) currently holds a
+// monster waiting to spawn.
+func (g *Game) podContainsMonster(x, y int) bool {
+	pod := g.livePodAt(x, y)
+	return pod != nil && pod.hasMonster
+}
+
+// destroyPod smashes a pod tile in one hit. A contained monster is killed
+// without leaving a corpse or blood and grants the player one ability point
+// (up to the AP cap). The pod tile becomes its destroyed variant.
 func (g *Game) destroyPod(x, y int) {
 	tile, ok := g.tileAt(x, y)
 	if !ok || !tile.IsPod {
 		return
 	}
+	contained := false
 	if pod := g.livePodAt(x, y); pod != nil {
+		contained = pod.hasMonster
 		pod.destroyed = true
 		pod.hasMonster = false
 		pod.monster = config.Monster{}
+		pod.readyTurn = -1
 	}
 	g.replaceTileWithDestroyed(x, y)
+	if contained && g.player != nil && g.player.AP < g.player.MaxAP {
+		g.player.AP++
+		g.spawnFloater(x, y, "1", g.themeColors[themeAbility])
+	}
 }

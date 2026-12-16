@@ -68,8 +68,8 @@ type PodRule struct {
 	// Total caps how many monsters a single pod may spawn before it is spent.
 	// 0 means unlimited.
 	Total int `toml:"total"`
-	// Trigger is the set of conditions that must all hold for a pod to spawn.
-	// A nil Trigger means the pod never spawns.
+	// Trigger is the set of conditions that must all hold for an empty pod to
+	// start charging toward a spawn. A nil Trigger means the pod never spawns.
 	Trigger *Trigger `toml:"trigger"`
 }
 
@@ -81,32 +81,36 @@ type MonsterSpawn struct {
 	Weight float64 `toml:"weight"`
 }
 
-// Trigger is the set of conditions that must all hold on a turn before a pod
-// attempts to spawn. Conditions left unset are disabled.
+// Trigger is the set of conditions that must all hold on a turn before an
+// empty pod starts charging. Once charged, a pod waits four turns and then
+// spawns regardless of range or line of sight. Conditions left unset are
+// disabled.
 type Trigger struct {
-	// Chance is the per-turn probability of spawning once the other conditions
-	// hold. It defaults to 1.0 (always) when omitted.
+	// Chance is the per-turn probability of starting a charge once the other
+	// conditions hold. It defaults to 1.0 (always) when omitted.
 	Chance *float64 `toml:"chance"`
 	// Range requires the player to be within this many tiles of the pod. 0
 	// disables the distance gate.
 	Range int `toml:"range"`
 	// LineOfSight requires the pod to see the player.
 	LineOfSight bool `toml:"line_of_sight"`
-	// Cooldown is the minimum number of turns between a pod's spawn attempts.
-	// 0 disables the delay.
+	// Cooldown is the minimum number of turns between a pod's spawn and its
+	// next charge attempt. 0 disables the delay.
 	Cooldown int `toml:"cooldown"`
-	// MinTurn and MaxTurn bound when the pod may spawn by turn number. 0
-	// disables the bound (turns are 1-based).
+	// MinTurn and MaxTurn bound when an empty pod may start charging by turn
+	// number. 0 disables the bound (turns are 1-based).
 	MinTurn int `toml:"min_turn"`
 	MaxTurn int `toml:"max_turn"`
-	// MaxAlive stops the pod from spawning while this many monsters from the
-	// same rule are already alive. 0 disables the cap.
+	// MaxAlive stops an empty pod from starting a charge and a charged pod
+	// from spawning while this many monsters from the same rule are already
+	// alive. 0 disables the cap.
 	MaxAlive int `toml:"max_alive"`
 }
 
-// SpawnChance returns the probability a pod spawns once its other trigger
-// conditions hold. It defaults to 1.0 when chance is unset. The result is only
-// meaningful for a non-nil Trigger; a nil Trigger means the pod never spawns.
+// SpawnChance returns the probability an empty pod starts charging once its
+// other trigger conditions hold. It defaults to 1.0 when chance is unset. The
+// result is only meaningful for a non-nil Trigger; a nil Trigger means the pod
+// never spawns.
 func (t *Trigger) SpawnChance() float64 {
 	if t == nil || t.Chance == nil {
 		return 1.0
