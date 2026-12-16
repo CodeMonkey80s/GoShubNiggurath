@@ -434,7 +434,7 @@ func newPodDestructionTestGame(t *testing.T, grid []string, pods []config.PodRul
 		rng:         rand.New(rand.NewSource(1)),
 		monsterPos:  make(map[pos]*monster),
 		bloody:      make(map[pos]bool),
-		corpses:     make(map[pos]bool),
+		corpses:     make(map[pos]int),
 		scene:       scenePlaying,
 	}
 	ps, err := newPodSystem(gameMap, g.monsterDefs, g.rng)

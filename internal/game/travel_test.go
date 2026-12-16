@@ -87,7 +87,7 @@ func TestSpaceOnExitTravelsToNextMap(t *testing.T) {
 		frenzies:    []*frenzyBurst{{}},
 		floaters:    []*floater{{}},
 		bloody:      map[pos]bool{{x: 1, y: 1}: true},
-		corpses:     map[pos]bool{{x: 1, y: 1}: true},
+		corpses:     map[pos]int{{x: 1, y: 1}: 1},
 		visited:     map[pos]bool{{x: 1, y: 1}: true},
 	}
 
@@ -229,40 +229,40 @@ func TestSpaceOnFinalExitShowsWinScene(t *testing.T) {
 	if g.scene != scenePlaying {
 		t.Fatalf("scene = %v before fade completes, want playing", g.scene)
 	}
-	g.update(mapFadeOut.duration / 2)
+	if alpha := g.travelFadeAlpha(); alpha != 0 {
+		t.Fatalf("cover alpha at start of win exit = %d, want 0", alpha)
+	}
+	g.update(teleportFadeDuration / 2)
 	if g.scene != scenePlaying {
 		t.Fatalf("scene = %v mid fade-out, want playing", g.scene)
 	}
-	g.update(mapFadeOut.duration / 2)
+	if alpha := g.travelFadeAlpha(); alpha != 0 {
+		t.Fatalf("cover alpha mid win exit = %d, want 0", alpha)
+	}
+	g.update(teleportFadeDuration / 2)
+	if g.scene != scenePlaying {
+		t.Fatalf("scene = %v at end of fade-out, want playing", g.scene)
+	}
+	if alpha := g.travelFadeAlpha(); alpha != 0 {
+		t.Fatalf("cover alpha at end of fade-out = %d, want 0", alpha)
+	}
+	g.update(travelHoldDuration)
 	if g.scene != sceneWin {
-		t.Fatalf("scene = %v at end of fade-out, want win", g.scene)
+		t.Fatalf("scene = %v, want win", g.scene)
 	}
 	if g.winElapsed != 0 {
 		t.Fatalf("win elapsed = %v, want 0", g.winElapsed)
 	}
+	if g.travelTarget != "" || g.travelPhase != travelIdle {
+		t.Fatalf("travel still active on win screen: target=%q phase=%v", g.travelTarget, g.travelPhase)
+	}
+	if alpha := g.travelFadeAlpha(); alpha != 0 {
+		t.Fatalf("cover alpha on win screen = %d, want 0", alpha)
+	}
 	if !g.player.hidden || g.player.renderAlpha() != 0 {
 		t.Fatalf("player visible on win screen: hidden=%v alpha=%d", g.player.hidden, g.player.renderAlpha())
 	}
-	if alpha := g.travelFadeAlpha(); alpha != 255 {
-		t.Fatalf("cover alpha at start of win fade-in = %d, want 255", alpha)
-	}
-
-	g.update(mapFadeIn.duration / 2)
-	if g.scene != sceneWin {
-		t.Fatalf("scene = %v mid fade-in, want win", g.scene)
-	}
-	if alpha := g.travelFadeAlpha(); alpha == 0 || alpha == 255 {
-		t.Fatalf("cover alpha mid win fade-in = %d, want partial fade", alpha)
-	}
-
-	g.update(mapFadeIn.duration / 2)
-	if g.scene != sceneWin {
-		t.Fatalf("scene = %v after fade-in, want win", g.scene)
-	}
-	if alpha := g.travelFadeAlpha(); alpha != 0 {
-		t.Fatalf("cover alpha after win fade-in = %d, want 0", alpha)
-	}
-	g.player.update(mapFadeIn.duration)
+	g.player.update(travelHoldDuration)
 	if alpha := g.player.renderAlpha(); alpha != 0 {
 		t.Fatalf("player became visible on win screen: alpha=%d", alpha)
 	}

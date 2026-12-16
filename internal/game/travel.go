@@ -12,6 +12,10 @@ import (
 const (
 	exitGlyph      = '>'
 	winDestination = "win"
+
+	// travelHoldDuration is how long the player stays fully invisible before
+	// the win screen replaces the play scene.
+	travelHoldDuration = 150 * time.Millisecond
 )
 
 // travelPhase is the stage of a screen fade around a map transition.
@@ -75,13 +79,27 @@ func (g *Game) updateTravelFade(dt time.Duration) {
 			g.player.teleporting = true
 			g.player.teleportElapsed = min(g.travelFadeElapsed, teleportFadeDuration)
 		}
-		if g.travelFadeElapsed < mapFadeOut.duration {
+
+		// The win screen has its own transition, so the final elevator skips
+		// the map screen fade and only waits for the player to disappear.
+		winExit := g.travelTarget == winDestination
+		fadeDuration := mapFadeOut.duration
+		if winExit {
+			fadeDuration = teleportFadeDuration + travelHoldDuration
+		}
+		if g.travelFadeElapsed < fadeDuration {
 			return
 		}
 
 		target := g.travelTarget
-		g.travelFadeElapsed = 0
-		g.travelPhase = travelFadingIn
+		if winExit {
+			g.travelTarget = ""
+			g.travelPhase = travelIdle
+			g.travelFadeElapsed = 0
+		} else {
+			g.travelFadeElapsed = 0
+			g.travelPhase = travelFadingIn
+		}
 		if err := g.travelForward(target); err != nil {
 			g.logTravelError(err)
 			if g.player != nil {
@@ -102,7 +120,7 @@ func (g *Game) updateTravelFade(dt time.Duration) {
 // during a map transition. It rises to fully opaque during the fade-out, then
 // drops back to transparent during the fade-in.
 func (g *Game) travelFadeAlpha() uint8 {
-	if g.travelTarget == "" {
+	if g.travelTarget == "" || g.travelTarget == winDestination {
 		return 0
 	}
 	if g.travelPhase == travelFadingIn {
@@ -165,7 +183,7 @@ func (g *Game) enterMap(nextMap *config.Map, podSystem *podSystem, terminals []*
 	g.frenzies = nil
 	g.floaters = nil
 	g.bloody = make(map[pos]bool)
-	g.corpses = make(map[pos]bool)
+	g.corpses = make(map[pos]int)
 	g.visited = make(map[pos]bool)
 	g.preyVision = false
 

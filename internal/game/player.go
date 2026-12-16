@@ -402,18 +402,26 @@ func (g *Game) regeneratePlayer() {
 	})
 }
 
-// consumePlayer consumes a corpse lying under the player, granting one ability
-// point if the player has not reached the cap, then advances the turn. Without
-// a corpse (or when the ability point cap is reached) it just waits.
+// consumePlayer consumes the corpse stack lying under the player, then
+// advances the turn. A single corpse grants one ability point; a pile of two
+// or more refills all ability points in the same single turn. Without a corpse
+// (or when the ability point cap is reached) it just waits.
 func (g *Game) consumePlayer() {
 	if g.player.busy() {
 		return
 	}
 	at := pos{x: g.player.X, y: g.player.Y}
-	if g.hasCorpse(at.x, at.y) && g.player.AP < g.player.MaxAP {
+	count := g.corpseCount(at.x, at.y)
+	if count > 0 && g.player.AP < g.player.MaxAP {
 		delete(g.corpses, at)
-		g.player.AP++
-		g.spawnFloater(g.player.X, g.player.Y, "1", g.themeColors[themeAbility])
+		gained := 1
+		if count >= 2 {
+			gained = g.player.MaxAP - g.player.AP
+			g.player.AP = g.player.MaxAP
+		} else {
+			g.player.AP++
+		}
+		g.spawnFloater(g.player.X, g.player.Y, strconv.Itoa(gained), g.themeColors[themeAbility])
 	}
 	g.waitPlayer()
 }

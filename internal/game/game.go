@@ -45,10 +45,10 @@ type Game struct {
 	beams       []*beam
 	frenzies    []*frenzyBurst
 	floaters    []*floater
-	// bloody marks cells splattered with blood; corpses marks cells holding a
-	// monster corpse.
+	// bloody marks cells splattered with blood; corpses maps cells to the
+	// number of monster corpses stacked on them.
 	bloody  map[pos]bool
-	corpses map[pos]bool
+	corpses map[pos]int
 
 	// visited marks cells the player has stood on, used as teleport targets.
 	visited map[pos]bool
@@ -229,7 +229,7 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		rng:          rng,
 		monsterPos:   make(map[pos]*monster),
 		bloody:       make(map[pos]bool),
-		corpses:      make(map[pos]bool),
+		corpses:      make(map[pos]int),
 		visited:      make(map[pos]bool),
 		gameSettings: settings,
 		scene:        sceneTitle,
@@ -436,7 +436,8 @@ func (g *Game) render() error {
 	}
 
 	for p := range g.corpses {
-		if err := g.drawGlyph(p.x, p.y, corpseGlyph, g.bloodBrightColor(), g.corpseBackgroundColor(p.x, p.y)); err != nil {
+		fg, bg := g.corpseColors(p.x, p.y)
+		if err := g.drawGlyph(p.x, p.y, corpseGlyph, fg, bg); err != nil {
 			return err
 		}
 	}

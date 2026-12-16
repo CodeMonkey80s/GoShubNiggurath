@@ -107,7 +107,7 @@ func TestScenePlayingSpaceConsumesCorpse(t *testing.T) {
 		tiles:   testTiles(t),
 		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
 		player:  &Player{X: 2, Y: 1, AP: 1, MaxAP: 3, speed: moveDuration, bumpSpeed: bumpDuration, energy: turnMeter{speed: playerSpeed, amount: energyPerAction}},
-		corpses: map[pos]bool{{x: 2, y: 1}: true},
+		corpses: map[pos]int{{x: 2, y: 1}: 1},
 	}
 
 	if g.handleKey(sdl.K_SPACE) {
@@ -167,7 +167,7 @@ func TestScenePlayingSpaceExitsPreyVisionWithoutConsumingCorpse(t *testing.T) {
 			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
 		},
 		preyVision: true,
-		corpses:    map[pos]bool{{x: 2, y: 1}: true},
+		corpses:    map[pos]int{{x: 2, y: 1}: 1},
 	}
 
 	if g.handleKey(sdl.K_SPACE) {

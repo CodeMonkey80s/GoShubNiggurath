@@ -1,6 +1,8 @@
 package game
 
 const (
+	// zombieName identifies the Zombie among the monster definitions.
+	zombieName = "Zombie"
 	// mindflyerName identifies the Mindflyer among the monster definitions.
 	mindflyerName = "Mindflyer"
 	// mindflyerWanderRadius confines the Mindflyer's wander targets to a 9x9
@@ -49,7 +51,9 @@ var cardinalSteps = [...]pos{
 
 // actMonster performs one due action for a monster. It switches its target to
 // the player when it has line of sight, otherwise wanders toward a random
-// walkable point. The Mindflyer wanders within a small area around itself and
+// walkable point. The Zombie instead targets the player whenever a walkable
+// path connects them, even without line of sight; non-walkable tiles block
+// that route. The Mindflyer wanders within a small area around itself and
 // periodically teleports far away when not pursuing the player. It attacks
 // when adjacent to the player and moves one step toward its target otherwise.
 func (g *Game) actMonster(m *monster) {
@@ -72,10 +76,16 @@ func (g *Game) actMonster(m *monster) {
 		return
 	}
 
-	// Zombie and Bloater share this default chase-and-wander behavior.
+	// Zombie and Bloater share this default chase-and-wander behavior, except
+	// that the Zombie follows any walkable route to the player rather than
+	// requiring line of sight.
 	mindflyer := m.def.Name == mindflyerName
 	playerPos := pos{x: g.player.X, y: g.player.Y}
-	if g.hasLineOfSight(m.x, m.y, g.player.X, g.player.Y) {
+	pursues := g.hasLineOfSight(m.x, m.y, g.player.X, g.player.Y)
+	if m.def.Name == zombieName {
+		pursues = g.hasWalkablePath(pos{x: m.x, y: m.y}, playerPos)
+	}
+	if pursues {
 		if !m.pursuing {
 			g.spawnMonsterFloater(m, "!", colorOrange)
 			m.pursuing = true
@@ -543,6 +553,36 @@ func (g *Game) forEachFreeWalkableCell(from pos, fn func(pos)) {
 		}
 		fn(p)
 	})
+}
+
+// hasWalkablePath reports whether a four-directional path of walkable tiles
+// connects from to to, ignoring other monsters. Non-walkable tiles (including
+// transparent barriers) block the route.
+func (g *Game) hasWalkablePath(from, to pos) bool {
+	if from == to {
+		return true
+	}
+	visited := map[pos]bool{from: true}
+	queue := []pos{from}
+	for head := 0; head < len(queue); head++ {
+		cur := queue[head]
+		for _, d := range cardinalSteps {
+			next := pos{x: cur.x + d.x, y: cur.y + d.y}
+			if visited[next] {
+				continue
+			}
+			tile, ok := g.tileAt(next.x, next.y)
+			if !ok || !tile.IsWalkable {
+				continue
+			}
+			if next == to {
+				return true
+			}
+			visited[next] = true
+			queue = append(queue, next)
+		}
+	}
+	return false
 }
 
 // reachableFrom returns every cell reachable from from by a four-directional

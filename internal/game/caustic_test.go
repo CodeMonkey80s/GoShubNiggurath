@@ -205,7 +205,7 @@ func TestCausticProjectileHitsOtherMonster(t *testing.T) {
 	if g.monsterAt(1, 1) != caustic {
 		t.Fatal("Caustic disappeared after firing")
 	}
-	if !g.corpses[pos{x: blocker.x, y: blocker.y}] {
+	if !g.hasCorpse(blocker.x, blocker.y) {
 		t.Fatalf("no corpse left at (%d,%d)", blocker.x, blocker.y)
 	}
 	if player.HP != 3 {

@@ -56,7 +56,7 @@ type monster struct {
 
 	// AI state. target is the cell the monster is moving toward; hasTarget is
 	// false until one is chosen. pursuing is true while the monster currently
-	// sees and chases the player. lastTeleportTurn records the game turn of
+	// chases the player. lastTeleportTurn records the game turn of
 	// the monster's most recent teleport, used by the Mindflyer's cooldown.
 	target           pos
 	hasTarget        bool

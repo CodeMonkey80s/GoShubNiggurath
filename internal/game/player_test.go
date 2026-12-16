@@ -24,6 +24,10 @@ is_walkable = false
 [tile."."]
 is_walkable = true
 is_transparent = true
+
+[tile."D"]
+is_walkable = false
+is_transparent = true
 `
 	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
 		t.Fatalf("writing test tiles: %v", err)
@@ -381,7 +385,7 @@ func TestConsumePlayerConsumesCorpseAndGrantsAbilityPoint(t *testing.T) {
 			speed: moveDuration, bumpSpeed: bumpDuration,
 			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
 		},
-		corpses:     map[pos]bool{{x: 2, y: 1}: true},
+		corpses:     map[pos]int{{x: 2, y: 1}: 1},
 		themeColors: map[string]sdl.Color{themeAbility: colorBrightAbility},
 	}
 
@@ -401,6 +405,58 @@ func TestConsumePlayerConsumesCorpseAndGrantsAbilityPoint(t *testing.T) {
 	}
 }
 
+func TestConsumePlayerFromCorpsePileRefillsAllAbilityPointsInOneTurn(t *testing.T) {
+	g := &Game{
+		tiles:   testTiles(t),
+		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		player: &Player{
+			X: 2, Y: 1, AP: 1, MaxAP: 5,
+			speed: moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+		corpses:     map[pos]int{{x: 2, y: 1}: 3},
+		themeColors: map[string]sdl.Color{themeAbility: colorBrightAbility},
+	}
+
+	g.consumePlayer()
+	if g.turn != 1 {
+		t.Fatalf("turn = %d, want 1", g.turn)
+	}
+	if g.player.AP != 5 {
+		t.Fatalf("AP = %d, want 5", g.player.AP)
+	}
+	if g.hasCorpse(2, 1) {
+		t.Fatal("corpse pile was not removed after consuming")
+	}
+	if len(g.floaters) != 1 || g.floaters[0].text != "4" || g.floaters[0].color != colorBrightAbility {
+		t.Fatalf("floaters = %+v, want one ability-colored \"4\"", g.floaters)
+	}
+}
+
+func TestConsumePlayerFromCorpsePileAtMaxAbilityPointsKeepsPile(t *testing.T) {
+	g := &Game{
+		tiles:   testTiles(t),
+		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		player: &Player{
+			X: 2, Y: 1, AP: 3, MaxAP: 3,
+			speed: moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+		corpses: map[pos]int{{x: 2, y: 1}: 2},
+	}
+
+	g.consumePlayer()
+	if g.turn != 1 {
+		t.Fatalf("turn = %d, want 1", g.turn)
+	}
+	if g.player.AP != 3 {
+		t.Fatalf("AP = %d, want 3", g.player.AP)
+	}
+	if g.corpseCount(2, 1) != 2 {
+		t.Fatalf("corpse count = %d, want 2 preserved", g.corpseCount(2, 1))
+	}
+}
+
 func TestConsumePlayerAtMaxAbilityPointsOnlyAdvancesTurn(t *testing.T) {
 	g := &Game{
 		tiles:   testTiles(t),
@@ -410,7 +466,7 @@ func TestConsumePlayerAtMaxAbilityPointsOnlyAdvancesTurn(t *testing.T) {
 			speed: moveDuration, bumpSpeed: bumpDuration,
 			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
 		},
-		corpses: map[pos]bool{{x: 2, y: 1}: true},
+		corpses: map[pos]int{{x: 2, y: 1}: 1},
 	}
 
 	g.consumePlayer()
@@ -434,7 +490,7 @@ func TestConsumePlayerWithoutCorpseActsAsWait(t *testing.T) {
 			speed: moveDuration, bumpSpeed: bumpDuration,
 			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
 		},
-		corpses: map[pos]bool{{x: 1, y: 1}: true},
+		corpses: map[pos]int{{x: 1, y: 1}: 1},
 	}
 
 	g.consumePlayer()
@@ -459,7 +515,7 @@ func TestConsumePlayerIgnoredDuringSlide(t *testing.T) {
 			animating: true,
 			energy:    turnMeter{speed: playerSpeed, amount: energyPerAction},
 		},
-		corpses: map[pos]bool{{x: 2, y: 1}: true},
+		corpses: map[pos]int{{x: 2, y: 1}: 1},
 	}
 
 	g.consumePlayer()

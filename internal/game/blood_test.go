@@ -23,7 +23,7 @@ func newBloodTestGame(t *testing.T, player *Player) *Game {
 		player:     player,
 		monsterPos: make(map[pos]*monster),
 		bloody:     make(map[pos]bool),
-		corpses:    make(map[pos]bool),
+		corpses:    make(map[pos]int),
 	}
 }
 
@@ -293,5 +293,48 @@ func TestPlayerHitBloodiesTileAndTurnsRedForThreeTurns(t *testing.T) {
 	g.turn = 4 + bloodiedTurns
 	if g.isBloodied(player.bloodiedUntil) {
 		t.Fatalf("player still red on turn %d after second hit", g.turn)
+	}
+}
+
+func TestCorpsesStackOnSameTileAndTurnBright(t *testing.T) {
+	g := newBloodTestGame(t, &Player{X: 1, Y: 3})
+	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 1, Speed: 100}, 3, 2)
+
+	g.attackMonster(m)
+	if g.corpseCount(3, 2) != 1 || g.isCorpsePile(3, 2) {
+		t.Fatalf("corpse count = %d, pile = %v; want 1, false", g.corpseCount(3, 2), g.isCorpsePile(3, 2))
+	}
+	fg, bg := g.corpseColors(3, 2)
+	if fg != g.bloodDimColor() || bg != g.bloodDimColor() {
+		t.Fatalf("single corpse colors = %+v / %+v, want dim glyph on dim background", fg, bg)
+	}
+
+	m2 := g.spawnMonster(config.Monster{Glyph: "B", HP: 1, Speed: 100}, 3, 2)
+	g.attackMonster(m2)
+	if g.corpseCount(3, 2) != 2 || !g.isCorpsePile(3, 2) {
+		t.Fatalf("corpse count = %d, pile = %v; want 2, true", g.corpseCount(3, 2), g.isCorpsePile(3, 2))
+	}
+	fg, bg = g.corpseColors(3, 2)
+	if fg != g.bloodBrightColor() || bg != g.bloodDimColor() {
+		t.Fatalf("corpse pile colors = %+v / %+v, want bright glyph on dim background", fg, bg)
+	}
+}
+
+func TestCorpsePileBrightensGlyphWhenBloodDisabled(t *testing.T) {
+	g := newBloodTestGame(t, &Player{X: 1, Y: 3})
+	g.bloodDisabled = true
+	g.placeCorpse(3, 2)
+
+	fg, singleBg := g.corpseColors(3, 2)
+	if fg != g.bloodDimColor() {
+		t.Fatalf("single corpse fg = %+v, want dim blood", fg)
+	}
+	g.placeCorpse(3, 2)
+	fg, pileBg := g.corpseColors(3, 2)
+	if fg != g.bloodBrightColor() {
+		t.Fatalf("corpse pile fg = %+v, want bright blood", fg)
+	}
+	if pileBg != singleBg {
+		t.Fatalf("corpse pile bg = %+v, want same background as single corpse %+v", pileBg, singleBg)
 	}
 }
