@@ -1,6 +1,10 @@
 package game
 
-import "github.com/veandco/go-sdl2/sdl"
+import (
+	"unicode/utf8"
+
+	"github.com/veandco/go-sdl2/sdl"
+)
 
 // hudPointGlyph is the CP437 square glyph used for health and action-point
 // bars. It lives in the atlas's extended glyph row and blits transparently.
@@ -14,14 +18,51 @@ var defaultHudTint = sdl.Color{R: 0, G: 0, B: 0, A: 179}
 // viewport.
 const hudRow = viewportRows - 2
 
-// drawHUD renders the player's health, enabled abilities and action points on
-// the bottom row of the viewport, as a single centered group:
+// upperHudHeight is the number of tile rows the upper HUD strip occupies at
+// the top of the viewport, matching the bottom HUD strip's height.
+const upperHudHeight = 3
+
+// upperHudRow is the tile row the map name occupies, centered vertically in
+// the upper HUD strip.
+const upperHudRow = upperHudHeight / 2
+
+// drawHUD renders the upper and bottom HUD strips.
+func (g *Game) drawHUD() error {
+	if err := g.drawUpperHUD(); err != nil {
+		return err
+	}
+	return g.drawBottomHUD()
+}
+
+// drawUpperHUD renders the current map name centered horizontally and
+// vertically in a three-row strip at the top of the viewport, over a
+// full-width tint controlled by hud_tint.
+func (g *Game) drawUpperHUD() error {
+	strip := sdl.Rect{
+		Y: 0,
+		W: viewportCols * g.font.cellWidth,
+		H: g.font.cellHeight * upperHudHeight,
+	}
+	if err := g.fillBlendedRect(strip, g.hudTint); err != nil {
+		return err
+	}
+	if g.gameMap == nil {
+		return nil
+	}
+
+	name := g.gameMap.Name
+	x := float64(viewportCols-utf8.RuneCountInString(name)) / 2
+	return g.drawTextRowAlpha(name, x, float64(upperHudRow), g.themeColors[themePrimary], 255)
+}
+
+// drawBottomHUD renders the player's health, enabled abilities and action
+// points on the bottom row of the viewport, as a single centered group:
 //
 //	■■■ 01 ■■■
 //
 // A full-width tint strip is filled first so the HUD stays readable over the
 // map tiles beneath, its alpha controlled by hud_tint.
-func (g *Game) drawHUD() error {
+func (g *Game) drawBottomHUD() error {
 	row := float64(hudRow)
 
 	strip := sdl.Rect{

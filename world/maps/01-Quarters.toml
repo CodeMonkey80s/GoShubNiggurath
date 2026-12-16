@@ -36,7 +36,7 @@ terminals = [
 
 [elevators]
 "<" = "-"
-">" = "win"
+">" = "03-Twisted-Corridors"
 
 [[pods]]
 count = 8
@@ -47,6 +47,6 @@ monsters = [
 total = 1
 
 [pods.trigger]
-chance = 0.8
+chance = 0.7
 line_of_sight = false
-range = 5
+range = 20
