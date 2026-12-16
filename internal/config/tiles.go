@@ -10,6 +10,7 @@ type Tile struct {
 	IsWalkable    bool   `toml:"is_walkable"`
 	IsTransparent bool   `toml:"is_transparent"`
 	IsTerminal    bool   `toml:"is_terminal"`
+	IsPod         bool   `toml:"is_pod"`
 	IsHazardous   bool   `toml:"is_hazardous"`
 	DestroysInto  string `toml:"destroys_into"`
 	Fg            string `toml:"fg"`

@@ -31,6 +31,12 @@ type livePod struct {
 	remaining int
 	// lastSpawn is the turn of the last spawn, or -1 before the first spawn.
 	lastSpawn int
+	// monster is the next monster pre-rolled and held invisibly in the pod.
+	// hasMonster is false once the pod has no spawns left.
+	monster    config.Monster
+	hasMonster bool
+	// destroyed marks a pod that has been smashed so it no longer spawns.
+	destroyed bool
 }
 
 // podSystem owns every live pod and rolls to spawn monsters on game turns.
@@ -76,12 +82,29 @@ func newPodSystem(gameMap *config.Map, monsters *config.MonsterSet, rng *rand.Ra
 
 		rule := &spawnRule{cfg: *cfg, monsters: choices, totalWeight: totalWeight}
 		for _, c := range selectCells(cells, cfg.Count, rng) {
-			rule.pods = append(rule.pods, &livePod{x: c.x, y: c.y, remaining: cfg.Total, lastSpawn: -1})
+			pod := &livePod{x: c.x, y: c.y, remaining: cfg.Total, lastSpawn: -1}
+			rule.allocate(pod, rng)
+			rule.pods = append(rule.pods, pod)
 		}
 		ps.rules = append(ps.rules, rule)
 	}
 
 	return ps, nil
+}
+
+// allocate pre-rolls the monster a pod holds invisibly until its next spawn.
+// A spent pod (positive Total, zero remaining) holds no monster.
+func (r *spawnRule) allocate(pod *livePod, rng *rand.Rand) {
+	pod.monster = config.Monster{}
+	pod.hasMonster = false
+	if rng == nil || len(r.monsters) == 0 || r.totalWeight <= 0 {
+		return
+	}
+	if r.cfg.Total > 0 && pod.remaining <= 0 {
+		return
+	}
+	pod.monster = r.pickMonster(rng)
+	pod.hasMonster = true
 }
 
 // pickMonster chooses one of the rule's monsters using the configured
@@ -155,6 +178,9 @@ func (g *Game) tickPods() {
 			if tr.MaxAlive > 0 && rule.alive >= tr.MaxAlive {
 				break
 			}
+			if pod.destroyed || !pod.hasMonster {
+				continue
+			}
 			// A spent pod (positive Total, zero remaining) never spawns again.
 			if rule.cfg.Total > 0 && pod.remaining <= 0 {
 				continue
@@ -179,14 +205,14 @@ func (g *Game) tickPods() {
 			if len(rule.monsters) == 0 || rule.totalWeight <= 0 {
 				continue
 			}
-			def := rule.pickMonster(g.rng)
-			m := g.spawnMonster(def, pod.x, pod.y)
+			m := g.spawnMonster(pod.monster, pod.x, pod.y)
 			m.rule = rule
 			rule.alive++
 			if rule.cfg.Total > 0 {
 				pod.remaining--
 			}
 			pod.lastSpawn = g.turn
+			rule.allocate(pod, g.rng)
 		}
 	}
 }
@@ -223,4 +249,35 @@ func (g *Game) hasLineOfSight(x0, y0, x1, y1 int) bool {
 		}
 	}
 	return true
+}
+
+// livePodAt returns the live pod at (x, y), or nil.
+func (g *Game) livePodAt(x, y int) *livePod {
+	if g.podSystem == nil {
+		return nil
+	}
+	for _, rule := range g.podSystem.rules {
+		for _, pod := range rule.pods {
+			if !pod.destroyed && pod.x == x && pod.y == y {
+				return pod
+			}
+		}
+	}
+	return nil
+}
+
+// destroyPod smashes a pod tile in one hit. Any monster allocated inside the
+// pod is killed without leaving a corpse or blood, and the pod tile becomes
+// its destroyed variant.
+func (g *Game) destroyPod(x, y int) {
+	tile, ok := g.tileAt(x, y)
+	if !ok || !tile.IsPod {
+		return
+	}
+	if pod := g.livePodAt(x, y); pod != nil {
+		pod.destroyed = true
+		pod.hasMonster = false
+		pod.monster = config.Monster{}
+	}
+	g.replaceTileWithDestroyed(x, y)
 }

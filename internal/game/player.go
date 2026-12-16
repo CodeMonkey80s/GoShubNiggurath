@@ -329,9 +329,11 @@ func (g *Game) stompPlayer() {
 				if dx == 0 && dy == 0 {
 					continue
 				}
-				if m := g.monsterAt(g.player.X+dx, g.player.Y+dy); m != nil {
+				nx, ny := g.player.X+dx, g.player.Y+dy
+				if m := g.monsterAt(nx, ny); m != nil {
 					m.stunnedTurns = stompStunTurns
 				}
+				g.destroyPod(nx, ny)
 			}
 		}
 	})
@@ -477,6 +479,9 @@ func (g *Game) movePlayer(dx, dy int) {
 				if t := g.terminalAt(x, y); t != nil {
 					g.damageTerminal(t)
 				}
+			}
+			if ok && tile.IsPod {
+				g.destroyPod(x, y)
 			}
 			if ok && tile.IsHazardous {
 				// This hit resolves before advanceTurn increments the turn, so

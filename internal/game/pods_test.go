@@ -374,3 +374,161 @@ func TestAdvanceTurnEnergy(t *testing.T) {
 		t.Fatalf("slow energy after 2 turns = %d, want 0", slow.energy.amount)
 	}
 }
+
+func podTestTiles(t *testing.T) *config.TileSet {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "tiles.toml")
+	data := `
+[tile."#"]
+is_walkable = false
+is_transparent = false
+
+[tile."."]
+is_walkable = true
+is_transparent = true
+
+[tile."0"]
+id = "pod"
+glyph = "Θ"
+is_walkable = false
+is_transparent = true
+is_pod = true
+destroys_into = "pod_destroyed"
+fg = "#4cc9f0"
+bg = "#111111"
+
+[tile."P"]
+id = "pod_destroyed"
+glyph = "%"
+is_walkable = false
+is_transparent = true
+fg = "#4cc9f0"
+bg = "#111111"
+`
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatalf("writing test tiles: %v", err)
+	}
+	tiles, err := config.LoadTiles(path)
+	if err != nil {
+		t.Fatalf("loading test tiles: %v", err)
+	}
+	return tiles
+}
+
+func newPodDestructionTestGame(t *testing.T, grid []string, pods []config.PodRule) (*Game, *Player) {
+	t.Helper()
+
+	player := &Player{
+		X: 2, Y: 2, HP: 5, MaxHP: 5, AP: 3, MaxAP: 3,
+		Abilities: [abilityCount]bool{abilityStomp: true},
+		speed:     moveDuration, bumpSpeed: bumpDuration,
+		energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+	}
+	gameMap := &config.Map{Name: "pod-test", Grid: grid, Pods: pods}
+	g := &Game{
+		tiles:       podTestTiles(t),
+		gameMap:     gameMap,
+		monsterDefs: testMonsters(t),
+		player:      player,
+		rng:         rand.New(rand.NewSource(1)),
+		monsterPos:  make(map[pos]*monster),
+		bloody:      make(map[pos]bool),
+		corpses:     make(map[pos]bool),
+		scene:       scenePlaying,
+	}
+	ps, err := newPodSystem(gameMap, g.monsterDefs, g.rng)
+	if err != nil {
+		t.Fatalf("newPodSystem: %v", err)
+	}
+	g.podSystem = ps
+	return g, player
+}
+
+func TestNewPodSystemPreallocatesOneMonster(t *testing.T) {
+	gameMap := &config.Map{
+		Name: "test",
+		Grid: []string{"0"},
+		Pods: []config.PodRule{{
+			Glyph:    "0",
+			Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
+			Total:    2,
+			Trigger:  &config.Trigger{},
+		}},
+	}
+
+	ps, err := newPodSystem(gameMap, testMonsters(t), rand.New(rand.NewSource(1)))
+	if err != nil {
+		t.Fatalf("newPodSystem: %v", err)
+	}
+	pod := ps.rules[0].pods[0]
+	if !pod.hasMonster || pod.monster.Name != "Bloater" {
+		t.Fatalf("preallocated monster = %+v, hasMonster = %v; want Bloater", pod.monster, pod.hasMonster)
+	}
+}
+
+func TestBumpDestroysPodAndKillsContainedMonster(t *testing.T) {
+	grid := []string{
+		"#####",
+		"#0..#",
+		"#...#",
+		"#####",
+	}
+	g, player := newPodDestructionTestGame(t, grid, []config.PodRule{{
+		Glyph:    "0",
+		Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
+		Total:    2,
+		Trigger:  &config.Trigger{Chance: new(0.0)},
+	}})
+	player.X, player.Y = 2, 1
+	player.fromX, player.fromY = 2, 1
+
+	g.movePlayer(-1, 0)
+
+	tile, ok := g.tileAt(1, 1)
+	if !ok || tile.ID != "pod_destroyed" || tile.Glyph != "%" || tile.IsWalkable {
+		t.Fatalf("destroyed pod tile = %+v ok=%v; want non-walkable %% pod_destroyed", tile, ok)
+	}
+	if pod := g.livePodAt(1, 1); pod != nil {
+		t.Fatal("destroyed pod is still live")
+	}
+	if len(g.monsters) != 0 {
+		t.Fatalf("monsters = %d, want 0 (contained monster should be killed)", len(g.monsters))
+	}
+	if len(g.corpses) != 0 || len(g.bloody) != 0 {
+		t.Fatalf("corpses = %v, bloody = %v; want no corpse or blood for contained monster", g.corpses, g.bloody)
+	}
+}
+
+func TestStompDestroysAllAdjacentPods(t *testing.T) {
+	grid := []string{
+		"00000",
+		"00000",
+		"00.00",
+		"00000",
+		"00000",
+	}
+	g, player := newPodDestructionTestGame(t, grid, []config.PodRule{{
+		Glyph:    "0",
+		Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
+		Trigger:  &config.Trigger{Chance: new(0.0)},
+	}})
+	player.X, player.Y = 2, 2
+
+	g.stompPlayer()
+
+	for dy := -1; dy <= 1; dy++ {
+		for dx := -1; dx <= 1; dx++ {
+			if dx == 0 && dy == 0 {
+				continue
+			}
+			tile, ok := g.tileAt(2+dx, 2+dy)
+			if !ok || tile.ID != "pod_destroyed" {
+				t.Errorf("neighbour (%d, %d) tile = %+v ok=%v; want pod_destroyed", 2+dx, 2+dy, tile, ok)
+			}
+		}
+	}
+	if tile, _ := g.tileAt(0, 0); tile.ID != "pod" {
+		t.Fatalf("distant pod tile = %+v, want untouched pod", tile)
+	}
+}

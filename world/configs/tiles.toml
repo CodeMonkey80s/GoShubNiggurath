@@ -33,9 +33,21 @@ fg = "#004000"
 bg = "#111111"
 
 [tile."0"]
+id = "pod"
 glyph = "Θ"
 name = "pod"
-is_walkable = true
+is_walkable = false
+is_transparent = true
+is_pod = true
+destroys_into = "pod_destroyed"
+fg = "#4cc9f0"
+bg = "#111111"
+
+[tile."P"]
+id = "pod_destroyed"
+glyph = "%"
+name = "destroyed pod"
+is_walkable = false
 is_transparent = true
 fg = "#4cc9f0"
 bg = "#111111"
