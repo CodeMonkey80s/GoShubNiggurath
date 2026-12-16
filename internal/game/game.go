@@ -219,6 +219,10 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 	if err != nil {
 		return nil, err
 	}
+	ivies, err := resolveIvySpawns(gameMap, monsterDefs)
+	if err != nil {
+		return nil, fmt.Errorf("resolving Ivy placements: %w", err)
+	}
 
 	g := &Game{
 		logger:       logger,
@@ -239,6 +243,7 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		scene:        sceneTitle,
 		version:      latestVersion(logger),
 	}
+	g.spawnIvies(ivies)
 	g.visit(player.X, player.Y)
 
 	if err := g.init(cfg, logger); err != nil {
@@ -610,6 +615,8 @@ func (g *Game) drawPlayer() error {
 	color := g.playerColor
 	if g.player.healFor > 0 {
 		color = colorHeal
+	} else if g.player.stunned() {
+		color = colorStun
 	} else if g.isBloodied(g.player.bloodiedUntil) {
 		color = g.bloodBrightColor()
 	}

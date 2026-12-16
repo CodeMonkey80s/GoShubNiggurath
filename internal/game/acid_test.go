@@ -30,7 +30,7 @@ func newAcidTestGame(t *testing.T, grid []string, px, py int) (*Game, *Player) {
 	return g, player
 }
 
-func TestBloaterHitLeavesAcidForSevenTurnsWithoutStacking(t *testing.T) {
+func TestBloaterHitLeavesAcidForFourteenTurnsWithoutStacking(t *testing.T) {
 	g, _ := newAcidTestGame(t, []string{
 		"#####",
 		"#...#",

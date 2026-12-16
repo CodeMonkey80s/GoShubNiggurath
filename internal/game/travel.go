@@ -160,12 +160,17 @@ func (g *Game) travelForward(target string) error {
 	if err != nil {
 		return err
 	}
+	ivies, err := resolveIvySpawns(nextMap, g.monsterDefs)
+	if err != nil {
+		return fmt.Errorf("resolving Ivy placements: %w", err)
+	}
 	spawnX, spawnY, err := findSpawn(nextMap)
 	if err != nil {
 		return err
 	}
 
 	g.enterMap(nextMap, podSystem, terminals, spawnX, spawnY)
+	g.spawnIvies(ivies)
 	return nil
 }
 
@@ -184,6 +189,7 @@ func (g *Game) enterMap(nextMap *config.Map, podSystem *podSystem, terminals []*
 	g.floaters = nil
 	g.bloody = make(map[pos]bool)
 	g.corpses = make(map[pos]int)
+	g.acid = make(map[pos]int)
 	g.visited = make(map[pos]bool)
 	g.preyVision = false
 

@@ -86,11 +86,11 @@ terminals = [
 # "<" is the starting cell at the bottom of the map. It is paired with "-"
 # so the validator knows the game can begin here; it never loads another map.
 # ">" is the forward exit at the top. Stand on it and press Space (wait) to
-# fade out and travel to 03-Corridor. Every named destination must exist or
+# fade out and travel to 02-BioTanks. Every named destination must exist or
 # the game refuses to start.
 [elevators]
 "<" = "-"
-">" = "03-Corridor"
+">" = "02-UTurn"
 
 # Monster pods.
 #
@@ -107,10 +107,10 @@ terminals = [
 #   total = 1 - each live pod spawns this many monsters and is then spent.
 #               0 would let it keep spawning forever.
 [[pods]]
-count = 8
+count = 30
 monsters = [
-	{ name = "Zombie", weight = 95 },
-	{ name = "Bloater", weight = 5 },
+	{ name = "Zombie", weight = 90 },
+	{ name = "Bloater", weight = 10 },
 ]
 total = 1
 

@@ -139,6 +139,10 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 		if g.travelTarget != "" {
 			return false
 		}
+		if g.player != nil && g.player.stunned() && isPlayerActionKey(sym, mod) {
+			g.skipStunnedPlayerTurn()
+			return false
+		}
 		if mod&sdl.KMOD_SHIFT != 0 {
 			if dir, ok := bleatDirectionForKey(sym); ok {
 				g.bleatPlayer(dir)
@@ -172,6 +176,23 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 		return true
 	}
 	return false
+}
+
+// isPlayerActionKey reports whether a key would normally consume a player
+// action. Other keys remain inert while stunned; Escape is never an action.
+func isPlayerActionKey(sym sdl.Keycode, mod sdl.Keymod) bool {
+	if mod&sdl.KMOD_SHIFT != 0 {
+		if _, ok := bleatDirectionForKey(sym); ok {
+			return true
+		}
+	}
+	switch sym {
+	case sdl.K_SPACE, sdl.K_h, sdl.K_LEFT, sdl.K_l, sdl.K_RIGHT,
+		sdl.K_k, sdl.K_UP, sdl.K_j, sdl.K_DOWN:
+		return true
+	}
+	_, ok := abilityForKey(sym)
+	return ok
 }
 
 // bleatDirectionForKey maps the vim hjkl direction keys to the cardinal

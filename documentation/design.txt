@@ -119,9 +119,9 @@ I Ivy (Blue)   hp:1        charges when enemy in LOS, 2 turns, then fires, enemy
 I Ivy (Red)    hp:1        charges when enemy in LOS, 2 turns, then fires, enemy hit is damaged
 
 #* Bosses
-S Soggoth   hp:4    s:50    spawning soggothees every 3 turns up to 7 total, regenerate hp every 2 turns,
-                            teleport away from player when hp below 2
-s soggothee hp:1    s:100   leaves not corpse
+S Shoggoths   hp:4    s:50    spawning Slough every 3 turns up to 7 total, regenerate hp every 2 turns,
+                              teleport away from player when hp below 2
+s Slough      hp:1    s:100   leaves not corpse
 
 #& Dungeon Elements
 #& ---------------------------------------------------------------------------------------------------------------------
@@ -143,6 +143,13 @@ and west of it turns bloody (foreground bloody red, background dim red).
 Killed monster leaves a corpse % on the ground. Single corpse glyph is dim blood red,
 tile background is dim red. Another monster dying on the same tile stacks into a corpse pile:
 tile background stays the same, corpse glyph turns bright blood red, consumes in 1 turn and refills all ability points.
+
+#* TODO?
+#* ---------------------------------------------------------------------------------------------------------------------
+
+map: 04-Vivarium.toml       -- lots of lurkers, Ivies, zombies
+map: 05-Panopticon.toml     -- lots of bloaters
+map: 06-Reactor.toml        -- lots of lurkers, Shoggoths + Slough at the center, end
 
 #& Resources:
 #& ---------------------------------------------------------------------------------------------------------------------

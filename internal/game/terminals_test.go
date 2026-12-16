@@ -291,3 +291,30 @@ func TestBuildTerminalsShippedDrownedOffice(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildTerminalsShippedVivarium(t *testing.T) {
+	tiles, err := config.LoadTiles("../../world/configs/tiles.toml")
+	if err != nil {
+		t.Fatalf("LoadTiles: %v", err)
+	}
+	m, err := config.LoadMap("../../world/maps/04-Vivarium.toml")
+	if err != nil {
+		t.Fatalf("LoadMap: %v", err)
+	}
+	if _, err := buildTerminals(m, tiles); err != nil {
+		t.Fatalf("buildTerminals: %v", err)
+	}
+
+	want := []config.Terminal{
+		{X: 10, Y: 13, TX: 21, TY: 14, HP: 4},
+		{X: 38, Y: 13, TX: 27, TY: 9, HP: 4},
+	}
+	if len(m.Terminals) != len(want) {
+		t.Fatalf("terminals = %+v, want %+v", m.Terminals, want)
+	}
+	for i := range want {
+		if m.Terminals[i] != want[i] {
+			t.Errorf("terminals[%d] = %+v, want %+v", i, m.Terminals[i], want[i])
+		}
+	}
+}

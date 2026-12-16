@@ -69,6 +69,10 @@ type monster struct {
 	nextWanderTurn int
 	nextShotTurn   int
 
+	// ivyCharge counts completed charging turns. It is preserved while the
+	// Ivy cannot see the player along a cardinal firing line.
+	ivyCharge int
+
 	// Lurker state. spawnTurn is the turn the monster spawned, used to hide it
 	// after lurkerHideTurns. lastAttackDir is the side of the player it last
 	// attacked from, and repositioning marks that it should walk around to a

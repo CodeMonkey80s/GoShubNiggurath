@@ -137,6 +137,10 @@ type Player struct {
 	// red after being hit. Reset to turn+bloodiedTurns on every hit.
 	bloodiedUntil int
 
+	// stunnedTurns is how many upcoming player actions are skipped. It is
+	// decremented only when the player spends a stunned turn.
+	stunnedTurns int
+
 	// healFor is the remaining green flash time after using Regenerate.
 	healFor time.Duration
 
@@ -214,6 +218,11 @@ func (p *Player) busy() bool {
 	return p.moving() || p.bumping || p.teleporting
 }
 
+// stunned reports whether the player's next action must be skipped.
+func (p *Player) stunned() bool {
+	return p != nil && p.stunnedTurns > 0
+}
+
 // update advances the slide, bump, heal and teleport animations by dt.
 func (p *Player) update(dt time.Duration) {
 	p.spriteMotion.update(dt)
@@ -248,7 +257,32 @@ func (p *Player) resetForMap(x, y int) {
 	p.resetAt(x, y)
 	p.healFor = 0
 	p.bloodiedUntil = 0
+	p.stunnedTurns = 0
 	p.hidden = false
+}
+
+// stunPlayer refreshes the player's stun duration and shows a non-damaging
+// status floater. Repeated Blue Ivy hits refresh rather than stack duration.
+func (g *Game) stunPlayer(turns int) {
+	if g.player == nil || g.player.dead || turns <= 0 {
+		return
+	}
+	g.player.stunnedTurns = turns
+	g.spawnFloater(g.player.X, g.player.Y, "z", colorStun)
+}
+
+// skipStunnedPlayerTurn spends one ready player action without performing it,
+// then advances the world normally so monsters still act during the stun.
+func (g *Game) skipStunnedPlayerTurn() {
+	if g.player == nil || g.player.busy() || !g.player.stunned() {
+		return
+	}
+	if !g.player.energy.spend() {
+		g.advanceTurn()
+		return
+	}
+	g.player.stunnedTurns--
+	g.advanceTurn()
 }
 
 // tileAt returns the tile definition for the cell (x, y) and whether the cell

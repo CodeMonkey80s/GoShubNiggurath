@@ -27,3 +27,15 @@ name = "Lurker"
 hp = 2
 speed = 100
 fg = "#ffe6a7"
+
+[monster."i"]
+name = "Ivy (Blue)"
+hp = 1
+speed = 100
+fg = "#4cc9f0"
+
+[monster."I"]
+name = "Ivy (Red)"
+hp = 1
+speed = 100
+fg = "#e63946"

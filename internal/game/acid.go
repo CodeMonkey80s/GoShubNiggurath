@@ -4,7 +4,7 @@ import "github.com/veandco/go-sdl2/sdl"
 
 const (
 	// acidTurns is how many game turns an acid pool stays on the floor.
-	acidTurns = 7
+	acidTurns = 14
 	// acidGlyph marks an acid pool, matching the floor glyph.
 	acidGlyph = '.'
 	// bloaterName identifies the Bloater among the monster definitions.

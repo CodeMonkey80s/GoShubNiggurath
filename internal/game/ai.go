@@ -71,6 +71,10 @@ func (g *Game) actMonster(m *monster) {
 		g.actCaustic(m)
 		return
 	}
+	if isIvy(m) {
+		g.actIvy(m)
+		return
+	}
 	if m.def.Name == lurkerName {
 		g.actLurker(m)
 		return
@@ -146,6 +150,9 @@ func (g *Game) actMonster(m *monster) {
 func (g *Game) actConfused(m *monster) {
 	m.pursuing = false
 	m.hasTarget = false
+	if isIvy(m) {
+		return
+	}
 	if g.rng == nil || g.rng.Intn(100) < confusedWaitChance {
 		return
 	}
@@ -374,28 +381,7 @@ func (g *Game) actCausticPursuit(m *monster, playerPos pos) {
 // cell.
 func (g *Game) causticFire(m *monster, playerPos pos) {
 	from := pos{x: m.x, y: m.y}
-	impact := playerPos
-	var (
-		hitMonster *monster
-		hitPlayer  bool
-	)
-	for _, cell := range lineCells(from, playerPos) {
-		if tile, ok := g.tileAt(cell.x, cell.y); !ok || !tile.IsTransparent {
-			impact = cell
-			break
-		}
-		if other := g.monsterAt(cell.x, cell.y); other != nil && other != m {
-			impact = cell
-			hitMonster = other
-			break
-		}
-		if cell == playerPos {
-			impact = cell
-			hitPlayer = true
-			break
-		}
-	}
-
+	impact, hitMonster, hitPlayer := g.projectileImpact(m, playerPos)
 	m.nextShotTurn = g.turn + causticShotCooldownTurns
 	g.projectiles = append(g.projectiles, newProjectile(from, impact, m.color))
 
@@ -407,6 +393,26 @@ func (g *Game) causticFire(m *monster, playerPos pos) {
 	case hitPlayer:
 		g.attackPlayer()
 	}
+}
+
+// projectileImpact traces a shot from m toward target and returns the impact
+// cell and any monster or player hit. The first opaque tile or monster stops
+// the shot; the firing monster does not block its own projectile.
+func (g *Game) projectileImpact(m *monster, target pos) (pos, *monster, bool) {
+	from := pos{x: m.x, y: m.y}
+	impact := target
+	for _, cell := range lineCells(from, target) {
+		if tile, ok := g.tileAt(cell.x, cell.y); !ok || !tile.IsTransparent {
+			return cell, nil, false
+		}
+		if other := g.monsterAt(cell.x, cell.y); other != nil && other != m {
+			return cell, other, false
+		}
+		if cell == target {
+			return cell, nil, true
+		}
+	}
+	return impact, nil, false
 }
 
 // lineCells returns the cells a Bresenham line passes through from from to
