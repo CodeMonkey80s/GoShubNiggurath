@@ -258,7 +258,7 @@ terminals = [
 // TestLoadDrownedOfficeMap parses the shipped map to catch TOML regressions
 // (for example, a [trigger] table written as top-level instead of [pods.trigger]).
 func TestLoadDrownedOfficeMap(t *testing.T) {
-	m, err := LoadMap("../../world/maps/drowned-office.toml")
+	m, err := LoadMap("../../world/maps/03-Corridor.toml")
 	if err != nil {
 		t.Fatalf("LoadMap: %v", err)
 	}

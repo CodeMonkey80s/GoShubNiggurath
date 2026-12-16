@@ -274,7 +274,7 @@ func TestBuildTerminalsShippedDrownedOffice(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadTiles: %v", err)
 	}
-	m, err := config.LoadMap("../../world/maps/drowned-office.toml")
+	m, err := config.LoadMap("../../world/maps/03-Corridor.toml")
 	if err != nil {
 		t.Fatalf("LoadMap: %v", err)
 	}

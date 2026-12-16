@@ -1,5 +1,33 @@
-name = "Crew Quarters"
+# Crew Quarters - the first room the player wakes up in.
+#
+# A map file holds one screen of the Underground Biolab: the layout, the
+# things that can be broken, the exits, and the rules for spawning monsters.
+# The game reads these files before it starts, so a broken exit target will
+# stop the game with an error instead of failing halfway through play.
 
+# Name shown on the upper HUD while the player is on this map. Change it to
+# whatever reads best; it does not have to match the file name.
+name = "Quarters"
+
+# The playfield. It must be 27 rows of 48 characters - exactly one 48x27
+# screen. Every character is looked up in world/configs/tiles.toml, so the
+# symbols here have to match a tile key there.
+#
+# Handy key for this map:
+#   '#'        solid wall
+#   .          walkable floor
+#   box chars  plastic walls and room trim (same as walls, just prettier)
+#   0          a monster pod
+#   Y          a destructible terminal
+#   D          energy barrier; opens when its linked terminal is smashed
+#   [ ]        non-walkable mechanism trim on either side of a lift
+#   <          where the player starts (only one per map)
+#   >          the forward exit to the next map
+#
+# The player starts at the bottom lift (<) and has to reach the top lift (>).
+# The terminal on the upper right (Y) is wired to the energy barrier in the
+# middle of the map (D): smash the terminal and the barrier turns into a
+# walkable floor tile, opening the way through.
 grid = [
     "################################################",
     "################################################",
@@ -30,14 +58,54 @@ grid = [
     "################################################",
 ]
 
+# Destructible terminals and the tiles they control.
+#
+# Each entry links one terminal tile in the grid to another tile that reacts
+# when the terminal dies. Bump the terminal to chip away one hit point at a
+# time; at zero hp both the terminal tile and its target tile change into
+# whatever their tiles.toml definitions say via destroys_into.
+#
+#   x, y   - the terminal's cell (column from the left, row from the top;
+#            both start at 0). This one is the Y at row 7, column 30.
+#   tx, ty - the cell it affects. This one is the D barrier at row 9, column
+#            22; it becomes the walkable disabled-barrier tile (d).
+#   hp     - how many bumps it takes to destroy. Three bumps here.
 terminals = [
     { x = 30, y = 7, tx = 22, ty = 9, hp = 3 },
 ]
 
+# Where the map's lifts and exits go.
+#
+# The key is the exit symbol from the grid and the value is its destination.
+# A destination is either another map file in this same folder (the .toml
+# suffix is optional) or one of two special values understood by the map
+# validator:
+#   "-"   this map is a valid starting point for a new game
+#   "win" take the player to the win screen
+#
+# "<" is the starting cell at the bottom of the map. It is paired with "-"
+# so the validator knows the game can begin here; it never loads another map.
+# ">" is the forward exit at the top. Stand on it and press Space (wait) to
+# fade out and travel to 03-Corridor. Every named destination must exist or
+# the game refuses to start.
 [elevators]
 "<" = "-"
-">" = "03-Twisted-Corridors"
+">" = "03-Corridor"
 
+# Monster pods.
+#
+# Every 0 on the grid is a pod cell. Each [[pods]] block is one rule for
+# turning some of those cells into live spawners when the map loads. You can
+# repeat [[pods]] as many times as you need; leave glyph out to target all
+# 0 cells, or set glyph = "0" (or another grid symbol) explicitly.
+#
+#   count = 8 - pick 8 random pod cells for this rule when the map loads.
+#               0 would activate every matching pod cell instead.
+#   monsters  - what this rule can spawn. Each spawn picks one entry at
+#               random, using weight as relative odds: 95/5 here means a
+#               95% chance of a Zombie and a 5% chance of a Bloater.
+#   total = 1 - each live pod spawns this many monsters and is then spent.
+#               0 would let it keep spawning forever.
 [[pods]]
 count = 8
 monsters = [
@@ -46,6 +114,19 @@ monsters = [
 ]
 total = 1
 
+# When this pod rule is allowed to spawn.
+#
+#   chance = 0.7         - once the conditions below are met, there is a 70%
+#                          chance to try spawning on each turn. Omit it to
+#                          default to 1.0 (always).
+#   line_of_sight = false - the pod does not need to see the player.
+#   range = 20           - the player must be within 20 tiles of the pod;
+#                          0 would turn the distance check off.
+#
+# There are also optional gates you can add if you want them: cooldown (turns
+# between spawns from the same pod), min_turn/max_turn (limit spawning to a
+# window of turns), and max_alive (stop spawning while this many monsters from
+# this rule are already walking around). Leave them out to keep them off.
 [pods.trigger]
 chance = 0.7
 line_of_sight = false

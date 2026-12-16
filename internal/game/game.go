@@ -91,6 +91,10 @@ func Run(configPath string) error {
 		return err
 	}
 
+	if err := config.ValidateMaps(cfg.MapPath); err != nil {
+		return err
+	}
+
 	tiles, err := config.LoadTiles(cfg.AssetTilesPath)
 	if err != nil {
 		return err

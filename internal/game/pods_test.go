@@ -338,7 +338,7 @@ func TestPickMonsterUsesWeights(t *testing.T) {
 // TestRealWorldResolves loads the shipped map and monsters and ensures every
 // pod's monster reference resolves.
 func TestRealWorldResolves(t *testing.T) {
-	gameMap, err := config.LoadMap("../../world/maps/drowned-office.toml")
+	gameMap, err := config.LoadMap("../../world/maps/03-Corridor.toml")
 	if err != nil {
 		t.Fatalf("LoadMap: %v", err)
 	}
