@@ -105,7 +105,7 @@ func TestNewPlayerEnabledAbilities(t *testing.T) {
 	}
 
 	for id := range abilityCount {
-		want := id == abilityMutate || id == abilityStomp || id == abilityPrey || id == abilityTeleport || id == abilityBleat || id == abilityFrenzy || id == abilityRegenerate
+		want := id == abilityMutate || id == abilityStomp || id == abilityTeleport || id == abilityBleat || id == abilityFrenzy || id == abilityRegenerate
 		if p.Abilities[id] != want {
 			t.Errorf("ability %d enabled = %v, want %v", id, p.Abilities[id], want)
 		}
@@ -158,82 +158,6 @@ func TestWaitPlayerConsumesTurn(t *testing.T) {
 	g.waitPlayer()
 	if g.turn != 1 {
 		t.Fatalf("turn advanced during slide: %d, want 1", g.turn)
-	}
-}
-
-func TestPreyPlayerActivatesVisionAndConsumesAPAndTurn(t *testing.T) {
-	g := &Game{
-		player: &Player{
-			X: 2, Y: 1, AP: 2, MaxAP: 3,
-			Abilities: [abilityCount]bool{abilityPrey: true},
-			speed:     moveDuration, bumpSpeed: bumpDuration,
-			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
-		},
-	}
-
-	g.preyPlayer()
-	if !g.preyVision {
-		t.Fatal("prey vision was not enabled")
-	}
-	if g.player.AP != 1 {
-		t.Fatalf("AP = %d, want 1", g.player.AP)
-	}
-	if g.turn != 1 {
-		t.Fatalf("turn = %d, want 1", g.turn)
-	}
-	if g.player.energy.amount != energyPerAction {
-		t.Fatalf("energy = %d, want %d", g.player.energy.amount, energyPerAction)
-	}
-}
-
-func TestPreyPlayerRequiresEnabledAbility(t *testing.T) {
-	g := &Game{
-		player: &Player{
-			X: 2, Y: 1, AP: 2, MaxAP: 3,
-			speed: moveDuration, bumpSpeed: bumpDuration,
-			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
-		},
-	}
-
-	g.preyPlayer()
-	if g.preyVision || g.player.AP != 2 || g.turn != 0 {
-		t.Fatalf("disabled ability activated: vision=%v AP=%d turn=%d",
-			g.preyVision, g.player.AP, g.turn)
-	}
-}
-
-func TestPreyPlayerRequiresAP(t *testing.T) {
-	g := &Game{
-		player: &Player{
-			X: 2, Y: 1, AP: 0, MaxAP: 3,
-			Abilities: [abilityCount]bool{abilityPrey: true},
-			speed:     moveDuration, bumpSpeed: bumpDuration,
-			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
-		},
-	}
-
-	g.preyPlayer()
-	if g.preyVision || g.player.AP != 0 || g.turn != 0 {
-		t.Fatalf("prey activated without AP: vision=%v AP=%d turn=%d",
-			g.preyVision, g.player.AP, g.turn)
-	}
-}
-
-func TestPreyPlayerDoesNotChargeTwiceWhileActive(t *testing.T) {
-	g := &Game{
-		player: &Player{
-			X: 2, Y: 1, AP: 2, MaxAP: 3,
-			Abilities: [abilityCount]bool{abilityPrey: true},
-			speed:     moveDuration, bumpSpeed: bumpDuration,
-			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
-		},
-		preyVision: true,
-	}
-
-	g.preyPlayer()
-	if g.player.AP != 2 || g.turn != 0 {
-		t.Fatalf("prey charged while already active: AP=%d turn=%d",
-			g.player.AP, g.turn)
 	}
 }
 

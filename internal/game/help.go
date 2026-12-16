@@ -23,6 +23,7 @@ type keybindingLine struct {
 var coreHelpKeybindings = []keybindingLine{
 	{key: "?", description: "show keybindings"},
 	{key: "@", description: "explain HUD"},
+	{key: "x", description: "examine surroundings"},
 	{key: "hjkl", description: "move or attack"},
 	{key: "esc", description: "die"},
 	{key: "space", description: "consume corpse or wait"},
@@ -33,7 +34,6 @@ var coreHelpKeybindings = []keybindingLine{
 var abilityHelpDescriptions = [abilityCount]string{
 	abilityMutate:     "mutate     - raise max HP or AP",
 	abilityStomp:      "stomp      - stun adjacent enemies",
-	abilityPrey:       "prey       - reveal enemy health",
 	abilityTeleport:   "teleport   - jump to a visited tile",
 	abilityBleat:      "bleat      - confuse enemies in a line",
 	abilityFrenzy:     "frenzy     - strike adjacent enemies",

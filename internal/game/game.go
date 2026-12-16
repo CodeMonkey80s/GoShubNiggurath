@@ -73,7 +73,6 @@ type Game struct {
 	travelTarget      string
 	travelPhase       travelPhase
 	travelFadeElapsed time.Duration
-	preyVision        bool
 
 	tileColors map[string]sdl.Color
 
@@ -457,10 +456,8 @@ func (g *Game) render() error {
 		}
 	}
 
-	if !g.preyVision {
-		if err := g.drawMonsters(); err != nil {
-			return err
-		}
+	if err := g.drawMonsters(); err != nil {
+		return err
 	}
 
 	for _, p := range g.projectiles {
@@ -485,21 +482,8 @@ func (g *Game) render() error {
 		}
 	}
 
-	// Draw the HUD before prey vision's tint so it is dimmed along with the
-	// rest of the scene.
 	if g.scene == scenePlaying {
 		if err := g.drawHUD(); err != nil {
-			return err
-		}
-	}
-
-	// Prey vision dims the whole scene like the title and death screens, then
-	// redraws monsters above the tint as health numbers.
-	if g.preyVision {
-		if err := g.drawSceneTint(g.overlayTint); err != nil {
-			return err
-		}
-		if err := g.drawMonsters(); err != nil {
 			return err
 		}
 	}
@@ -527,6 +511,10 @@ func (g *Game) render() error {
 		}
 	case sceneHUDHelp:
 		if err := g.drawHUDHelpScreen(); err != nil {
+			return err
+		}
+	case sceneExamine:
+		if err := g.drawExamineScreen(); err != nil {
 			return err
 		}
 	}
@@ -573,23 +561,30 @@ func (g *Game) drawMonsters() error {
 	return nil
 }
 
-func (g *Game) drawTile(col, row int, key rune) error {
+// tileAppearance resolves the glyph and colors used to draw the map cell
+// (col, row) for map glyph key, including pod, blood and acid overrides.
+func (g *Game) tileAppearance(col, row int, key rune) (rune, sdl.Color, sdl.Color) {
 	glyph := key
 	var fg, bg sdl.Color
 
-	if tile, ok := g.tiles.LookupRune(key); ok {
-		glyph = firstRune(tile.Glyph, glyph)
-		fg = g.tileColor(tile.Fg, colorWhite)
-		bg = g.tileColor(tile.Bg, colorBlack)
-		if tile.IsPod {
-			fg = colorPodEmpty
-			if g.podContainsMonster(col, row) {
-				fg = colorPodCharged
+	if g.tiles != nil {
+		if tile, ok := g.tiles.LookupRune(key); ok {
+			glyph = firstRune(tile.Glyph, glyph)
+			fg = g.tileColor(tile.Fg, colorWhite)
+			bg = g.tileColor(tile.Bg, colorBlack)
+			if tile.IsPod {
+				fg = colorPodEmpty
+				if g.podContainsMonster(col, row) {
+					fg = colorPodCharged
+				}
 			}
+		} else {
+			glyph = '?'
+			fg = colorYellow
+			bg = colorBlack
 		}
 	} else {
-		glyph = '?'
-		fg = colorYellow
+		fg = colorWhite
 		bg = colorBlack
 	}
 
@@ -602,6 +597,11 @@ func (g *Game) drawTile(col, row int, key rune) error {
 		fg = colorAcid
 	}
 
+	return glyph, fg, bg
+}
+
+func (g *Game) drawTile(col, row int, key rune) error {
+	glyph, fg, bg := g.tileAppearance(col, row, key)
 	return g.drawGlyph(col, row, glyph, fg, bg)
 }
 

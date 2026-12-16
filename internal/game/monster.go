@@ -168,16 +168,6 @@ func (g *Game) spawnMonster(def config.Monster, x, y int) *monster {
 	return m
 }
 
-// preyGlyph returns the single-digit health glyph shown for a monster under
-// prey vision. Current monsters never have more than 9 HP; out-of-range values
-// fall back to '?'.
-func preyGlyph(hp int) rune {
-	if hp < 1 || hp > 9 {
-		return '?'
-	}
-	return '0' + rune(hp)
-}
-
 // attackMonster applies one point of damage to the monster: it flashes bloody
 // red, a floating red "1" rises off it, and it dies when its HP reaches zero.
 // A monster left with 1 HP turns bright red for bloodiedTurns and splashes
@@ -257,26 +247,27 @@ func (m *monster) renderPosition() (float64, float64) {
 // drawMonster renders the monster glyph over its cell. While teleporting,
 // sliding or bumping it blits transparently at the interpolated position, like
 // the player; at rest a background fill masks any pod glyph beneath.
-func (g *Game) drawMonster(m *monster) error {
-	if !g.monsterVisible(m) {
-		return nil
-	}
+// monsterAppearance returns the glyph and color used to draw m, including its
+// hit flash, bloodied, stunned and confused tints.
+func (g *Game) monsterAppearance(m *monster) (rune, sdl.Color) {
 	color := m.color
 	glyph := firstRune(m.def.Glyph, '?')
 
-	if g.preyVision {
-		glyph = preyGlyph(m.hp)
-		color = colorWhite
-		if m.hp == 1 {
-			color = g.bloodBrightColor()
-		}
-	} else if m.hitFor > 0 || g.isBloodied(m.bloodiedUntil) {
+	if m.hitFor > 0 || g.isBloodied(m.bloodiedUntil) {
 		color = g.bloodBrightColor()
 	} else if m.stunned() {
 		color = colorStun
 	} else if m.confused() {
 		color = colorConfuse
 	}
+	return glyph, color
+}
+
+func (g *Game) drawMonster(m *monster) error {
+	if !g.monsterVisible(m) {
+		return nil
+	}
+	glyph, color := g.monsterAppearance(m)
 
 	if m.teleporting {
 		fx, fy := m.renderPosition()
@@ -300,7 +291,7 @@ func (g *Game) drawMonster(m *monster) error {
 
 // drawStunMarker renders the persistent cyan 'z' indicator floating above a
 // stunned monster, bobbing gently so it reads as an active status. It follows
-// the monster's interpolated position and stays visible under prey vision.
+// the monster's interpolated position.
 func (g *Game) drawStunMarker(m *monster) error {
 	if !m.stunned() || !g.monsterVisible(m) {
 		return nil
@@ -331,8 +322,8 @@ func (g *Game) drawStunMarker(m *monster) error {
 
 // drawConfuseMarker renders the persistent amber '?' indicator swaying above
 // a confused monster. It follows the monster's interpolated position and stays
-// visible under prey vision. When the monster is also stunned its marker is
-// shifted sideways so it does not overlap the stun 'z'.
+// When the monster is also stunned its marker is shifted sideways so it does
+// not overlap the stun 'z'.
 func (g *Game) drawConfuseMarker(m *monster) error {
 	if !m.confused() || !g.monsterVisible(m) {
 		return nil

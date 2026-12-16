@@ -173,7 +173,7 @@ func TestSpaceOnExitTravelsToNextMap(t *testing.T) {
 		t.Fatalf("player alpha after travel = %d, want 255", alpha)
 	}
 	if g.turn != 0 || len(g.monsters) != 0 || len(g.projectiles) != 0 || len(g.beams) != 0 || len(g.frenzies) != 0 || len(g.floaters) != 0 ||
-		len(g.bloody) != 0 || len(g.corpses) != 0 || len(g.acid) != 0 || g.preyVision {
+		len(g.bloody) != 0 || len(g.corpses) != 0 || len(g.acid) != 0 {
 		t.Fatalf("world state was not reset after travel")
 	}
 	if !g.visited[pos{x: 2, y: 1}] || len(g.visited) != 1 {

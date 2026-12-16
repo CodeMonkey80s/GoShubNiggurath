@@ -138,12 +138,12 @@ func TestScenePlayingRegenerateKeyActivatesAbility(t *testing.T) {
 	}
 }
 
-func TestScenePlayingPreyKeyActivatesVision(t *testing.T) {
+func TestScenePlayingPKeyDoesNothing(t *testing.T) {
 	g := &Game{
 		scene: scenePlaying,
 		player: &Player{
 			X: 2, Y: 1, AP: 2, MaxAP: 3,
-			Abilities: [abilityCount]bool{abilityPrey: true},
+			Abilities: [abilityCount]bool{abilityMutate: true, abilityStomp: true, abilityTeleport: true, abilityBleat: true, abilityFrenzy: true, abilityRegenerate: true},
 			speed:     moveDuration, bumpSpeed: bumpDuration,
 			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
 		},
@@ -152,33 +152,8 @@ func TestScenePlayingPreyKeyActivatesVision(t *testing.T) {
 	if g.handleKey(sdl.K_p) {
 		t.Fatal("p during play reported quit")
 	}
-	if !g.preyVision || g.player.AP != 1 || g.turn != 1 {
-		t.Fatalf("vision = %v, AP = %d, turn = %d; want true, 1, 1",
-			g.preyVision, g.player.AP, g.turn)
-	}
-}
-
-func TestScenePlayingSpaceExitsPreyVisionWithoutConsumingCorpse(t *testing.T) {
-	g := &Game{
-		scene: scenePlaying,
-		player: &Player{
-			X: 2, Y: 1, AP: 1, MaxAP: 3,
-			speed: moveDuration, bumpSpeed: bumpDuration,
-			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
-		},
-		preyVision: true,
-		corpses:    map[pos]int{{x: 2, y: 1}: 1},
-	}
-
-	if g.handleKey(sdl.K_SPACE) {
-		t.Fatal("space during prey vision reported quit")
-	}
-	if g.preyVision {
-		t.Fatal("space did not exit prey vision")
-	}
-	if g.player.AP != 1 || !g.hasCorpse(2, 1) || g.turn != 0 {
-		t.Fatalf("AP = %d, corpse = %v, turn = %d; want 1, true, 0",
-			g.player.AP, g.hasCorpse(2, 1), g.turn)
+	if g.player.AP != 2 || g.turn != 0 {
+		t.Fatalf("AP = %d, turn = %d; want 2, 0", g.player.AP, g.turn)
 	}
 }
 

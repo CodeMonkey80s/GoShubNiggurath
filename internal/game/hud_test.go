@@ -18,10 +18,10 @@ func TestEnabledAbilities(t *testing.T) {
 		}
 	}
 
-	g.player.Abilities[abilityPrey] = true
+	g.player.Abilities[abilityTeleport] = true
 	g.player.Abilities[abilityStomp] = false
 	got = g.enabledAbilities()
-	want = []int{abilityMutate, abilityPrey}
+	want = []int{abilityMutate, abilityTeleport}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 		t.Fatalf("enabled abilities = %v, want %v", got, want)
 	}

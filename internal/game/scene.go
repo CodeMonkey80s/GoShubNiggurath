@@ -102,7 +102,8 @@ const (
 // title screen, moves to the playing scene once the player presses space,
 // moves to the death scene when the player presses escape, and moves to the
 // win scene after leaving the final map. The help and HUD help scenes overlay
-// the map while playing and return to it when space is pressed.
+// the map while playing and return to it when space is pressed. The examine
+// scene also overlays the map and closes on space.
 type scene int
 
 const (
@@ -112,6 +113,7 @@ const (
 	sceneWin
 	sceneHelp
 	sceneHUDHelp
+	sceneExamine
 )
 
 // defaultOverlayTint is used when a scene tint is not set: 70% black.
@@ -150,6 +152,10 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 			g.scene = sceneHUDHelp
 			return false
 		}
+		if sym == sdl.K_x {
+			g.scene = sceneExamine
+			return false
+		}
 		if g.player != nil && g.player.stunned() && isPlayerActionKey(sym, mod) {
 			g.skipStunnedPlayerTurn()
 			return false
@@ -164,11 +170,7 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 		case sdl.K_ESCAPE:
 			g.killPlayer()
 		case sdl.K_SPACE:
-			if g.preyVision {
-				g.preyVision = false
-			} else {
-				g.consumePlayer()
-			}
+			g.consumePlayer()
 		case sdl.K_h, sdl.K_LEFT:
 			g.movePlayer(-1, 0)
 		case sdl.K_l, sdl.K_RIGHT:
@@ -182,7 +184,7 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 				g.handleAbilityKey(id)
 			}
 		}
-	case sceneHelp, sceneHUDHelp:
+	case sceneHelp, sceneHUDHelp, sceneExamine:
 		if sym == sdl.K_SPACE {
 			g.scene = scenePlaying
 		}

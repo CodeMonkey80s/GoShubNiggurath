@@ -51,7 +51,6 @@ const (
 const (
 	abilityMutate = iota
 	abilityStomp
-	abilityPrey
 	abilityTeleport
 	abilityBleat
 	abilityFrenzy
@@ -71,7 +70,6 @@ type abilityDef struct {
 var abilityDefs = [abilityCount]abilityDef{
 	abilityMutate:     {key: 'm', cost: 3},
 	abilityStomp:      {key: 's', cost: 1},
-	abilityPrey:       {key: 'p', cost: 1},
 	abilityTeleport:   {key: 't', cost: 1},
 	abilityBleat:      {key: 'b', cost: 1},
 	abilityFrenzy:     {key: 'f', cost: 1},
@@ -86,7 +84,6 @@ var abilityDefs = [abilityCount]abilityDef{
 var abilityActivations = [abilityCount]func(*Game){
 	abilityMutate:     (*Game).mutatePlayer,
 	abilityStomp:      (*Game).stompPlayer,
-	abilityPrey:       (*Game).preyPlayer,
 	abilityTeleport:   (*Game).teleportPlayer,
 	abilityFrenzy:     (*Game).frenzyPlayer,
 	abilityRegenerate: (*Game).regeneratePlayer,
@@ -175,7 +172,6 @@ func NewPlayer(m *config.Map, seed int64) (*Player, error) {
 		Abilities: [abilityCount]bool{
 			abilityMutate:     true,
 			abilityStomp:      true,
-			abilityPrey:       true,
 			abilityTeleport:   true,
 			abilityBleat:      true,
 			abilityFrenzy:     true,
@@ -353,17 +349,6 @@ func (g *Game) activateAbility(id int, pre func() bool, apply func()) {
 		return
 	}
 	g.advanceTurn()
-}
-
-// preyPlayer activates the Prey ability when the player has enough ability
-// points: it spends the ability's AP cost, enables prey vision for the scene
-// and consumes one turn. Input is ignored during a slide or bump.
-func (g *Game) preyPlayer() {
-	g.activateAbility(abilityPrey, func() bool {
-		return !g.preyVision
-	}, func() {
-		g.preyVision = true
-	})
 }
 
 // mutatePlayer activates the Mutate ability when the player has enough ability

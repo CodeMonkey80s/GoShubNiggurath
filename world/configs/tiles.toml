@@ -7,7 +7,7 @@ fg = "#444444"
 bg = "#111111"
 
 [tile."."]
-name = "ground"
+name = "floor"
 is_walkable = true
 is_transparent = true
 fg = "#131313"
@@ -15,7 +15,7 @@ bg = "#111111"
 
 [tile."i"]
 glyph = "."
-name = "ground"
+name = "ivy"
 is_walkable = true
 is_transparent = true
 fg = "#131313"
@@ -23,7 +23,7 @@ bg = "#111111"
 
 [tile."I"]
 glyph = "."
-name = "ground"
+name = "ivy"
 is_walkable = true
 is_transparent = true
 fg = "#131313"
@@ -62,7 +62,7 @@ bg = "#111111"
 [tile."P"]
 id = "pod_destroyed"
 glyph = "%"
-name = "destroyed pod"
+name = "pod"
 is_walkable = false
 is_transparent = true
 fg = "#266f80"
@@ -107,176 +107,175 @@ bg = "#111111"
 
 # plastic walls (cp437 box drawing)
 [tile."─"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."│"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."┌"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."┐"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."└"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."┘"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."═"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."║"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."╒"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."╕"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."╘"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."╛"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."╝"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."╔"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."╗"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."╚"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."╡"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."┴"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."█"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."╞"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."╥"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
-
 [tile."╓"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."╙"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."┤"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
 [tile."├"]
-name = "plastic wall"
+name = "wall"
 is_walkable = false
 is_transparent = false
 fg = "#6c757d"
@@ -284,7 +283,7 @@ bg = "#111111"
 
 [tile."D"]
 glyph = "≡"
-name = "energy barrier"
+name = "barrier"
 is_walkable = false
 is_transparent = true
 is_hazardous = true
@@ -295,7 +294,7 @@ bg = "#111111"
 [tile."d"]
 glyph = "≡"
 id = "energy_barrier_disabled"
-name = "energy barrier disabled"
+name = "barrier"
 is_walkable = true
 is_transparent = true
 is_hazardous = false
