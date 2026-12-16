@@ -12,10 +12,15 @@ import (
 const (
 	exitGlyph      = '>'
 	winDestination = "win"
+)
 
-	// travelHoldDuration is how long the player stays fully invisible after
-	// fading out before the next map is loaded.
-	travelHoldDuration = 150 * time.Millisecond
+// travelPhase is the stage of a screen fade around a map transition.
+type travelPhase int
+
+const (
+	travelIdle travelPhase = iota
+	travelFadingOut
+	travelFadingIn
 )
 
 // forwardExitTarget reports whether the player is standing on a forward exit
@@ -39,10 +44,11 @@ func (g *Game) forwardExitTarget() (string, bool) {
 	return target, true
 }
 
-// beginTravelFade starts the teleport fade-out at a forward exit. The map
-// transition completes in updateTravelFade once the player has faded out.
+// beginTravelFade starts the screen fade-out at a forward exit. The map
+// transition happens in updateTravelFade once the screen is fully covered.
 func (g *Game) beginTravelFade(target string) {
 	g.travelTarget = target
+	g.travelPhase = travelFadingOut
 	g.travelFadeElapsed = 0
 	if g.player == nil {
 		return
@@ -52,14 +58,16 @@ func (g *Game) beginTravelFade(target string) {
 	g.player.teleporting = true
 }
 
-// updateTravelFade advances a pending exit fade and travels to the queued
-// destination once the player has completely faded out.
+// updateTravelFade advances the screen fade around a map transition: it fades
+// to black, loads the destination, then fades the new scene back in.
 func (g *Game) updateTravelFade(dt time.Duration) {
 	if g.travelTarget == "" {
 		return
 	}
 	g.travelFadeElapsed += dt
-	if g.travelFadeElapsed < teleportFadeDuration+travelHoldDuration {
+
+	switch g.travelPhase {
+	case travelFadingOut:
 		if g.player != nil {
 			// Keep the player hidden once the fade-out finishes so they do not
 			// start the fade-in half of the teleport animation before the map
@@ -67,24 +75,47 @@ func (g *Game) updateTravelFade(dt time.Duration) {
 			g.player.teleporting = true
 			g.player.teleportElapsed = min(g.travelFadeElapsed, teleportFadeDuration)
 		}
-		return
-	}
-
-	target := g.travelTarget
-	g.travelTarget = ""
-	g.travelFadeElapsed = 0
-	if err := g.travelForward(target); err != nil {
-		g.logTravelError(err)
-		if g.player != nil {
-			g.player.stop()
+		if g.travelFadeElapsed < mapFadeOut.duration {
+			return
 		}
+
+		target := g.travelTarget
+		g.travelFadeElapsed = 0
+		g.travelPhase = travelFadingIn
+		if err := g.travelForward(target); err != nil {
+			g.logTravelError(err)
+			if g.player != nil {
+				g.player.stop()
+			}
+		}
+	case travelFadingIn:
+		if g.travelFadeElapsed < mapFadeIn.duration {
+			return
+		}
+		g.travelTarget = ""
+		g.travelPhase = travelIdle
+		g.travelFadeElapsed = 0
 	}
 }
 
-// cancelTravelFade clears any pending exit fade, e.g. when the player dies
-// before the transition completes.
+// travelFadeAlpha returns the alpha of the black cover drawn over the scene
+// during a map transition. It rises to fully opaque during the fade-out, then
+// drops back to transparent during the fade-in.
+func (g *Game) travelFadeAlpha() uint8 {
+	if g.travelTarget == "" {
+		return 0
+	}
+	if g.travelPhase == travelFadingIn {
+		return 255 - mapFadeIn.alpha(g.travelFadeElapsed)
+	}
+	return mapFadeOut.alpha(g.travelFadeElapsed)
+}
+
+// cancelTravelFade clears any pending map transition fade, e.g. when the
+// player dies before the transition completes.
 func (g *Game) cancelTravelFade() {
 	g.travelTarget = ""
+	g.travelPhase = travelIdle
 	g.travelFadeElapsed = 0
 }
 

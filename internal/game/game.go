@@ -63,9 +63,10 @@ type Game struct {
 	deathElapsed        time.Duration
 	winElapsed          time.Duration
 
-	// travelTarget is the destination queued while the player fades out at a
+	// travelTarget is the destination queued while the screen fades out at a
 	// forward exit. It is empty when no travel fade is in progress.
 	travelTarget      string
+	travelPhase       travelPhase
 	travelFadeElapsed time.Duration
 	preyVision        bool
 
@@ -501,6 +502,13 @@ func (g *Game) render() error {
 			if err := g.drawWinScreen(); err != nil {
 				return err
 			}
+		}
+	}
+
+	if alpha := g.travelFadeAlpha(); alpha > 0 {
+		cover := sdl.Color{R: 0, G: 0, B: 0, A: alpha}
+		if err := g.drawSceneTint(cover); err != nil {
+			return err
 		}
 	}
 

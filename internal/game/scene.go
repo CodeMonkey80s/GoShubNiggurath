@@ -63,6 +63,19 @@ var (
 		steps:    10,
 	}
 
+	// mapFadeOut controls how the black cover fades in over the current map
+	// before an elevator transition loads the next map.
+	mapFadeOut = fadeOverlay{
+		duration: 200 * time.Millisecond,
+		steps:    10,
+	}
+
+	// mapFadeIn controls how the black cover fades away after a map change.
+	mapFadeIn = fadeOverlay{
+		duration: 200 * time.Millisecond,
+		steps:    10,
+	}
+
 	// deathOverlay keeps the corpse and any killing blow animation visible
 	// before the death screen replaces the play scene.
 	deathOverlay = typingOverlay{
@@ -122,6 +135,10 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 			return true
 		}
 	case scenePlaying:
+		// Ignore input while the screen fades around a map transition.
+		if g.travelTarget != "" {
+			return false
+		}
 		if mod&sdl.KMOD_SHIFT != 0 {
 			if dir, ok := bleatDirectionForKey(sym); ok {
 				g.bleatPlayer(dir)
