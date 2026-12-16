@@ -202,6 +202,9 @@ func (g *Game) attackMonsterOnTurn(m *monster, hitTurn int) {
 		}
 		g.splashBlood(m.x, m.y)
 	}
+	if m.def.Name == bloaterName {
+		g.placeAcid(m.x, m.y, hitTurn)
+	}
 }
 
 // killMonster kills a monster immediately, leaving a corpse and splashing

@@ -154,6 +154,9 @@ func (g *Game) corpseColors(x, y int) (sdl.Color, sdl.Color) {
 	if g.isCorpsePile(x, y) {
 		fg = g.bloodBrightColor()
 	}
+	if g.isAcid(x, y) {
+		fg = colorAcid
+	}
 	return fg, g.corpseBackgroundColor(x, y)
 }
 

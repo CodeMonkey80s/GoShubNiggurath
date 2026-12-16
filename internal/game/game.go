@@ -48,9 +48,11 @@ type Game struct {
 	frenzies    []*frenzyBurst
 	floaters    []*floater
 	// bloody marks cells splattered with blood; corpses maps cells to the
-	// number of monster corpses stacked on them.
+	// number of monster corpses stacked on them. acid maps cells to the turn
+	// on which their acid pool expires.
 	bloody  map[pos]bool
 	corpses map[pos]int
+	acid    map[pos]int
 
 	// visited marks cells the player has stood on, used as teleport targets.
 	visited map[pos]bool
@@ -581,6 +583,10 @@ func (g *Game) drawTile(col, row int, key rune) error {
 	if g.isBloody(col, row) {
 		fg = g.bloodBrightColor()
 		bg = g.bloodDimColor()
+	}
+	if g.isAcid(col, row) {
+		glyph = acidGlyph
+		fg = colorAcid
 	}
 
 	return g.drawGlyph(col, row, glyph, fg, bg)

@@ -296,6 +296,9 @@ func (g *Game) activateAbility(id int, pre func() bool, apply func()) {
 	}
 	g.player.AP -= abilityCosts[id]
 	apply()
+	if g.scene == sceneDeath {
+		return
+	}
 	g.advanceTurn()
 }
 
@@ -357,6 +360,7 @@ func (g *Game) bleatPlayer(dir pos) {
 				break
 			}
 			endpoint = next
+			g.clearAcid(next.x, next.y)
 			if m := g.monsterAt(next.x, next.y); m != nil {
 				m.confuse()
 			}
@@ -474,6 +478,7 @@ func (g *Game) teleportPlayer() {
 		g.player.teleportElapsed = 0
 		g.player.teleporting = true
 		g.visit(target.x, target.y)
+		g.triggerAcid(target.x, target.y, g.turn+1)
 	})
 }
 
@@ -538,6 +543,7 @@ func (g *Game) movePlayer(dx, dy int) {
 			if tile.IsHazardous {
 				g.attackPlayerOnTurn(g.turn + 1)
 			}
+			g.triggerAcid(x, y, g.turn+1)
 		}
 	}
 
