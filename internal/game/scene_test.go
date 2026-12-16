@@ -219,8 +219,8 @@ func TestScenePlayingMutateKeyActivatesAbility(t *testing.T) {
 	if g.handleKey(sdl.K_m) {
 		t.Fatal("m during play reported quit")
 	}
-	if g.player.MaxHP != 4 || g.player.MaxAP != 4 || g.player.AP != 0 || g.turn != 1 {
-		t.Fatalf("MaxHP = %d, MaxAP = %d, AP = %d, turn = %d; want 4, 4, 0, 1",
+	if g.player.MaxHP != 4 || g.player.MaxAP != 3 || g.player.AP != 0 || g.turn != 1 {
+		t.Fatalf("MaxHP = %d, MaxAP = %d, AP = %d, turn = %d; want 4, 3, 0, 1",
 			g.player.MaxHP, g.player.MaxAP, g.player.AP, g.turn)
 	}
 }

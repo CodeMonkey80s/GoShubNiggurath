@@ -86,7 +86,7 @@ terminals = [
 # "<" is the starting cell at the bottom of the map. It is paired with "-"
 # so the validator knows the game can begin here; it never loads another map.
 # ">" is the forward exit at the top. Stand on it and press Space (wait) to
-# fade out and travel to 02-BioTanks. Every named destination must exist or
+# fade out and travel to 02-UTurn. Every named destination must exist or
 # the game refuses to start.
 [elevators]
 "<" = "-"

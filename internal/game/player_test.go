@@ -326,7 +326,7 @@ func TestRegeneratePlayerRequiresEnabledAbility(t *testing.T) {
 	}
 }
 
-func TestMutatePlayerRaisesMaxHPAndAPAndConsumesCostAndTurn(t *testing.T) {
+func TestMutatePlayerAlternatesVitalsAndEscalatesCostAndTurn(t *testing.T) {
 	g := &Game{
 		player: &Player{
 			X: 2, Y: 1, HP: 3, MaxHP: 3, AP: 3, MaxAP: 3,
@@ -336,18 +336,65 @@ func TestMutatePlayerRaisesMaxHPAndAPAndConsumesCostAndTurn(t *testing.T) {
 		},
 	}
 
+	// First mutation: costs 3 AP and raises MaxHP.
 	g.mutatePlayer()
-	if g.player.MaxHP != 4 || g.player.MaxAP != 4 {
-		t.Fatalf("max vitals = %d/%d, want 4/4", g.player.MaxHP, g.player.MaxAP)
+	if g.player.MaxHP != 4 || g.player.MaxAP != 3 {
+		t.Fatalf("max vitals after first mutate = %d/%d, want 4/3",
+			g.player.MaxHP, g.player.MaxAP)
 	}
 	if g.player.HP != 3 || g.player.AP != 0 {
-		t.Fatalf("current vitals = %d/%d, want 3/0", g.player.HP, g.player.AP)
+		t.Fatalf("current vitals after first mutate = %d/%d, want 3/0",
+			g.player.HP, g.player.AP)
 	}
-	if g.turn != 1 {
-		t.Fatalf("turn = %d, want 1", g.turn)
+	if g.turn != 1 || g.player.Mutations != 1 {
+		t.Fatalf("turn = %d mutations = %d, want 1 and 1", g.turn, g.player.Mutations)
 	}
 	if g.player.energy.amount != energyPerAction {
 		t.Fatalf("energy = %d, want %d", g.player.energy.amount, energyPerAction)
+	}
+
+	// Second mutation costs 3 AP and raises MaxAP.
+	g.player.AP = 2
+	g.mutatePlayer()
+	if g.player.MaxHP != 4 || g.player.MaxAP != 3 || g.player.AP != 2 || g.turn != 1 {
+		t.Fatalf("second mutate activated with 2 AP: maxHP=%d maxAP=%d AP=%d turn=%d",
+			g.player.MaxHP, g.player.MaxAP, g.player.AP, g.turn)
+	}
+	g.player.AP = 3
+	g.mutatePlayer()
+	if g.player.MaxHP != 4 || g.player.MaxAP != 4 {
+		t.Fatalf("max vitals after second mutate = %d/%d, want 4/4",
+			g.player.MaxHP, g.player.MaxAP)
+	}
+	if g.player.AP != 0 || g.turn != 2 || g.player.Mutations != 2 {
+		t.Fatalf("after second mutate: AP=%d turn=%d mutations=%d, want 0, 2, 2",
+			g.player.AP, g.turn, g.player.Mutations)
+	}
+
+	// Third mutation costs 4 AP and raises MaxHP again.
+	g.player.AP = 3
+	g.mutatePlayer()
+	if g.player.MaxHP != 4 || g.player.MaxAP != 4 || g.player.AP != 3 || g.turn != 2 {
+		t.Fatalf("third mutate activated with 3 AP: maxHP=%d maxAP=%d AP=%d turn=%d",
+			g.player.MaxHP, g.player.MaxAP, g.player.AP, g.turn)
+	}
+	g.player.AP = 4
+	g.mutatePlayer()
+	if g.player.MaxHP != 5 || g.player.MaxAP != 4 {
+		t.Fatalf("max vitals after third mutate = %d/%d, want 5/4",
+			g.player.MaxHP, g.player.MaxAP)
+	}
+	if g.player.AP != 0 || g.turn != 3 || g.player.Mutations != 3 {
+		t.Fatalf("after third mutate: AP=%d turn=%d mutations=%d, want 0, 3, 3",
+			g.player.AP, g.turn, g.player.Mutations)
+	}
+
+	// Fourth mutation also costs 4 AP and raises MaxAP again.
+	g.player.AP = 4
+	g.mutatePlayer()
+	if g.player.MaxHP != 5 || g.player.MaxAP != 5 || g.player.AP != 0 || g.turn != 4 {
+		t.Fatalf("after fourth mutate: maxHP=%d maxAP=%d AP=%d turn=%d, want 5, 5, 0, 4",
+			g.player.MaxHP, g.player.MaxAP, g.player.AP, g.turn)
 	}
 }
 

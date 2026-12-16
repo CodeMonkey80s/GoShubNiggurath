@@ -65,7 +65,9 @@ type abilityDef struct {
 	cost int
 }
 
-// abilityDefs is the single source of truth for ability keys and costs.
+// abilityDefs is the single source of truth for ability keys and base costs.
+// Mutate's cost escalates with the player's mutation level, so its entry is
+// the first tier's cost rather than a fixed price.
 var abilityDefs = [abilityCount]abilityDef{
 	abilityMutate:     {key: 'm', cost: 3},
 	abilityStomp:      {key: 's', cost: 1},
@@ -100,7 +102,7 @@ var abilityKeys = func() [abilityCount]rune {
 	return keys
 }()
 
-// abilityCosts is the AP cost of each ability.
+// abilityCosts is the base AP cost of each ability.
 var abilityCosts = func() [abilityCount]int {
 	var costs [abilityCount]int
 	for id, def := range abilityDefs {
@@ -123,6 +125,10 @@ type Player struct {
 	// Abilities marks which ability numbers are enabled for the player,
 	// indexed by ability ID.
 	Abilities [abilityCount]bool
+
+	// Mutations is how many times the player has used Mutate. It drives the
+	// escalating AP cost and the alternating MaxHP/MaxAP gains.
+	Mutations int
 
 	// spriteMotion holds the slide, bump and teleport animation state. X/Y
 	// always hold the destination tile; the sprite is interpolated from
@@ -307,6 +313,19 @@ func (g *Game) waitPlayer() {
 	g.advanceTurn()
 }
 
+// abilityCost returns the AP cost of an ability for the given player. Other
+// abilities have a fixed cost; Mutate starts at 3 AP and costs 3, 3, 4, 4,
+// 5, 5, ... as mutation levels accumulate.
+func abilityCost(id int, p *Player) int {
+	if id < 0 || id >= abilityCount {
+		return 0
+	}
+	if id == abilityMutate && p != nil {
+		return abilityCosts[id] + p.Mutations/2
+	}
+	return abilityCosts[id]
+}
+
 // activateAbility runs the shared ability activation sequence: it ignores
 // input during a slide, bump or teleport, checks the ability is enabled and
 // affordable, spends the energy and AP cost, runs apply and consumes one turn.
@@ -318,7 +337,7 @@ func (g *Game) activateAbility(id int, pre func() bool, apply func()) {
 	if !g.player.Abilities[id] {
 		return
 	}
-	if !abilityAvailable(id, g.player.AP) {
+	if !abilityAvailable(id, g.player) {
 		return
 	}
 	if pre != nil && !pre() {
@@ -328,7 +347,7 @@ func (g *Game) activateAbility(id int, pre func() bool, apply func()) {
 		g.advanceTurn()
 		return
 	}
-	g.player.AP -= abilityCosts[id]
+	g.player.AP -= abilityCost(id, g.player)
 	apply()
 	if g.scene == sceneDeath {
 		return
@@ -348,12 +367,17 @@ func (g *Game) preyPlayer() {
 }
 
 // mutatePlayer activates the Mutate ability when the player has enough ability
-// points: it spends the ability's AP cost, raises maximum HP and maximum AP by
-// one each and consumes one turn. Input is ignored during a slide or bump.
+// points: it spends its escalating AP cost (3, 3, 4, 4, 5, 5, ...), alternates
+// between raising maximum HP and maximum AP by one (HP first) and consumes one
+// turn. Input is ignored during a slide or bump.
 func (g *Game) mutatePlayer() {
 	g.activateAbility(abilityMutate, nil, func() {
-		g.player.MaxHP++
-		g.player.MaxAP++
+		if g.player.Mutations%2 == 0 {
+			g.player.MaxHP++
+		} else {
+			g.player.MaxAP++
+		}
+		g.player.Mutations++
 	})
 }
 

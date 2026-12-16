@@ -53,26 +53,33 @@ func TestAbilityGlyph(t *testing.T) {
 
 func TestAbilityAvailable(t *testing.T) {
 	tests := []struct {
-		name string
-		id   int
-		ap   int
-		want bool
+		name      string
+		id        int
+		ap        int
+		mutations int
+		want      bool
 	}{
-		{name: "mutate affordable", id: abilityMutate, ap: 3, want: true},
-		{name: "mutate below max AP", id: abilityMutate, ap: 3, want: true},
-		{name: "mutate unaffordable", id: abilityMutate, ap: 2, want: false},
-		{name: "stomp affordable", id: abilityStomp, ap: 1, want: true},
-		{name: "stomp unaffordable", id: abilityStomp, ap: 0, want: false},
-		{name: "regenerate affordable", id: abilityRegenerate, ap: 1, want: true},
-		{name: "regenerate unaffordable", id: abilityRegenerate, ap: 0, want: false},
-		{name: "invalid ability", id: abilityCount, ap: 3, want: false},
+		{name: "mutate affordable", id: abilityMutate, ap: 3, mutations: 0, want: true},
+		{name: "mutate unaffordable", id: abilityMutate, ap: 2, mutations: 0, want: false},
+		{name: "second mutate affordable", id: abilityMutate, ap: 3, mutations: 1, want: true},
+		{name: "second mutate unaffordable", id: abilityMutate, ap: 2, mutations: 1, want: false},
+		{name: "third mutate affordable", id: abilityMutate, ap: 4, mutations: 2, want: true},
+		{name: "third mutate unaffordable", id: abilityMutate, ap: 3, mutations: 2, want: false},
+		{name: "fourth mutate affordable", id: abilityMutate, ap: 4, mutations: 3, want: true},
+		{name: "fifth mutate affordable", id: abilityMutate, ap: 5, mutations: 4, want: true},
+		{name: "stomp affordable", id: abilityStomp, ap: 1, mutations: 0, want: true},
+		{name: "stomp unaffordable", id: abilityStomp, ap: 0, mutations: 0, want: false},
+		{name: "regenerate affordable", id: abilityRegenerate, ap: 1, mutations: 0, want: true},
+		{name: "regenerate unaffordable", id: abilityRegenerate, ap: 0, mutations: 0, want: false},
+		{name: "invalid ability", id: abilityCount, ap: 3, mutations: 0, want: false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := abilityAvailable(tt.id, tt.ap); got != tt.want {
-				t.Errorf("abilityAvailable(%d, %d) = %v, want %v",
-					tt.id, tt.ap, got, tt.want)
+			p := &Player{AP: tt.ap, Mutations: tt.mutations}
+			if got := abilityAvailable(tt.id, p); got != tt.want {
+				t.Errorf("abilityAvailable(%d, %+v) = %v, want %v",
+					tt.id, p, got, tt.want)
 			}
 		})
 	}

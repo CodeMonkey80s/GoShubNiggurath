@@ -117,7 +117,7 @@ func (g *Game) drawAbilities(x, row float64, abilities []int) error {
 	keys := g.cfg != nil && g.cfg.OptionHudAbilityKeys
 	for i, id := range abilities {
 		color := g.themeColors[themeAbilityShade]
-		if abilityAvailable(id, g.player.AP) {
+		if abilityAvailable(id, g.player) {
 			color = g.themeColors[themeAbility]
 		}
 		if err := g.blitGlyphAt(x+float64(i), row, abilityGlyph(id, keys), color); err != nil {
@@ -139,13 +139,12 @@ func abilityGlyph(id int, keys bool) rune {
 	return '0' + rune(id)
 }
 
-// abilityAvailable reports whether an ability is usable at the given action
-// points.
-func abilityAvailable(id, ap int) bool {
-	if id < 0 || id >= abilityCount {
+// abilityAvailable reports whether the player can afford an ability.
+func abilityAvailable(id int, p *Player) bool {
+	if p == nil || id < 0 || id >= abilityCount {
 		return false
 	}
-	return ap >= abilityCosts[id]
+	return p.AP >= abilityCost(id, p)
 }
 
 // drawVitalsBar renders a vitals bar as max shadowy squares with current
