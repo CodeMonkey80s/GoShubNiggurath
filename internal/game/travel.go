@@ -51,6 +51,7 @@ func (g *Game) forwardExitTarget() (string, bool) {
 // beginTravelFade starts the screen fade-out at a forward exit. The map
 // transition happens in updateTravelFade once the screen is fully covered.
 func (g *Game) beginTravelFade(target string) {
+	g.clearPendingInput()
 	g.travelTarget = target
 	g.travelPhase = travelFadingOut
 	g.travelFadeElapsed = 0
@@ -189,6 +190,7 @@ func (g *Game) enterMap(nextMap *config.Map, podSystem *podSystem, terminals []*
 	g.floaters = nil
 	g.corpses = make(map[pos]int)
 	g.acid = make(map[pos]int)
+	g.clearPendingInput()
 
 	g.player.resetForMap(spawnX, spawnY)
 

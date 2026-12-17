@@ -119,6 +119,35 @@ const (
 // defaultOverlayTint is used when a scene tint is not set: 70% black.
 var defaultOverlayTint = sdl.Color{R: 0, G: 0, B: 0, A: 179}
 
+// pendingInput holds one action key pressed while the player was busy. It is
+// replayed once the current slide, bump or teleport animation finishes.
+type pendingInput struct {
+	sym    sdl.Keycode
+	mod    sdl.Keymod
+	active bool
+}
+
+func (g *Game) clearPendingInput() {
+	g.pendingInput = pendingInput{}
+}
+
+// flushPendingInput replays a buffered action once the player is free.
+func (g *Game) flushPendingInput() {
+	if !g.pendingInput.active {
+		return
+	}
+	if g.scene != scenePlaying || g.travelTarget != "" {
+		g.clearPendingInput()
+		return
+	}
+	if g.player == nil || g.player.dead || g.player.busy() {
+		return
+	}
+	pending := g.pendingInput
+	g.clearPendingInput()
+	g.handleKeyMod(pending.sym, pending.mod)
+}
+
 // handleKey routes an unmodified key press based on the active scene and
 // reports whether the game should quit.
 func (g *Game) handleKey(sym sdl.Keycode) bool {
@@ -152,18 +181,25 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 			return false
 		}
 		if isHelpKey(sym, mod) {
+			g.clearPendingInput()
 			g.playSound(soundCueUIOpen)
 			g.scene = sceneHelp
 			return false
 		}
 		if isHUDHelpKey(sym, mod) {
+			g.clearPendingInput()
 			g.playSound(soundCueUIOpen)
 			g.scene = sceneHUDHelp
 			return false
 		}
 		if sym == sdl.K_x {
+			g.clearPendingInput()
 			g.playSound(soundCueUIOpen)
 			g.scene = sceneExamine
+			return false
+		}
+		if g.player != nil && g.player.busy() && isPlayerActionKey(sym) {
+			g.pendingInput = pendingInput{sym: sym, mod: mod, active: true}
 			return false
 		}
 		if g.player != nil && g.player.stunned() && isPlayerActionKey(sym) {

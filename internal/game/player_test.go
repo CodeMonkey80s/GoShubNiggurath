@@ -527,6 +527,39 @@ func TestConsumePlayerWithoutCorpseActsAsWait(t *testing.T) {
 	}
 }
 
+func TestActionPressedDuringSlideIsBufferedUntilFree(t *testing.T) {
+	g := &Game{
+		scene:   scenePlaying,
+		tiles:   testTiles(t),
+		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
+		player: &Player{
+			X: 2, Y: 1, HP: 3,
+			speed: moveDuration, bumpSpeed: bumpDuration,
+			animating: true,
+			energy:    turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+	g.player.update(moveDuration) // clear the current slide
+	g.player.animating = true     // emulate another slide in progress
+	g.player.elapsed = 0
+
+	if g.handleKey(sdl.K_l) {
+		t.Fatal("buffered move reported quit")
+	}
+	if g.turn != 0 || g.player.X != 2 {
+		t.Fatalf("buffered input ran while busy: turn=%d x=%d", g.turn, g.player.X)
+	}
+
+	g.player.update(moveDuration)
+	g.update(0)
+	if g.player.X != 3 || g.turn != 1 {
+		t.Fatalf("after slide: x=%d turn=%d, want 3 and 1", g.player.X, g.turn)
+	}
+	if g.pendingInput.active {
+		t.Fatal("buffered input was not cleared after replay")
+	}
+}
+
 func TestConsumePlayerIgnoredDuringSlide(t *testing.T) {
 	g := &Game{
 		tiles:   testTiles(t),

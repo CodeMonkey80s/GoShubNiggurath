@@ -73,6 +73,9 @@ type Game struct {
 	travelPhase       travelPhase
 	travelFadeElapsed time.Duration
 
+	// pendingInput is an action key pressed while the player was mid-animation.
+	pendingInput pendingInput
+
 	tileColors map[string]sdl.Color
 
 	// animTime accumulates frame time for looping status animations such as
@@ -486,6 +489,7 @@ func (g *Game) update(dt time.Duration) {
 	g.updateBeams(dt)
 	g.updateFrenzies(dt)
 	g.updateFloaters(dt)
+	g.flushPendingInput()
 }
 
 // nextTurn returns the turn number that player-phase actions resolving before

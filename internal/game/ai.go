@@ -646,6 +646,7 @@ func (g *Game) killPlayer() {
 		g.deathMonster = ""
 	}
 	g.cancelTravelFade()
+	g.clearPendingInput()
 	if g.player != nil && !g.player.dead {
 		g.playSound(soundCuePlayerDeath)
 		g.playMusic(musicCueDeath)
