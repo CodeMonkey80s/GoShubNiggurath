@@ -49,7 +49,7 @@ func TestNewPlayerSpawnsOnSpawnGlyph(t *testing.T) {
 		},
 	}
 
-	p, err := NewPlayer(m, 1)
+	p, err := NewPlayer(m, 1, &config.Config{})
 	if err != nil {
 		t.Fatalf("NewPlayer: %v", err)
 	}
@@ -75,7 +75,7 @@ func TestNewPlayerInitialVitals(t *testing.T) {
 		},
 	}
 
-	p, err := NewPlayer(m, 1)
+	p, err := NewPlayer(m, 1, &config.Config{})
 	if err != nil {
 		t.Fatalf("NewPlayer: %v", err)
 	}
@@ -85,6 +85,29 @@ func TestNewPlayerInitialVitals(t *testing.T) {
 	}
 	if p.AP != 1 || p.MaxAP != 3 {
 		t.Errorf("action points = %d/%d, want 1/3", p.AP, p.MaxAP)
+	}
+}
+
+func TestNewPlayerConfiguredVitals(t *testing.T) {
+	m := &config.Map{
+		Name: "test",
+		Grid: []string{
+			"#####",
+			"#.<.#",
+			"#####",
+		},
+	}
+
+	p, err := NewPlayer(m, 1, &config.Config{PlayerHP: 10, PlayerAP: 10})
+	if err != nil {
+		t.Fatalf("NewPlayer: %v", err)
+	}
+
+	if p.HP != 10 || p.MaxHP != 10 {
+		t.Errorf("health = %d/%d, want 10/10", p.HP, p.MaxHP)
+	}
+	if p.AP != 10 || p.MaxAP != 10 {
+		t.Errorf("action points = %d/%d, want 10/10", p.AP, p.MaxAP)
 	}
 }
 
@@ -98,7 +121,7 @@ func TestNewPlayerEnabledAbilities(t *testing.T) {
 		},
 	}
 
-	p, err := NewPlayer(m, 1)
+	p, err := NewPlayer(m, 1, &config.Config{})
 	if err != nil {
 		t.Fatalf("NewPlayer: %v", err)
 	}
@@ -114,7 +137,7 @@ func TestNewPlayerEnabledAbilities(t *testing.T) {
 func TestNewPlayerMissingSpawnGlyph(t *testing.T) {
 	m := &config.Map{Name: "test", Grid: []string{"###", "#.#", "###"}}
 
-	if _, err := NewPlayer(m, 1); err == nil {
+	if _, err := NewPlayer(m, 1, &config.Config{}); err == nil {
 		t.Fatal("NewPlayer succeeded without a spawn glyph, want error")
 	}
 }
@@ -122,7 +145,7 @@ func TestNewPlayerMissingSpawnGlyph(t *testing.T) {
 func TestNewPlayerMultipleSpawnGlyphs(t *testing.T) {
 	m := &config.Map{Name: "test", Grid: []string{"#<#", "#<#", "###"}}
 
-	if _, err := NewPlayer(m, 1); err == nil {
+	if _, err := NewPlayer(m, 1, &config.Config{}); err == nil {
 		t.Fatal("NewPlayer succeeded with multiple spawn glyphs, want error")
 	}
 }

@@ -177,11 +177,22 @@ var colorHeal = sdl.Color{R: 80, G: 220, B: 100, A: 255}
 // spawn glyph. The map must contain exactly one spawn glyph. The player's
 // name is generated from seed, which the caller draws from the game-start
 // random source.
-func NewPlayer(m *config.Map, seed int64) (*Player, error) {
+func NewPlayer(m *config.Map, seed int64, cfg *config.Config) (*Player, error) {
+	hp, maxHP := initialHP, initialMaxHP
+	ap, maxAP := initialAP, initialMaxAP
+	if cfg != nil {
+		if cfg.PlayerHP > 0 {
+			hp, maxHP = cfg.PlayerHP, cfg.PlayerHP
+		}
+		if cfg.PlayerAP > 0 {
+			ap, maxAP = cfg.PlayerAP, cfg.PlayerAP
+		}
+	}
+
 	p := &Player{
 		Name: newName(seed), Glyph: '@',
-		HP: initialHP, MaxHP: initialMaxHP,
-		AP: initialAP, MaxAP: initialMaxAP,
+		HP: hp, MaxHP: maxHP,
+		AP: ap, MaxAP: maxAP,
 		Abilities: [abilityCount]bool{
 			abilityMutate:     true,
 			abilityStomp:      true,

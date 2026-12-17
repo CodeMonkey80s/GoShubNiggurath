@@ -49,6 +49,8 @@ type Config struct {
 	ThemeActionShade  string `toml:"theme_action_shade"`
 
 	PlayerColor string `toml:"player_color"`
+	PlayerHP    int    `toml:"player_hp"`
+	PlayerAP    int    `toml:"player_ap"`
 
 	BloodEnabled *bool   `toml:"blood_enabled"`
 	BloodBright  string  `toml:"blood_bright"`

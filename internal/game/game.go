@@ -118,7 +118,7 @@ func Run(configPath string) error {
 	}
 
 	// The player's name is generated once at game start from the game seed.
-	player, err := NewPlayer(gameMap, seed)
+	player, err := NewPlayer(gameMap, seed, cfg)
 	if err != nil {
 		return err
 	}
@@ -185,6 +185,8 @@ func logConfig(logger *slog.Logger, cfg *config.Config, settings gameSettings) {
 			"action", cfg.ThemeAction,
 			"action_shade", cfg.ThemeActionShade,
 			"player_color", cfg.PlayerColor,
+			"player_hp", cfg.PlayerHP,
+			"player_ap", cfg.PlayerAP,
 			"blood_enabled", bloodEnabled,
 			"blood_bright", cfg.BloodBright,
 			"blood_dim", cfg.BloodDim,

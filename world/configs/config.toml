@@ -29,7 +29,7 @@ asset_bitmap_font_path = "world/assets/bitmap-font-8x8-unscii.png"
 
 asset_tiles_path = "world/configs/tiles.toml"
 asset_monsters_path = "world/configs/monsters.toml"
-map_path = "world/maps/01-Quarters.toml"
+map_path = "world/maps/04-Vivarium.toml"
 #map_path = "world/maps/05-Panopticon.toml"
 
 # Rich-text theme colors, referenced by name in the title/death strings
@@ -60,6 +60,10 @@ option_hud_ability_keys = true
 indicator_size = 0.6
 
 player_color = "#ffeeff"
+player_hp = 10
+player_ap = 10
+#player_hp = 3
+#player_ap = 3
 
 # Blood colors. Bright is used for bloodied entities, blood splatter glyphs and
 # stacked corpse piles; dim is used for single corpse glyphs and as the
