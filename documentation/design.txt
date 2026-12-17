@@ -134,7 +134,8 @@ I Ivy (Red)    hp:1   s:100 static; same row/column LOS; charges 2 turns, then f
 S Shoggoth    hp:6    s:100   spawns Sloughs on free adjacent cells up to 7 living,
                               regenerates 1 HP every 2 turns, teleports at <=2 HP to at least
                               10 tiles from player, otherwise retreats
-s Slough      hp:2    s:100   default LOS chase/wander; leaves no corpse
+s Slough      hp:2    s:100   default LOS chase/wander; when hit to 1 HP recoils away
+                              for 2 actions, then re-engages; leaves no corpse
 
 #& Dungeon Elements
 #& ---------------------------------------------------------------------------------------------------------------------

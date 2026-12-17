@@ -90,6 +90,10 @@ type monster struct {
 	// Shoggoth state. regenCounter counts turns toward its next regeneration.
 	regenCounter int
 
+	// recoilTurns is how many upcoming Slough actions it still spends
+	// retreating away from the player after being hit to 1 HP.
+	recoilTurns int
+
 	color  sdl.Color
 	hitFor time.Duration // remaining hit-flash time
 
@@ -219,6 +223,9 @@ func (g *Game) attackMonsterOnTurn(m *monster, hitTurn int) {
 			m.bloodiedUntil = hitTurn + bloodiedTurns
 		}
 		g.splashBlood(m.x, m.y)
+		if m.def.Name == sloughName {
+			m.recoilTurns = sloughRecoilTurns
+		}
 	}
 }
 

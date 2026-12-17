@@ -73,7 +73,8 @@ var surroundSteps = [...]pos{
 // requires line of sight; both deal damage when adjacent. Other types have
 // dedicated handlers: the Caustic shoots, Ivy charges and fires, the Lurker
 // hides and repositions, the Hound eats corpses, the Shoggoth spawns Sloughs,
-// and the Mindflyer drains ability points before teleporting away.
+// a wounded Slough recoils away, and the Mindflyer drains ability points before
+// teleporting away.
 func (g *Game) actMonster(m *monster) {
 	if g.player == nil || g.scene == sceneDeath {
 		return
@@ -109,8 +110,13 @@ func (g *Game) actMonster(m *monster) {
 		g.actMindflyer(m)
 		return
 	}
+	if m.def.Name == sloughName && m.recoilTurns > 0 {
+		if g.actSloughRecoil(m) {
+			return
+		}
+	}
 
-	// Zombie and Bloater share this default chase-and-wander behavior, except
+	// Zombie, Bloater and an unwounded Slough share this default chase-and-wander behavior, except
 	// that the Zombie follows any walkable route to the player rather than
 	// requiring line of sight.
 	playerPos := pos{x: g.player.X, y: g.player.Y}

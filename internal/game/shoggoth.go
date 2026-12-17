@@ -9,8 +9,6 @@ import (
 const (
 	// shoggothName identifies the Shoggoth among the monster definitions.
 	shoggothName = "Shoggoth"
-	// sloughName identifies the Slough among the monster definitions.
-	sloughName = "Slough"
 	// shoggothMaxSloughs is the maximum number of living Sloughs on the map,
 	// including pre-placed ones.
 	shoggothMaxSloughs = 7
@@ -116,14 +114,6 @@ func (g *Game) sloughCount() int {
 		}
 	}
 	return count
-}
-
-// sloughDef returns the configured Slough definition.
-func (g *Game) sloughDef() (config.Monster, bool) {
-	if g.monsterDefs == nil {
-		return config.Monster{}, false
-	}
-	return g.monsterDefs.ByName(sloughName)
 }
 
 // freeCardinalNeighbour returns the first free, walkable cardinal neighbour of
