@@ -12,10 +12,11 @@ code; the work is mostly plumbing a counter struct through `Game` and deciding
 the file format. This document fixes the file format, lists additional metrics
 worth capturing, and points at the exact instrumentation sites.
 
-Death-cause classification is covered in `research-death-causes.md`; this
-document owns recording the run outcome, all JSON schemas, and aggregate
-persistence. **Implementation order:** implement `research-death-causes.md`
-first, then this document, which consumes its in-memory death-cause state.
+Death-cause classification is implemented and covered in
+`research-death-causes.md`; it records the cause in `Game.deathCause` /
+`Game.deathMonster`. This document owns recording the run outcome, all JSON
+schemas, and aggregate persistence, consuming that in-memory death-cause state
+when finalizing a run.
 
 ## Storage & configuration
 
@@ -77,8 +78,9 @@ One file per completed run. Numbers are per-run absolute values.
     },
     "damage_received": 9,
     "damage_received_by_source": {
-      "melee": 5, "caustic": 2, "ivy_red": 1, "acid": 1, "hazard": 0
+      "monster": 8, "acid": 1, "hazard": 0
     },
+    "damage_received_by_monster": { "Caustic": 2, "Zombie": 6 },
     "kills_total": 16,
     "kills_by_monster": { "Zombie": 8, "Bloater": 3, "Hound": 5 },
     "executions": 2,               // frenzy executes of stunned/confused
@@ -130,6 +132,10 @@ Notes:
   `research-death-causes.md`: `"suicide"` for a quit, `"monster"` / `"acid"` /
   `"hazard"` for deaths, empty for a win. `death_monster` is set only when
   `death_cause == "monster"`; it is empty for acid, hazard, suicide, and wins.
+- `damage_received_by_source` mirrors the implemented `damageSource` enum
+  (`monster`, `acid`, `hazard`); `damage_received_by_monster` keys on
+  `attacker.def.Name` for monster-sourced hits. The finer melee/caustic/ivy
+  split is not tracked by the current death-cause machinery.
 - `kills_total` counts only spawned monsters removed via `killMonsterOnTurn`.
   A charged pod smash removes a *held* (never-spawned) monster in `destroyPod`
   and is tracked under `pods_smashed_charged` / `ap_gained`, not `kills`.
@@ -227,7 +233,7 @@ increment it at these exact sites:
 | damage dealt (attack) | `attackMonsterOnTurn` | `monster.go:208` |
 | damage dealt (frenzy exec) | `frenzyPlayer` execute branch | `player.go:487` |
 | damage dealt (teleport kill) | `teleportPlayer` | `player.go:574` |
-| damage received | `attackPlayerOnTurn` | `ai.go:572` |
+| damage received | `attackPlayerOnTurn(hitTurn, source, attacker)` | `ai.go:590` |
 | healed HP | `regeneratePlayer` | `player.go:503` |
 | AP spent | `activateAbility` | `player.go:386` |
 | ability used | `activateAbility` | `player.go:365` |
@@ -258,8 +264,10 @@ increment it at these exact sites:
 - Record the outcome once at loop exit using the in-memory death-cause state
   from `research-death-causes.md`: `sceneWin` -> `result: "win"`;
   `deathCause == "suicide"` (ESC during play) -> `result: "quit"`; any other
-  death cause -> `result: "death"`. Window close while playing (`sdl.QuitEvent`)
-  is also a quit: `result: "quit"`, `death_cause: "suicide"`.
+  death cause -> `result: "death"`. Window close while playing
+  (`sdl.QuitEvent`) sets `running = false` without calling `killPlayer`, so
+  `deathCause` stays empty; the finalize step must treat that as
+  `result: "quit"`, `death_cause: "suicide"`.
 
 ## Atomicity & concurrency
 
