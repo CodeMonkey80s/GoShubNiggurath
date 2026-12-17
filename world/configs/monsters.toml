@@ -45,3 +45,15 @@ name = "Hound"
 hp = 1
 speed = 200
 fg = "#adb5bd"
+
+[monster."S"]
+name = "Shoggoth"
+hp = 6
+speed = 100
+fg = "#eeeeee"
+
+[monster."s"]
+name = "Slough"
+hp = 2
+speed = 100
+fg = "#aaaaaa"

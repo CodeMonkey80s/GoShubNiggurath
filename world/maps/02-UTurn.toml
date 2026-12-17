@@ -42,8 +42,6 @@ terminals = [
 "<" = "-"
 ">" = "03-Corridor"
 
-# Half of the 24 wall pods activate. Compared with Quarters, more pods go live
-# and Bloaters are common, but each pod still releases only one monster.
 [[pods]]
 count = 12
 monsters = [

@@ -281,6 +281,13 @@ is_transparent = false
 fg = "#6c757d"
 bg = "#111111"
 
+[tile."┬"]
+name = "wall"
+is_walkable = false
+is_transparent = false
+fg = "#6c757d"
+bg = "#111111"
+
 [tile."D"]
 glyph = "≡"
 name = "barrier"

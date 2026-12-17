@@ -44,7 +44,7 @@ terminals = [
 
 [elevators]
 "<" = "-"
-">" = "win"
+">" = "05-Panopticon"
 
 # Twelve of the sixteen pods are active, producing up to 24 monsters. This is
 # a denser, longer-range threat than Corridor, led by Lurkers rather than the
