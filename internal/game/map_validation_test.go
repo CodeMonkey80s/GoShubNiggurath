@@ -1,6 +1,7 @@
 package game
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -40,5 +41,34 @@ func TestValidateMapAcceptsReachableExit(t *testing.T) {
 	m := validationTestMap(".<..>", map[string]string{">": "win"})
 	if err := validateMap(m, testTiles(t), nil); err != nil {
 		t.Fatalf("validateMap: %v", err)
+	}
+}
+
+func TestShippedMapsValidate(t *testing.T) {
+	tiles, err := config.LoadTiles("../../world/configs/tiles.toml")
+	if err != nil {
+		t.Fatalf("LoadTiles: %v", err)
+	}
+	monsters, err := config.LoadMonsters("../../world/configs/monsters.toml")
+	if err != nil {
+		t.Fatalf("LoadMonsters: %v", err)
+	}
+	paths, err := filepath.Glob("../../world/maps/*.toml")
+	if err != nil {
+		t.Fatalf("Glob maps: %v", err)
+	}
+	if len(paths) == 0 {
+		t.Fatal("no shipped maps found")
+	}
+	for _, path := range paths {
+		t.Run(filepath.Base(path), func(t *testing.T) {
+			m, err := config.LoadMap(path)
+			if err != nil {
+				t.Fatalf("LoadMap: %v", err)
+			}
+			if err := validateMap(m, tiles, monsters); err != nil {
+				t.Fatalf("validateMap: %v", err)
+			}
+		})
 	}
 }

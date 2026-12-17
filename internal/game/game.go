@@ -335,7 +335,17 @@ func validateMap(m *config.Map, tiles *config.TileSet, monsterDefs *config.Monst
 				return false
 			}
 			if tile, ok := tiles.LookupRune(key); ok {
-				return tile.IsWalkable
+				if tile.IsWalkable {
+					return true
+				}
+				// A barrier opened by destroying a linked terminal becomes
+				// walkable, so count it as passable when checking reachability.
+				if tile.DestroysInto != "" {
+					if next, _, ok := tiles.ByID(tile.DestroysInto); ok && next.IsWalkable {
+						return true
+					}
+				}
+				return false
 			}
 			return monsterGlyph(key)
 		}
