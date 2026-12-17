@@ -42,10 +42,11 @@ terminals = [
 # Each [[pods]] block is one spawner rule. Pod cells ("0" tiles) not matched
 # by any block never spawn anything.
 [[pods]]
-# Randomly activate 3 of the map's pod cells when the map loads (0 = all).
+# Randomly activate 5 of the map's pod cells when the map loads (0 = all).
 count = 5
 # What this pod can spawn; one is picked per spawn using relative weights
-# (65/25/10/15 normalizes to 57% Bloater, 22% Mindflyer, 9% Caustic, 13% Lurker).
+# (50/10/10/20/10 normalizes to 50% Bloater, 10% Mindflyer, 10% Caustic,
+# 20% Lurker, 10% Hound).
 monsters = [
 	{ name = "Bloater", weight = 50 },
 	{ name = "Mindflyer", weight = 10 },
@@ -64,3 +65,15 @@ chance = 0.5
 line_of_sight = false
 # ...who must be within this many tiles.
 range = 10
+
+# Mode 2: after total is spent the pod loops on specials, capped at 3 alive.
+[pods.endless]
+monsters = [
+	{ name = "Bloater", weight = 50 },
+	{ name = "Mindflyer", weight = 20 },
+	{ name = "Caustic", weight = 15 },
+	{ name = "Lurker", weight = 15 },
+]
+interval_min = 6
+interval_max = 9
+max_alive = 3

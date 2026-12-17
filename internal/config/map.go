@@ -71,6 +71,26 @@ type PodRule struct {
 	// Trigger is the set of conditions that must all hold for an empty pod to
 	// start charging toward a spawn. A nil Trigger means the pod never spawns.
 	Trigger *Trigger `toml:"trigger"`
+	// Endless enables mode 2: once a pod has exhausted Total, it keeps
+	// spawning from this separate list on a fixed turn cadence. Nil keeps the
+	// pod finite. Requires a non-nil Trigger and a positive Total.
+	Endless *Endless `toml:"endless"`
+}
+
+// Endless describes a pod's mode-2 spawn loop after its finite monsters are
+// exhausted. Spawns use their own weighted list and ignore trigger gates; only
+// destruction and MaxAlive can stop or delay them.
+type Endless struct {
+	// Monsters is the weighted list used for endless spawns. It is required.
+	Monsters []MonsterSpawn `toml:"monsters"`
+	// IntervalMin and IntervalMax bound the inclusive number of turns between
+	// endless spawns. IntervalMin must be at least 1; an omitted IntervalMax
+	// defaults to IntervalMin for a fixed cadence.
+	IntervalMin int `toml:"interval_min"`
+	IntervalMax int `toml:"interval_max"`
+	// MaxAlive caps how many monsters from the rule may be alive at once while
+	// spawning endlessly. It is required and must be at least 1.
+	MaxAlive int `toml:"max_alive"`
 }
 
 // MonsterSpawn is one monster this pod may spawn and its relative selection
@@ -160,16 +180,8 @@ func validatePods(m *Map) error {
 		if pod.Glyph == "" {
 			pod.Glyph = "0"
 		}
-		if len(pod.Monsters) == 0 {
-			return fmt.Errorf("map %q: pods[%d] must list at least one monster", m.Name, i)
-		}
-		for j, spawn := range pod.Monsters {
-			if spawn.Name == "" {
-				return fmt.Errorf("map %q: pods[%d].monsters[%d] must have a name", m.Name, i, j)
-			}
-			if spawn.Weight <= 0 || math.IsNaN(spawn.Weight) || math.IsInf(spawn.Weight, 0) {
-				return fmt.Errorf("map %q: pods[%d].monsters[%d] weight %v must be positive and finite", m.Name, i, j, spawn.Weight)
-			}
+		if err := validateMonsterSpawns(m.Name, fmt.Sprintf("pods[%d]", i), pod.Monsters); err != nil {
+			return err
 		}
 		if pod.Count < 0 {
 			return fmt.Errorf("map %q: pods[%d] has negative count %d", m.Name, i, pod.Count)
@@ -180,6 +192,53 @@ func validatePods(m *Map) error {
 		if err := validateTrigger(m.Name, i, pod.Trigger); err != nil {
 			return err
 		}
+		if pod.Endless != nil {
+			if pod.Trigger == nil {
+				return fmt.Errorf("map %q: pods[%d].endless requires a trigger", m.Name, i)
+			}
+			if pod.Total == 0 {
+				return fmt.Errorf("map %q: pods[%d].endless requires a positive total", m.Name, i)
+			}
+			if err := validateEndless(m.Name, i, pod.Endless); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// validateMonsterSpawns checks a pod monster list; prefix names the list's
+// location in the config (for example "pods[0]" or "pods[0].endless").
+func validateMonsterSpawns(name, prefix string, monsters []MonsterSpawn) error {
+	if len(monsters) == 0 {
+		return fmt.Errorf("map %q: %s must list at least one monster", name, prefix)
+	}
+	for j, spawn := range monsters {
+		if spawn.Name == "" {
+			return fmt.Errorf("map %q: %s.monsters[%d] must have a name", name, prefix, j)
+		}
+		if spawn.Weight <= 0 || math.IsNaN(spawn.Weight) || math.IsInf(spawn.Weight, 0) {
+			return fmt.Errorf("map %q: %s.monsters[%d] weight %v must be positive and finite", name, prefix, j, spawn.Weight)
+		}
+	}
+	return nil
+}
+
+func validateEndless(name string, i int, endless *Endless) error {
+	if err := validateMonsterSpawns(name, fmt.Sprintf("pods[%d].endless", i), endless.Monsters); err != nil {
+		return err
+	}
+	if endless.IntervalMin < 1 {
+		return fmt.Errorf("map %q: pods[%d].endless.interval_min %d must be at least 1", name, i, endless.IntervalMin)
+	}
+	if endless.IntervalMax == 0 {
+		endless.IntervalMax = endless.IntervalMin
+	}
+	if endless.IntervalMax < endless.IntervalMin {
+		return fmt.Errorf("map %q: pods[%d].endless.interval_max %d must not be less than interval_min %d", name, i, endless.IntervalMax, endless.IntervalMin)
+	}
+	if endless.MaxAlive < 1 {
+		return fmt.Errorf("map %q: pods[%d].endless.max_alive %d must be at least 1", name, i, endless.MaxAlive)
 	}
 	return nil
 }

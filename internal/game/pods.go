@@ -16,32 +16,50 @@ type monsterChoice struct {
 // spawnRule is a resolved pod rule: the raw config, the monster choices it may
 // spawn, and the pod cells it picked as live spawners.
 type spawnRule struct {
-	cfg         config.PodRule
-	monsters    []monsterChoice
-	totalWeight float64
-	pods        []*livePod
-	alive       int // monsters currently alive that this rule spawned
+	cfg                config.PodRule
+	monsters           []monsterChoice
+	totalWeight        float64
+	endlessMonsters    []monsterChoice
+	endlessTotalWeight float64
+	pods               []*livePod
+	alive              int // monsters currently alive that this rule spawned
 }
 
 // podChargeTurns is how long a pod stays charged before its monster spawns.
 const podChargeTurns = 4
 
+// podMode tracks whether a live pod is spending its finite monsters (mode 1)
+// or looping on its endless list (mode 2).
+type podMode int
+
+const (
+	podModeFinite podMode = iota
+	podModeEndless
+)
+
 // livePod is a single pod cell chosen as a spawner.
 type livePod struct {
 	x, y int
-	// remaining is the number of monsters still left to spawn; 0 means the pod
-	// is spent when the rule has a positive Total, or unlimited when Total is 0.
+	// remaining is the number of finite monsters still left to spawn; 0 means
+	// the pod is spent when the rule has a positive Total, or unlimited when
+	// Total is 0.
 	remaining int
 	// lastSpawn is the turn of the last spawn, or -1 before the first spawn.
 	lastSpawn int
-	// monster is the monster assigned to the pod while it is charging.
-	// hasMonster is true from assignment until the monster spawns or the pod
-	// is destroyed.
+	// monster is the monster assigned to the pod while it is charging in mode
+	// 1 or waiting for its next endless spawn in mode 2. hasMonster is true
+	// from assignment until the monster spawns or the pod is destroyed.
 	monster    config.Monster
 	hasMonster bool
-	// readyTurn is the turn on which the charged monster spawns, or -1 while
-	// the pod is empty.
+	// readyTurn is the turn on which a charged mode-1 monster spawns, or -1
+	// while the pod is empty.
 	readyTurn int
+	// mode is mode 1 until the pod exhausts its finite spawns and has an
+	// endless table, then mode 2 forever.
+	mode podMode
+	// nextEndlessTurn is the first turn on which a mode-2 pod may spawn its
+	// held monster, or -1 outside mode 2.
+	nextEndlessTurn int
 	// destroyed marks a pod that has been smashed so it no longer spawns.
 	destroyed bool
 }
@@ -65,15 +83,20 @@ func newPodSystem(gameMap *config.Map, monsters *config.MonsterSet, rng *rand.Ra
 	for i := range gameMap.Pods {
 		cfg := &gameMap.Pods[i]
 
-		choices := make([]monsterChoice, 0, len(cfg.Monsters))
-		var totalWeight float64
-		for _, spawn := range cfg.Monsters {
-			def, ok := monsters.ByName(spawn.Name)
-			if !ok {
-				return nil, fmt.Errorf("map %q: pods[%d] references unknown monster %q", gameMap.Name, i, spawn.Name)
+		choices, totalWeight, err := resolveMonsterChoices(
+			gameMap.Name, fmt.Sprintf("pods[%d]", i), cfg.Monsters, monsters)
+		if err != nil {
+			return nil, err
+		}
+
+		var endlessChoices []monsterChoice
+		var endlessTotalWeight float64
+		if cfg.Endless != nil {
+			endlessChoices, endlessTotalWeight, err = resolveMonsterChoices(
+				gameMap.Name, fmt.Sprintf("pods[%d].endless", i), cfg.Endless.Monsters, monsters)
+			if err != nil {
+				return nil, err
 			}
-			choices = append(choices, monsterChoice{def: def, weight: spawn.Weight})
-			totalWeight += spawn.Weight
 		}
 
 		// A nil trigger means the rule never spawns; skip it but still resolve
@@ -87,15 +110,45 @@ func newPodSystem(gameMap *config.Map, monsters *config.MonsterSet, rng *rand.Ra
 			continue
 		}
 
-		rule := &spawnRule{cfg: *cfg, monsters: choices, totalWeight: totalWeight}
+		rule := &spawnRule{
+			cfg:                *cfg,
+			monsters:           choices,
+			totalWeight:        totalWeight,
+			endlessMonsters:    endlessChoices,
+			endlessTotalWeight: endlessTotalWeight,
+		}
 		for _, c := range selectCells(cells, cfg.Count, rng) {
-			pod := &livePod{x: c.x, y: c.y, remaining: cfg.Total, lastSpawn: -1, readyTurn: -1}
+			pod := &livePod{
+				x:               c.x,
+				y:               c.y,
+				remaining:       cfg.Total,
+				lastSpawn:       -1,
+				readyTurn:       -1,
+				nextEndlessTurn: -1,
+			}
 			rule.pods = append(rule.pods, pod)
 		}
 		ps.rules = append(ps.rules, rule)
 	}
 
 	return ps, nil
+}
+
+// resolveMonsterChoices resolves a config monster list against the loaded
+// monster set, returning its weighted choices and their total weight. label
+// names the list in error messages (for example "pods[0].endless").
+func resolveMonsterChoices(mapName, label string, spawns []config.MonsterSpawn, monsters *config.MonsterSet) ([]monsterChoice, float64, error) {
+	choices := make([]monsterChoice, 0, len(spawns))
+	var totalWeight float64
+	for _, spawn := range spawns {
+		def, ok := monsters.ByName(spawn.Name)
+		if !ok {
+			return nil, 0, fmt.Errorf("map %q: %s references unknown monster %q", mapName, label, spawn.Name)
+		}
+		choices = append(choices, monsterChoice{def: def, weight: spawn.Weight})
+		totalWeight += spawn.Weight
+	}
+	return choices, totalWeight, nil
 }
 
 // charge assigns a monster to a pod and starts its spawn countdown.
@@ -105,21 +158,52 @@ func (r *spawnRule) charge(pod *livePod, turn int, rng *rand.Rand) {
 	pod.readyTurn = turn + podChargeTurns
 }
 
-// pickMonster chooses one of the rule's monsters using the configured
+// pickMonster chooses one of the rule's finite monsters using the configured
 // relative weights. It returns the zero Monster when the rule has no valid
 // choices, so malformed maps cannot panic.
 func (r *spawnRule) pickMonster(rng *rand.Rand) config.Monster {
-	if len(r.monsters) == 0 || r.totalWeight <= 0 {
+	return pickChoice(r.monsters, r.totalWeight, rng)
+}
+
+// pickEndlessMonster chooses one of the rule's endless monsters using the
+// configured relative weights.
+func (r *spawnRule) pickEndlessMonster(rng *rand.Rand) config.Monster {
+	return pickChoice(r.endlessMonsters, r.endlessTotalWeight, rng)
+}
+
+func pickChoice(choices []monsterChoice, totalWeight float64, rng *rand.Rand) config.Monster {
+	if len(choices) == 0 || totalWeight <= 0 {
 		return config.Monster{}
 	}
-	roll := rng.Float64() * r.totalWeight
-	for _, choice := range r.monsters {
+	roll := rng.Float64() * totalWeight
+	for _, choice := range choices {
 		if roll < choice.weight {
 			return choice.def
 		}
 		roll -= choice.weight
 	}
-	return r.monsters[len(r.monsters)-1].def
+	return choices[len(choices)-1].def
+}
+
+// enterEndless switches a spent pod to mode 2, pre-allocates its next monster,
+// and schedules the first endless spawn.
+func (r *spawnRule) enterEndless(pod *livePod, turn int, rng *rand.Rand) {
+	if r.cfg.Endless == nil || len(r.endlessMonsters) == 0 || r.endlessTotalWeight <= 0 {
+		return
+	}
+	pod.mode = podModeEndless
+	pod.monster = r.pickEndlessMonster(rng)
+	pod.hasMonster = true
+	pod.readyTurn = -1
+	pod.nextEndlessTurn = turn + randomInterval(rng, r.cfg.Endless.IntervalMin, r.cfg.Endless.IntervalMax)
+}
+
+// randomInterval returns a random integer in the inclusive range [low, high].
+func randomInterval(rng *rand.Rand, low, high int) int {
+	if high < low {
+		return low
+	}
+	return low + rng.Intn(high-low+1)
 }
 
 // matchingCells returns every map cell whose glyph equals the pod glyph.
@@ -168,6 +252,11 @@ func (g *Game) tickPods() {
 				continue
 			}
 
+			if pod.mode == podModeEndless {
+				g.tickEndlessPod(rule, pod)
+				continue
+			}
+
 			if pod.hasMonster {
 				if g.turn < pod.readyTurn {
 					continue
@@ -190,13 +279,16 @@ func (g *Game) tickPods() {
 				g.playSound(soundCuePodSpawn)
 				m.rule = rule
 				rule.alive++
-				if rule.cfg.Total > 0 {
-					pod.remaining--
-				}
 				pod.lastSpawn = g.turn
 				pod.monster = config.Monster{}
 				pod.hasMonster = false
 				pod.readyTurn = -1
+				if rule.cfg.Total > 0 {
+					pod.remaining--
+					if pod.remaining <= 0 && rule.cfg.Endless != nil {
+						rule.enterEndless(pod, g.turn, g.rng)
+					}
+				}
 				continue
 			}
 
@@ -230,6 +322,42 @@ func (g *Game) tickPods() {
 			g.playSound(soundCuePodCharge)
 		}
 	}
+}
+
+// tickEndlessPod advances a mode-2 pod. Unlike mode 1, it ignores every
+// trigger gate: only destruction, the endless max_alive cap, and occupied
+// spawn cells can delay it. A blocked pod keeps its due turn and retries on
+// the next turn.
+func (g *Game) tickEndlessPod(rule *spawnRule, pod *livePod) {
+	if pod.nextEndlessTurn < 0 || g.turn < pod.nextEndlessTurn {
+		return
+	}
+	endless := rule.cfg.Endless
+	if endless == nil {
+		return
+	}
+	if endless.MaxAlive > 0 && rule.alive >= endless.MaxAlive {
+		return
+	}
+	if len(rule.endlessMonsters) == 0 || rule.endlessTotalWeight <= 0 {
+		return
+	}
+	// Never spawn on top of an existing monster or the player.
+	if g.monsterAt(pod.x, pod.y) != nil {
+		return
+	}
+	if g.player != nil && g.player.X == pod.x && g.player.Y == pod.y {
+		return
+	}
+
+	m := g.spawnMonster(pod.monster, pod.x, pod.y)
+	g.playSound(soundCuePodSpawn)
+	m.rule = rule
+	rule.alive++
+	pod.lastSpawn = g.turn
+	pod.monster = rule.pickEndlessMonster(g.rng)
+	pod.hasMonster = true
+	pod.nextEndlessTurn = g.turn + randomInterval(g.rng, endless.IntervalMin, endless.IntervalMax)
 }
 
 // inTriggerRange reports whether the pod at (px, py) is within the player's
@@ -303,6 +431,7 @@ func (g *Game) destroyPod(x, y int) {
 		pod.hasMonster = false
 		pod.monster = config.Monster{}
 		pod.readyTurn = -1
+		pod.nextEndlessTurn = -1
 	}
 	g.replaceTileWithDestroyed(x, y)
 	if contained {

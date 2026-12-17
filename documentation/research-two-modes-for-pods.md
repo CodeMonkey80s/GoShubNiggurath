@@ -54,10 +54,14 @@ max_alive = 3
   defaults to `interval_min` (fixed cadence). Reject
   `interval_max < interval_min`.
 - `max_alive`: maximum monsters from this rule alive at once while spawning
-  endless monsters. `0` = unlimited. Recommended to set this so abandoned pods
-  cannot flood the map or tank performance.
+  endless monsters. Required and must be at least `1`; `0`/omitted is rejected.
+  Validated for existence and range in config; applies to mode-2 spawns only.
+  This is the main safety valve against abandoned pods flooding the map or
+  tanking performance.
 - `total = 0` remains “unlimited mode 1” for backward compatibility. Reject
   `[pods.endless]` when `total = 0`, since mode 2 would be unreachable.
+- Reject `[pods.endless]` when `[pods.trigger]` is omitted, since the pod would
+  never enter mode 1 or reach mode 2.
 
 ## Runtime semantics
 
@@ -104,7 +108,12 @@ max_alive = 3
   - config validation/defaulting;
   - real-map resolution.
 
-## Proposed map adjustments
+## Map adjustments
+
+Every shipped map defines both modes. `max_alive` steps down along the map
+progression (5 → 4 → 3 → 2 → 2) so later maps remain dangerous without
+becoming endurance fights; the final map keeps only a couple of endless
+monsters alive at once.
 
 ### `world/maps/01-Quarters.toml`
 
@@ -118,27 +127,28 @@ monsters = [
 ]
 interval_min = 8
 interval_max = 12
-max_alive = 3
+max_alive = 5
 ```
 
-### `world/maps/02-BioTanks.toml`
+### `world/maps/02-UTurn.toml`
 
 Slightly faster and tougher:
 
 ```toml
 [pods.endless]
 monsters = [
-    { name = "Zombie", weight = 85 },
-    { name = "Bloater", weight = 15 },
+    { name = "Zombie", weight = 65 },
+    { name = "Bloater", weight = 25 },
+    { name = "Hound", weight = 10 },
 ]
-interval_min = 6
-interval_max = 9
+interval_min = 7
+interval_max = 10
 max_alive = 4
 ```
 
 ### `world/maps/03-Corridor.toml`
 
-Final escape map; fastest pressure and all special monsters:
+Mid-run pressure with specials:
 
 ```toml
 [pods.endless]
@@ -148,9 +158,43 @@ monsters = [
     { name = "Caustic", weight = 15 },
     { name = "Lurker", weight = 15 },
 ]
+interval_min = 6
+interval_max = 9
+max_alive = 3
+```
+
+### `world/maps/04-Vivarium.toml`
+
+Tighter cap than earlier maps:
+
+```toml
+[pods.endless]
+monsters = [
+    { name = "Lurker", weight = 45 },
+    { name = "Zombie", weight = 35 },
+    { name = "Hound", weight = 20 },
+]
+interval_min = 5
+interval_max = 8
+max_alive = 2
+```
+
+### `world/maps/05-Panopticon.toml`
+
+Final-boss map; couple of endless monsters drawn from the full roster:
+
+```toml
+[pods.endless]
+monsters = [
+    { name = "Bloater", weight = 25 },
+    { name = "Lurker", weight = 20 },
+    { name = "Hound", weight = 15 },
+    { name = "Caustic", weight = 20 },
+    { name = "Mindflyer", weight = 20 },
+]
 interval_min = 4
 interval_max = 7
-max_alive = 4
+max_alive = 2
 ```
 
 Also update the pod comment block in `01-Quarters.toml` to explain both modes,

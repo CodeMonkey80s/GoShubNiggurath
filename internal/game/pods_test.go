@@ -20,6 +20,12 @@ name = "Bloater"
 hp = 3
 speed = 100
 fg = "#6a994e"
+
+[monster."Z"]
+name = "Zombie"
+hp = 1
+speed = 100
+fg = "#432818"
 `
 	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
 		t.Fatalf("writing test monsters: %v", err)
@@ -77,6 +83,28 @@ func TestNewPodSystemUnknownMonster(t *testing.T) {
 
 	if _, err := newPodSystem(gameMap, testMonsters(t), rand.New(rand.NewSource(1))); err == nil {
 		t.Fatal("newPodSystem succeeded with unknown monster, want error")
+	}
+}
+
+func TestNewPodSystemUnknownEndlessMonster(t *testing.T) {
+	gameMap := &config.Map{
+		Name: "test",
+		Grid: []string{"0"},
+		Pods: []config.PodRule{{
+			Glyph:    "0",
+			Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
+			Total:    1,
+			Trigger:  &config.Trigger{},
+			Endless: &config.Endless{
+				Monsters:    []config.MonsterSpawn{{Name: "Hound", Weight: 1}},
+				MaxAlive:    1,
+				IntervalMin: 1,
+			},
+		}},
+	}
+
+	if _, err := newPodSystem(gameMap, testMonsters(t), rand.New(rand.NewSource(1))); err == nil {
+		t.Fatal("newPodSystem succeeded with unknown endless monster, want error")
 	}
 }
 
@@ -311,6 +339,192 @@ func TestTickPodsCooldown(t *testing.T) {
 	}
 }
 
+func endlessRule() *config.Endless {
+	return &config.Endless{
+		Monsters:    []config.MonsterSpawn{{Name: "Zombie", Weight: 1}},
+		IntervalMin: 3,
+		IntervalMax: 3,
+		MaxAlive:    2,
+	}
+}
+
+func TestTickPodsTransitionsToEndlessAfterTotal(t *testing.T) {
+	g := newPodTestGame(t, []config.PodRule{{
+		Glyph:    "0",
+		Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
+		Total:    1,
+		Trigger:  &config.Trigger{Chance: new(1.0)},
+		Endless:  endlessRule(),
+	}})
+
+	for range podChargeTurns + 1 {
+		g.advanceTurn()
+	}
+	// Turn 5 spawns the last finite monster and switches the pod to mode 2.
+	if len(g.monsters) != 1 {
+		t.Fatalf("monsters = %d after finite spawn, want 1", len(g.monsters))
+	}
+	pod := g.livePodAt(1, 1)
+	if pod == nil {
+		t.Fatal("pod is not live")
+	}
+	if pod.mode != podModeEndless {
+		t.Fatalf("pod.mode = %v after total exhausted, want endless", pod.mode)
+	}
+	if !pod.hasMonster || pod.monster.Name != "Zombie" {
+		t.Fatalf("endless pod held = %q has=%v, want preallocated Zombie", pod.monster.Name, pod.hasMonster)
+	}
+	if pod.nextEndlessTurn != g.turn+3 {
+		t.Fatalf("nextEndlessTurn = %d, want %d", pod.nextEndlessTurn, g.turn+3)
+	}
+	if pod.readyTurn != -1 {
+		t.Fatalf("readyTurn = %d in endless mode, want -1", pod.readyTurn)
+	}
+	g.removeMonster(g.monsters[0]) // clear the pod cell
+
+	g.advanceTurn() // turn 6
+	g.advanceTurn() // turn 7
+	if len(g.monsters) != 0 {
+		t.Fatalf("monsters = %d before endless interval elapsed, want 0", len(g.monsters))
+	}
+	g.advanceTurn() // turn 8: endless spawn
+	if len(g.monsters) != 1 {
+		t.Fatalf("monsters = %d on endless due turn, want 1", len(g.monsters))
+	}
+	if got := g.monsters[0].def.Name; got != "Zombie" {
+		t.Fatalf("endless monster = %q, want Zombie", got)
+	}
+	if !pod.hasMonster || pod.nextEndlessTurn != g.turn+3 {
+		t.Fatalf("after endless spawn has=%v next=%d, want held=true next=%d",
+			pod.hasMonster, pod.nextEndlessTurn, g.turn+3)
+	}
+}
+
+func TestRandomIntervalInclusive(t *testing.T) {
+	rng := rand.New(rand.NewSource(1))
+	counts := make(map[int]int)
+	for range 1000 {
+		got := randomInterval(rng, 4, 7)
+		if got < 4 || got > 7 {
+			t.Fatalf("randomInterval(4, 7) = %d, want inclusive range", got)
+		}
+		counts[got]++
+	}
+	for v := 4; v <= 7; v++ {
+		if counts[v] == 0 {
+			t.Errorf("randomInterval never returned %d", v)
+		}
+	}
+}
+
+func TestTickPodsEndlessIgnoresTriggerGates(t *testing.T) {
+	g := newPodTestGame(t, []config.PodRule{{
+		Glyph:    "0",
+		Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
+		Total:    1,
+		Trigger: &config.Trigger{
+			Chance: new(1.0),
+			Range:  1,
+		},
+		Endless: endlessRule(),
+	}})
+
+	for range podChargeTurns + 1 {
+		g.advanceTurn() // turn 5: finite spawn and transition
+	}
+	pod := g.livePodAt(1, 1)
+	if pod == nil || pod.mode != podModeEndless {
+		t.Fatal("pod did not enter endless mode")
+	}
+
+	// Close every trigger gate after the transition.
+	g.podSystem.rules[0].cfg.Trigger.Chance = new(0.0)
+	g.podSystem.rules[0].cfg.Trigger.Range = 1
+	g.podSystem.rules[0].cfg.Trigger.LineOfSight = true
+	g.podSystem.rules[0].cfg.Trigger.MinTurn = 100
+	g.podSystem.rules[0].cfg.Trigger.MaxTurn = 5
+	g.podSystem.rules[0].cfg.Trigger.Cooldown = 100
+	g.player.X, g.player.Y = 3, 1
+	g.removeMonster(g.monsters[0])
+
+	g.advanceTurn() // turn 6
+	g.advanceTurn() // turn 7
+	if len(g.monsters) != 0 {
+		t.Fatalf("monsters = %d before due turn, want 0", len(g.monsters))
+	}
+	g.advanceTurn() // turn 8: must spawn despite all trigger gates
+	if len(g.monsters) != 1 {
+		t.Fatalf("monsters = %d on due turn with closed trigger, want 1", len(g.monsters))
+	}
+}
+
+func TestTickPodsEndlessRespectsMaxAlive(t *testing.T) {
+	g := newPodTestGame(t, []config.PodRule{{
+		Glyph:    "0",
+		Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
+		Total:    1,
+		Trigger:  &config.Trigger{Chance: new(1.0)},
+		Endless:  endlessRule(),
+	}})
+	g.podSystem.rules[0].cfg.Endless.MaxAlive = 1
+
+	for range podChargeTurns + 1 {
+		g.advanceTurn() // turn 5: finite Bloater alive, now endless due turn 8
+	}
+	g.advanceTurn() // turn 6
+	g.advanceTurn() // turn 7
+	g.advanceTurn() // turn 8: blocked by max_alive=1 with the Bloater alive
+	if len(g.monsters) != 1 {
+		t.Fatalf("monsters = %d with max_alive reached, want 1", len(g.monsters))
+	}
+
+	g.removeMonster(g.monsters[0])
+	g.advanceTurn() // turn 9: retries the kept due turn and spawns
+	if len(g.monsters) != 1 {
+		t.Fatalf("monsters = %d after freeing max_alive, want 1", len(g.monsters))
+	}
+	if got := g.monsters[0].def.Name; got != "Zombie" {
+		t.Fatalf("spawned monster = %q, want Zombie", got)
+	}
+}
+
+func TestTickPodsEndlessRetriesOnOccupiedTile(t *testing.T) {
+	g := newPodTestGame(t, []config.PodRule{{
+		Glyph:    "0",
+		Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
+		Total:    1,
+		Trigger:  &config.Trigger{Chance: new(1.0)},
+		Endless:  endlessRule(),
+	}})
+
+	for range podChargeTurns + 1 {
+		g.advanceTurn() // turn 5: finite spawn and transition; due turn 8
+	}
+	g.removeMonster(g.monsters[0])
+	pod := g.livePodAt(1, 1)
+	dueTurn := pod.nextEndlessTurn
+	g.player.X, g.player.Y = 1, 1 // occupy the pod
+
+	g.advanceTurn() // turn 6
+	g.advanceTurn() // turn 7
+	g.advanceTurn() // turn 8: blocked, due turn must be kept
+	if len(g.monsters) != 0 {
+		t.Fatalf("monsters = %d while pod occupied, want 0", len(g.monsters))
+	}
+	if pod.nextEndlessTurn != dueTurn {
+		t.Fatalf("nextEndlessTurn = %d after blocked turn, want %d", pod.nextEndlessTurn, dueTurn)
+	}
+
+	g.player.X, g.player.Y = 3, 1
+	g.advanceTurn() // turn 9: retries and spawns
+	if len(g.monsters) != 1 {
+		t.Fatalf("monsters = %d after freeing pod, want 1", len(g.monsters))
+	}
+	if got := g.monsters[0].def.Name; got != "Zombie" {
+		t.Fatalf("spawned monster = %q, want Zombie", got)
+	}
+}
+
 func TestHasLineOfSight(t *testing.T) {
 	data := `
 [tile."#"]
@@ -403,19 +617,43 @@ func TestPickMonsterUsesWeights(t *testing.T) {
 	}
 }
 
-// TestRealWorldResolves loads the shipped map and monsters and ensures every
-// pod's monster reference resolves.
+// TestRealWorldResolves loads every shipped map and ensures every pod's
+// monster references, including endless lists, resolve.
 func TestRealWorldResolves(t *testing.T) {
-	gameMap, err := config.LoadMap("../../world/maps/03-Corridor.toml")
+	paths, err := filepath.Glob("../../world/maps/*.toml")
 	if err != nil {
-		t.Fatalf("LoadMap: %v", err)
+		t.Fatalf("Glob maps: %v", err)
+	}
+	if len(paths) == 0 {
+		t.Fatal("no shipped maps found")
 	}
 	monsters, err := config.LoadMonsters("../../world/configs/monsters.toml")
 	if err != nil {
 		t.Fatalf("LoadMonsters: %v", err)
 	}
-	if _, err := newPodSystem(gameMap, monsters, rand.New(rand.NewSource(1))); err != nil {
-		t.Fatalf("newPodSystem: %v", err)
+	for _, path := range paths {
+		t.Run(filepath.Base(path), func(t *testing.T) {
+			gameMap, err := config.LoadMap(path)
+			if err != nil {
+				t.Fatalf("LoadMap: %v", err)
+			}
+			ps, err := newPodSystem(gameMap, monsters, rand.New(rand.NewSource(1)))
+			if err != nil {
+				t.Fatalf("newPodSystem: %v", err)
+			}
+			if len(ps.rules) == 0 {
+				t.Fatal("map has no active pod rules")
+			}
+			for i, rule := range ps.rules {
+				if rule.cfg.Endless == nil {
+					t.Errorf("rule %d has no endless mode", i)
+					continue
+				}
+				if len(rule.endlessMonsters) == 0 || rule.endlessTotalWeight <= 0 {
+					t.Errorf("rule %d endless list did not resolve", i)
+				}
+			}
+		})
 	}
 }
 
@@ -536,6 +774,12 @@ func TestNewPodSystemStartsPodsEmpty(t *testing.T) {
 	if pod.readyTurn != -1 {
 		t.Fatalf("readyTurn = %d, want -1 for empty pod", pod.readyTurn)
 	}
+	if pod.mode != podModeFinite {
+		t.Fatalf("mode = %v, want finite at start", pod.mode)
+	}
+	if pod.nextEndlessTurn != -1 {
+		t.Fatalf("nextEndlessTurn = %d, want -1 before endless mode", pod.nextEndlessTurn)
+	}
 }
 
 func TestBumpChargedPodKillsContainedMonsterAndGrantsAP(t *testing.T) {
@@ -580,6 +824,64 @@ func TestBumpChargedPodKillsContainedMonsterAndGrantsAP(t *testing.T) {
 	}
 	if g.turn != 2 {
 		t.Fatalf("turn = %d, want 2 (smashing charged pod consumes a turn)", g.turn)
+	}
+}
+
+func TestDestroyEndlessPodKillsHeldMonsterAndStopsSpawning(t *testing.T) {
+	grid := []string{
+		"#####",
+		"#0..#",
+		"#...#",
+		"#####",
+	}
+	g, player := newPodDestructionTestGame(t, grid, []config.PodRule{{
+		Glyph:    "0",
+		Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
+		Total:    1,
+		Trigger:  &config.Trigger{Chance: new(1.0)},
+		Endless: &config.Endless{
+			Monsters:    []config.MonsterSpawn{{Name: "Zombie", Weight: 1}},
+			IntervalMin: 2,
+			IntervalMax: 2,
+			MaxAlive:    2,
+		},
+	}})
+
+	for range podChargeTurns + 1 {
+		g.advanceTurn() // turn 5: finite spawn and transition to endless
+	}
+	pod := g.livePodAt(1, 1)
+	if pod == nil || pod.mode != podModeEndless || !pod.hasMonster {
+		t.Fatalf("pod = %+v, want live endless pod with a held monster", pod)
+	}
+	if got := pod.monster.Name; got != "Zombie" {
+		t.Fatalf("held monster = %q, want preallocated Zombie", got)
+	}
+	g.removeMonster(g.monsters[0])
+
+	player.X, player.Y = 2, 1
+	player.fromX, player.fromY = 2, 1
+	player.AP = 1
+	g.movePlayer(-1, 0)
+
+	if pod := g.livePodAt(1, 1); pod != nil {
+		t.Fatal("destroyed endless pod is still live")
+	}
+	if tile, ok := g.tileAt(1, 1); !ok || tile.ID != "pod_destroyed" {
+		t.Fatalf("tile = %+v ok=%v, want pod_destroyed", tile, ok)
+	}
+	if len(g.monsters) != 0 {
+		t.Fatalf("monsters = %d, want 0 (held endless monster killed)", len(g.monsters))
+	}
+	if player.AP != 2 {
+		t.Fatalf("AP = %d, want 2 (smashing charged endless pod grants +1 AP)", player.AP)
+	}
+
+	for range 10 {
+		g.advanceTurn()
+	}
+	if len(g.monsters) != 0 {
+		t.Fatalf("monsters = %d after destroying endless pod, want 0", len(g.monsters))
 	}
 }
 

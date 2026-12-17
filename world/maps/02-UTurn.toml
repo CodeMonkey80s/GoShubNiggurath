@@ -56,3 +56,13 @@ total = 1
 chance = 0.7
 line_of_sight = false
 range = 10
+
+[pods.endless]
+monsters = [
+	{ name = "Zombie", weight = 65 },
+	{ name = "Bloater", weight = 25 },
+	{ name = "Hound", weight = 10 },
+]
+interval_min = 7
+interval_max = 10
+max_alive = 4

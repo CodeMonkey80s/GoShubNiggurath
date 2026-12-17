@@ -105,7 +105,14 @@ terminals = [
 #               random, using weight as relative odds: 95/5 here means a
 #               95% chance of a Zombie and a 5% chance of a Bloater.
 #   total = 1 - each live pod spawns this many monsters and is then spent.
-#               0 would let it keep spawning forever.
+#               0 would let it keep spawning forever (mode 1 only).
+#
+# Pods can also have a second, endless mode via [pods.endless]. Once a pod
+# has spawned total monsters, it keeps spawning from the endless monster list
+# every interval_min..interval_max turns (inclusive), while fewer than
+# max_alive monsters from this rule are alive. Endless spawns ignore trigger
+# gates, but smashing the pod still stops it for good. Omit [pods.endless]
+# to keep a rule finite.
 [[pods]]
 count = 30
 monsters = [
@@ -133,3 +140,14 @@ total = 1
 chance = 0.6
 line_of_sight = false
 range = 8
+
+# Mode 2: once a pod has spawned its finite monster, it keeps producing
+# slower, mostly-Zombie pressure so lingering in the Quarters gets risky.
+[pods.endless]
+monsters = [
+	{ name = "Zombie", weight = 90 },
+	{ name = "Bloater", weight = 10 },
+]
+interval_min = 8
+interval_max = 12
+max_alive = 5

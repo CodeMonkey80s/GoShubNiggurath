@@ -146,6 +146,195 @@ monsters = [{ name = "Hound", weight = 1 }]
 	}
 }
 
+func TestLoadMapPodsEndless(t *testing.T) {
+	data := `
+name = "test"
+
+grid = ["###"]
+
+[[pods]]
+monsters = [{ name = "Bloater", weight = 1 }]
+total = 1
+
+[pods.trigger]
+
+[pods.endless]
+monsters = [
+	{ name = "Zombie", weight = 90 },
+	{ name = "Bloater", weight = 10 },
+]
+interval_min = 4
+max_alive = 2
+`
+
+	m, err := loadMapFile(t, data)
+	if err != nil {
+		t.Fatalf("LoadMap: %v", err)
+	}
+	endless := m.Pods[0].Endless
+	if endless == nil {
+		t.Fatal("Endless is nil, want parsed")
+	}
+	wantMonsters := []MonsterSpawn{
+		{Name: "Zombie", Weight: 90},
+		{Name: "Bloater", Weight: 10},
+	}
+	if !slices.Equal(endless.Monsters, wantMonsters) {
+		t.Errorf("Endless.Monsters = %v, want %v", endless.Monsters, wantMonsters)
+	}
+	if endless.IntervalMin != 4 {
+		t.Errorf("IntervalMin = %d, want 4", endless.IntervalMin)
+	}
+	if endless.IntervalMax != 4 {
+		t.Errorf("IntervalMax = %d, want defaulted to IntervalMin 4", endless.IntervalMax)
+	}
+	if endless.MaxAlive != 2 {
+		t.Errorf("MaxAlive = %d, want 2", endless.MaxAlive)
+	}
+}
+
+func TestLoadMapPodsEndlessInvalid(t *testing.T) {
+	tests := map[string]string{
+		"missing monsters": `
+[[pods]]
+monsters = [{ name = "Bloater", weight = 1 }]
+total = 1
+[pods.trigger]
+[pods.endless]
+interval_min = 4
+max_alive = 2
+`,
+		"bad monster weight": `
+[[pods]]
+monsters = [{ name = "Bloater", weight = 1 }]
+total = 1
+[pods.trigger]
+[pods.endless]
+monsters = [{ name = "Zombie", weight = 0 }]
+interval_min = 4
+max_alive = 2
+`,
+		"missing monster name": `
+[[pods]]
+monsters = [{ name = "Bloater", weight = 1 }]
+total = 1
+[pods.trigger]
+[pods.endless]
+monsters = [{ weight = 1 }]
+interval_min = 4
+max_alive = 2
+`,
+		"interval min zero": `
+[[pods]]
+monsters = [{ name = "Bloater", weight = 1 }]
+total = 1
+[pods.trigger]
+[pods.endless]
+monsters = [{ name = "Zombie", weight = 1 }]
+interval_min = 0
+max_alive = 2
+`,
+		"interval max below min": `
+[[pods]]
+monsters = [{ name = "Bloater", weight = 1 }]
+total = 1
+[pods.trigger]
+[pods.endless]
+monsters = [{ name = "Zombie", weight = 1 }]
+interval_min = 6
+interval_max = 5
+max_alive = 2
+`,
+		"max alive zero": `
+[[pods]]
+monsters = [{ name = "Bloater", weight = 1 }]
+total = 1
+[pods.trigger]
+[pods.endless]
+monsters = [{ name = "Zombie", weight = 1 }]
+interval_min = 4
+max_alive = 0
+`,
+		"max alive omitted": `
+[[pods]]
+monsters = [{ name = "Bloater", weight = 1 }]
+total = 1
+[pods.trigger]
+[pods.endless]
+monsters = [{ name = "Zombie", weight = 1 }]
+interval_min = 4
+`,
+		"total zero": `
+[[pods]]
+monsters = [{ name = "Bloater", weight = 1 }]
+total = 0
+[pods.trigger]
+[pods.endless]
+monsters = [{ name = "Zombie", weight = 1 }]
+interval_min = 4
+max_alive = 2
+`,
+		"no trigger": `
+[[pods]]
+monsters = [{ name = "Bloater", weight = 1 }]
+total = 1
+[pods.endless]
+monsters = [{ name = "Zombie", weight = 1 }]
+interval_min = 4
+max_alive = 2
+`,
+	}
+
+	for name, podData := range tests {
+		t.Run(name, func(t *testing.T) {
+			data := "name = \"test\"\n\ngrid = [\"###\"]\n\n" + podData
+			if _, err := loadMapFile(t, data); err == nil {
+				t.Fatal("LoadMap succeeded with invalid endless config, want error")
+			}
+		})
+	}
+}
+
+func TestLoadShippedMapsHaveEndless(t *testing.T) {
+	paths, err := filepath.Glob("../../world/maps/*.toml")
+	if err != nil {
+		t.Fatalf("Glob maps: %v", err)
+	}
+	if len(paths) == 0 {
+		t.Fatal("no shipped maps found")
+	}
+	maxAlive := make(map[string]int)
+	for _, path := range paths {
+		t.Run(filepath.Base(path), func(t *testing.T) {
+			m, err := LoadMap(path)
+			if err != nil {
+				t.Fatalf("LoadMap: %v", err)
+			}
+			if len(m.Pods) == 0 {
+				t.Fatal("map declares no pod rules")
+			}
+			for i, pod := range m.Pods {
+				if pod.Endless == nil {
+					t.Errorf("pods[%d] has no endless mode", i)
+					continue
+				}
+				if pod.Endless.MaxAlive < 1 {
+					t.Errorf("pods[%d].endless.max_alive = %d, want at least 1", i, pod.Endless.MaxAlive)
+				}
+				if pod.Endless.IntervalMax < pod.Endless.IntervalMin {
+					t.Errorf("pods[%d].endless interval [%d, %d] is invalid",
+						i, pod.Endless.IntervalMin, pod.Endless.IntervalMax)
+				}
+				if first, ok := maxAlive[m.Name]; ok && pod.Endless.MaxAlive != first {
+					t.Errorf("pods[%d].endless.max_alive = %d, conflicts with %d earlier in map",
+						i, pod.Endless.MaxAlive, first)
+				}
+				maxAlive[m.Name] = pod.Endless.MaxAlive
+			}
+		})
+	}
+}
+
 func TestLoadMapPodsMissingMonsters(t *testing.T) {
 	data := `
 name = "test"

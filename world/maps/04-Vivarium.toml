@@ -62,3 +62,15 @@ total = 2
 chance = 0.55
 line_of_sight = false
 range = 12
+
+# Mode 2: tighter cap than earlier maps so the Vivarium stays a crossing, not
+# a farm.
+[pods.endless]
+monsters = [
+	{ name = "Lurker", weight = 45 },
+	{ name = "Zombie", weight = 35 },
+	{ name = "Hound", weight = 20 },
+]
+interval_min = 5
+interval_max = 8
+max_alive = 2

@@ -55,3 +55,17 @@ chance = 0.5
 line_of_sight = false
 range = 12
 max_alive = 5
+
+# Mode 2: the final map keeps only a couple of endless monsters alive, but
+# they are drawn from the full special roster on the fastest cadence.
+[pods.endless]
+monsters = [
+	{ name = "Bloater", weight = 25 },
+	{ name = "Lurker", weight = 20 },
+	{ name = "Hound", weight = 15 },
+	{ name = "Caustic", weight = 20 },
+	{ name = "Mindflyer", weight = 20 },
+]
+interval_min = 4
+interval_max = 7
+max_alive = 2
