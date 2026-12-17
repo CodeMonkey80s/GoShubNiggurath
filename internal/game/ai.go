@@ -83,6 +83,10 @@ func (g *Game) actMonster(m *monster) {
 		g.actHound(m)
 		return
 	}
+	if m.def.Name == shoggothName {
+		g.actShoggoth(m)
+		return
+	}
 
 	// Zombie and Bloater share this default chase-and-wander behavior, except
 	// that the Zombie follows any walkable route to the player rather than
@@ -637,6 +641,14 @@ func (g *Game) teleportMindflyer(m *monster) bool {
 		return false
 	}
 
+	g.teleportMonster(m, target)
+	return true
+}
+
+// teleportMonster moves m to target immediately and starts its teleport fade
+// animation, updating map occupancy and clearing any pursuit state.
+func (g *Game) teleportMonster(m *monster, target pos) {
+	from := pos{x: m.x, y: m.y}
 	delete(g.monsterPos, from)
 	m.teleportFromX, m.teleportFromY = from.x, from.y
 	m.x, m.y = target.x, target.y
@@ -652,7 +664,6 @@ func (g *Game) teleportMindflyer(m *monster) bool {
 	m.hasTarget = false
 	m.lastTeleportTurn = g.turn
 	g.playSound(soundCueMonsterTeleport)
-	return true
 }
 
 // randomMindflyerTeleportTarget picks a free walkable cell at least

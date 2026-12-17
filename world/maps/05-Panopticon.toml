@@ -40,7 +40,7 @@ terminals = [
 ">" = "win"
 
 [[pods]]
-count = 24
+count = 8
 monsters = [
 	{ name = "Bloater", weight = 50 },
 	{ name = "Lurker", weight = 20 },

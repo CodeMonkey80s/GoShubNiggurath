@@ -86,6 +86,9 @@ type monster struct {
 	// avoiding the player after eating a corpse.
 	fleeUntil int
 
+	// Shoggoth state. regenCounter counts turns toward its next regeneration.
+	regenCounter int
+
 	color  sdl.Color
 	hitFor time.Duration // remaining hit-flash time
 
@@ -210,8 +213,10 @@ func (g *Game) attackMonsterOnTurn(m *monster, hitTurn int) {
 // blood around its tile.
 func (g *Game) killMonster(m *monster) {
 	g.playSound(soundCueEnemyDeath)
-	g.placeCorpse(m.x, m.y)
-	g.splashBloodCross(m.x, m.y)
+	if m.def.Name != sloughName {
+		g.placeCorpse(m.x, m.y)
+		g.splashBloodCross(m.x, m.y)
+	}
 	g.removeMonster(m)
 }
 

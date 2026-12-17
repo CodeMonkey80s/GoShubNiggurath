@@ -29,6 +29,22 @@ is_transparent = true
 fg = "#131313"
 bg = "#111111"
 
+[tile."S"]
+glyph = "."
+name = "floor"
+is_walkable = true
+is_transparent = true
+fg = "#131313"
+bg = "#111111"
+
+[tile."s"]
+glyph = "."
+name = "floor"
+is_walkable = true
+is_transparent = true
+fg = "#131313"
+bg = "#111111"
+
 [tile."Y"]
 id = "terminal_enabled"
 glyph = "τ"

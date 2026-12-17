@@ -118,9 +118,9 @@ I Ivy (Blue)   hp:1        charges when enemy in LOS, 2 turns, then fires, enemy
 I Ivy (Red)    hp:1        charges when enemy in LOS, 2 turns, then fires, enemy hit is damaged
 
 #* Bosses
-S Shoggoths   hp:4    s:50    spawning Slough every 3 turns up to 7 total, regenerate hp every 2 turns,
-                              teleport away from player when hp below 2
-s Slough      hp:1    s:100   leaves not corpse
+S Shoggoth    hp:6    s:100   spawning Slough every turn up to 7 total, regenerate hp every 2 turns,
+                              teleport away from player when hp below 2, at least 10 tiles away
+s Slough      hp:2    s:100   leaves no corpse
 
 #& Dungeon Elements
 #& ---------------------------------------------------------------------------------------------------------------------

@@ -224,6 +224,10 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 	if err != nil {
 		return nil, fmt.Errorf("resolving Ivy placements: %w", err)
 	}
+	bosses, err := resolveBossSpawns(gameMap, monsterDefs)
+	if err != nil {
+		return nil, fmt.Errorf("resolving boss placements: %w", err)
+	}
 
 	g := &Game{
 		logger:       logger,
@@ -245,6 +249,7 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		version:      latestVersion(logger),
 	}
 	g.spawnIvies(ivies)
+	g.spawnBosses(bosses)
 	g.visit(player.X, player.Y)
 
 	if err := g.init(cfg, logger); err != nil {
@@ -426,6 +431,7 @@ func (g *Game) advanceTurn() {
 			m.stunnedTurns--
 			continue
 		}
+		g.tickMonsterRegen(m)
 		m.energy.advance()
 		for range m.energy.drain() {
 			if g.scene == sceneDeath {

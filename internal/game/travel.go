@@ -167,6 +167,10 @@ func (g *Game) travelForward(target string) error {
 	if err != nil {
 		return fmt.Errorf("resolving Ivy placements: %w", err)
 	}
+	bosses, err := resolveBossSpawns(nextMap, g.monsterDefs)
+	if err != nil {
+		return fmt.Errorf("resolving boss placements: %w", err)
+	}
 	spawnX, spawnY, err := findSpawn(nextMap)
 	if err != nil {
 		return err
@@ -174,6 +178,7 @@ func (g *Game) travelForward(target string) error {
 
 	g.enterMap(nextMap, podSystem, terminals, spawnX, spawnY)
 	g.spawnIvies(ivies)
+	g.spawnBosses(bosses)
 	return nil
 }
 
