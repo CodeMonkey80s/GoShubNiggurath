@@ -23,22 +23,35 @@ func sloughDef() config.Monster {
 	return config.Monster{Glyph: "s", Name: sloughName, HP: 2, Speed: 100}
 }
 
-func TestTilesTreatBossGlyphsAsFloor(t *testing.T) {
+func TestMonsterSpawnGlyphsBecomeFloor(t *testing.T) {
 	tiles, err := config.LoadTiles("../../world/configs/tiles.toml")
 	if err != nil {
 		t.Fatalf("LoadTiles: %v", err)
 	}
-	for _, glyph := range []string{"S", "s"} {
-		tile, ok := tiles.LookupRune(rune(glyph[0]))
-		if !ok {
-			t.Fatalf("tile %q not defined", glyph)
+	monsters := testMonsterSet(t)
+	gameMap := &config.Map{
+		Name: "spawn-glyphs",
+		Grid: []string{
+			"###",
+			"#Ss",
+			"###",
+		},
+	}
+	spawns := resolveMapMonsterSpawns(gameMap, monsters)
+	if len(spawns) != 2 {
+		t.Fatalf("spawns = %d, want 2", len(spawns))
+	}
+	if got := gameMap.Grid[1]; got != "#.." {
+		t.Fatalf("grid row after resolving spawns = %q, want %q", got, "#..")
+	}
+	for _, glyph := range []rune{'S', 's'} {
+		if _, ok := tiles.LookupRune(glyph); ok {
+			t.Errorf("tiles.toml should not duplicate monster glyph %q", glyph)
 		}
-		if !tile.IsWalkable || !tile.IsTransparent {
-			t.Errorf("tile %q not floor-like: walkable=%v transparent=%v", glyph, tile.IsWalkable, tile.IsTransparent)
-		}
-		if tile.Glyph != "." {
-			t.Errorf("tile %q glyph = %q, want floor '.'", glyph, tile.Glyph)
-		}
+	}
+	tile, ok := tiles.LookupRune(floorGlyph)
+	if !ok || !tile.IsWalkable || !tile.IsTransparent {
+		t.Fatalf("floor tile %q not walkable/transparent: %+v ok=%v", floorGlyph, tile, ok)
 	}
 }
 
@@ -48,10 +61,7 @@ func TestPanopticonBossPlacements(t *testing.T) {
 		t.Fatalf("LoadMap: %v", err)
 	}
 	monsters := testMonsterSet(t)
-	spawns, err := resolveBossSpawns(gameMap, monsters)
-	if err != nil {
-		t.Fatalf("resolveBossSpawns: %v", err)
-	}
+	spawns := resolveMapMonsterSpawns(gameMap, monsters)
 
 	want := map[[2]int]string{
 		{22, 11}: shoggothName,
@@ -60,16 +70,19 @@ func TestPanopticonBossPlacements(t *testing.T) {
 		{20, 12}: sloughName,
 		{24, 12}: sloughName,
 	}
-	if len(spawns) != len(want) {
-		t.Fatalf("boss spawns = %d, want %d", len(spawns), len(want))
-	}
 
 	g := &Game{gameMap: gameMap, monsterPos: make(map[pos]*monster)}
-	g.spawnBosses(spawns)
-	if len(g.monsters) != len(want) {
-		t.Fatalf("live bosses = %d, want %d", len(g.monsters), len(want))
+	g.spawnMapMonsters(spawns)
+	if len(g.monsters) != len(spawns) {
+		t.Fatalf("live monsters = %d, want %d", len(g.monsters), len(spawns))
 	}
+	bossCount := 0
 	for _, spawn := range spawns {
+		kind := spawn.def.Kind()
+		if kind != config.BehaviorShoggoth && kind != config.BehaviorSlough {
+			continue
+		}
+		bossCount++
 		at := [2]int{spawn.x, spawn.y}
 		wantName, ok := want[at]
 		if !ok {
@@ -91,6 +104,9 @@ func TestPanopticonBossPlacements(t *testing.T) {
 				t.Errorf("Slough hp/speed = %d/%d, want 2/100", placed.hp, placed.def.Speed)
 			}
 		}
+	}
+	if bossCount != len(want) {
+		t.Fatalf("boss spawns = %d, want %d", bossCount, len(want))
 	}
 }
 

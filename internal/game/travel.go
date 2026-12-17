@@ -159,17 +159,10 @@ func (g *Game) travelForward(target string) error {
 		return err
 	}
 
+	placements := resolveMapMonsterSpawns(nextMap, g.monsterDefs)
 	podSystem, terminals, err := newMapRuntime(nextMap, g.tiles, g.monsterDefs, g.rng)
 	if err != nil {
 		return err
-	}
-	ivies, err := resolveIvySpawns(nextMap, g.monsterDefs)
-	if err != nil {
-		return fmt.Errorf("resolving Ivy placements: %w", err)
-	}
-	bosses, err := resolveBossSpawns(nextMap, g.monsterDefs)
-	if err != nil {
-		return fmt.Errorf("resolving boss placements: %w", err)
 	}
 	spawnX, spawnY, err := findSpawn(nextMap)
 	if err != nil {
@@ -177,8 +170,7 @@ func (g *Game) travelForward(target string) error {
 	}
 
 	g.enterMap(nextMap, podSystem, terminals, spawnX, spawnY)
-	g.spawnIvies(ivies)
-	g.spawnBosses(bosses)
+	g.spawnMapMonsters(placements)
 	return nil
 }
 

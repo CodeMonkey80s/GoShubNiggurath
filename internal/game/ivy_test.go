@@ -17,10 +17,7 @@ func TestVivariumIvyPlacements(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadMonsters: %v", err)
 	}
-	spawns, err := resolveIvySpawns(gameMap, monsters)
-	if err != nil {
-		t.Fatalf("resolveIvySpawns: %v", err)
-	}
+	spawns := resolveMapMonsterSpawns(gameMap, monsters)
 
 	want := map[[2]int]string{
 		{14, 6}:  ivyBlueName,
@@ -44,7 +41,7 @@ func TestVivariumIvyPlacements(t *testing.T) {
 	}
 
 	g := &Game{gameMap: gameMap, monsterPos: make(map[pos]*monster)}
-	g.spawnIvies(spawns)
+	g.spawnMapMonsters(spawns)
 	if len(g.monsters) != len(want) {
 		t.Fatalf("live Ivies = %d, want %d", len(g.monsters), len(want))
 	}

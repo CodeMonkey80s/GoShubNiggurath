@@ -1,10 +1,6 @@
 package game
 
-import (
-	"fmt"
-
-	"lab47v1/internal/config"
-)
+import "lab47v1/internal/config"
 
 const (
 	// shoggothName identifies the Shoggoth among the monster definitions.
@@ -21,47 +17,6 @@ const (
 	// player for a Shoggoth teleport destination.
 	shoggothTeleportMinDistance = 10
 )
-
-// bossSpawn is one resolved, preplaced boss monster on a map.
-type bossSpawn struct {
-	def config.Monster
-	x   int
-	y   int
-}
-
-// resolveBossSpawns resolves the map's Shoggoth and Slough glyphs against
-// their monster definitions.
-func resolveBossSpawns(gameMap *config.Map, monsters *config.MonsterSet) ([]bossSpawn, error) {
-	if gameMap == nil {
-		return nil, nil
-	}
-
-	var spawns []bossSpawn
-	for y, row := range gameMap.Grid {
-		for x, glyph := range []rune(row) {
-			if glyph != 'S' && glyph != 's' {
-				continue
-			}
-			if monsters == nil {
-				return nil, fmt.Errorf("map %q: monster set is nil", gameMap.Name)
-			}
-			def, ok := monsters.ByGlyph(string(glyph))
-			if !ok {
-				return nil, fmt.Errorf("map %q: boss at (%d,%d) references unknown monster glyph %q", gameMap.Name, x, y, glyph)
-			}
-			spawns = append(spawns, bossSpawn{def: def, x: x, y: y})
-		}
-	}
-	return spawns, nil
-}
-
-// spawnBosses places all resolved preplaced boss definitions on their map
-// cells.
-func (g *Game) spawnBosses(spawns []bossSpawn) {
-	for _, spawn := range spawns {
-		g.spawnMonster(spawn.def, spawn.x, spawn.y)
-	}
-}
 
 // tickMonsterRegen advances time-based regeneration for monsters that have it.
 // It is called once per game turn for each non-stunned monster.

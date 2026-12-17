@@ -215,17 +215,10 @@ func logConfig(logger *slog.Logger, cfg *config.Config, settings gameSettings) {
 func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gameMap *config.Map, monsterDefs *config.MonsterSet, player *Player, seed int64, settings gameSettings) (*Game, error) {
 	rng := rand.New(rand.NewSource(seed))
 
+	placements := resolveMapMonsterSpawns(gameMap, monsterDefs)
 	podSystem, terminals, err := newMapRuntime(gameMap, tiles, monsterDefs, rng)
 	if err != nil {
 		return nil, err
-	}
-	ivies, err := resolveIvySpawns(gameMap, monsterDefs)
-	if err != nil {
-		return nil, fmt.Errorf("resolving Ivy placements: %w", err)
-	}
-	bosses, err := resolveBossSpawns(gameMap, monsterDefs)
-	if err != nil {
-		return nil, fmt.Errorf("resolving boss placements: %w", err)
 	}
 
 	g := &Game{
@@ -245,8 +238,7 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		scene:        sceneTitle,
 		version:      latestVersion(logger),
 	}
-	g.spawnIvies(ivies)
-	g.spawnBosses(bosses)
+	g.spawnMapMonsters(placements)
 
 	if err := g.init(cfg, logger); err != nil {
 		return nil, err

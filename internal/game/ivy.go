@@ -1,10 +1,6 @@
 package game
 
-import (
-	"fmt"
-
-	"lab47v1/internal/config"
-)
+import "lab47v1/internal/config"
 
 const (
 	ivyBlueName  = "Ivy (Blue)"
@@ -21,46 +17,6 @@ const (
 	// shot skips when it hits another monster.
 	ivyBlueMonsterStunTurns = 4
 )
-
-// ivySpawn is one resolved, preplaced Ivy on a map.
-type ivySpawn struct {
-	def config.Monster
-	x   int
-	y   int
-}
-
-// resolveIvySpawns resolves the map's lowercase Blue and uppercase Red Ivy
-// glyphs against their monster definitions.
-func resolveIvySpawns(gameMap *config.Map, monsters *config.MonsterSet) ([]ivySpawn, error) {
-	if gameMap == nil {
-		return nil, nil
-	}
-
-	var spawns []ivySpawn
-	for y, row := range gameMap.Grid {
-		for x, glyph := range []rune(row) {
-			if glyph != 'i' && glyph != 'I' {
-				continue
-			}
-			if monsters == nil {
-				return nil, fmt.Errorf("map %q: monster set is nil", gameMap.Name)
-			}
-			def, ok := monsters.ByGlyph(string(glyph))
-			if !ok {
-				return nil, fmt.Errorf("map %q: Ivy at (%d,%d) references unknown monster glyph %q", gameMap.Name, x, y, glyph)
-			}
-			spawns = append(spawns, ivySpawn{def: def, x: x, y: y})
-		}
-	}
-	return spawns, nil
-}
-
-// spawnIvies places all resolved Ivy definitions on their map cells.
-func (g *Game) spawnIvies(spawns []ivySpawn) {
-	for _, spawn := range spawns {
-		g.spawnMonster(spawn.def, spawn.x, spawn.y)
-	}
-}
 
 func isIvy(m *monster) bool {
 	if m == nil {
