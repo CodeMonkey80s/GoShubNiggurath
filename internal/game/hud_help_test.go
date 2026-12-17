@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/veandco/go-sdl2/sdl"
+
+	"lab47v1/internal/config"
 )
 
 func TestScenePlayingAtOpensHUDHelp(t *testing.T) {
@@ -64,7 +66,7 @@ func TestSceneHUDHelpIgnoresOtherKeys(t *testing.T) {
 }
 
 func TestStartingHUDPlayerMatchesInitialState(t *testing.T) {
-	p := startingHUDPlayer()
+	p := startingHUDPlayer(nil)
 	if p.HP != initialHP || p.MaxHP != initialMaxHP || p.AP != initialAP || p.MaxAP != initialMaxAP {
 		t.Fatalf("starting HUD player = HP %d/%d AP %d/%d, want %d/%d %d/%d",
 			p.HP, p.MaxHP, p.AP, p.MaxAP, initialHP, initialMaxHP, initialAP, initialMaxAP)
@@ -74,10 +76,16 @@ func TestStartingHUDPlayerMatchesInitialState(t *testing.T) {
 			t.Errorf("starting HUD player missing ability %d", id)
 		}
 	}
+
+	configured := startingHUDPlayer(&config.Config{PlayerHP: 7, PlayerAP: 4})
+	if configured.HP != 7 || configured.MaxHP != 7 || configured.AP != 4 || configured.MaxAP != 4 {
+		t.Fatalf("configured HUD player = HP %d/%d AP %d/%d, want 7/7 4/4",
+			configured.HP, configured.MaxHP, configured.AP, configured.MaxAP)
+	}
 }
 
 func TestHUDHelpLegendExplainsValuesAndAbilities(t *testing.T) {
-	legend := hudHelpLegendLines()
+	legend := hudHelpLegendLines(nil)
 	joined := strings.Join(legend, "\n")
 
 	for _, want := range []string{
@@ -113,7 +121,7 @@ func TestHUDHelpLegendExplainsValuesAndAbilities(t *testing.T) {
 
 func TestHUDHelpLayoutFitsViewport(t *testing.T) {
 	g := &Game{}
-	legend := hudHelpLegendLines()
+	legend := hudHelpLegendLines(nil)
 	startRow := (viewportRows - len(legend)) / 2
 	if last := startRow + len(legend) - 1; last >= viewportRows {
 		t.Fatalf("HUD legend spans rows %d..%d, past viewport rows %d", startRow, last, viewportRows)
