@@ -68,8 +68,10 @@ needed for ignored input.
   `+1` AP (up to cap), and spends a turn.
 - Stomp destroys every adjacent pod (empty or charged), triggering the same
   empty/charged outcomes.
-- Spent pods (positive `total` exhausted) remain pod tiles but never charge
-  again.
+- Spent pods with an `endless` table switch to mode 2: they keep spawning from
+  that table on their configured interval, ignoring every trigger gate and
+  capped by `endless.max_alive`. Spent pods without an `endless` table remain
+  pod tiles but never charge again.
 
 Relevant cues: `sfx_pod_charge`, `sfx_pod_spawn`, `sfx_pod_smash_empty`,
 `sfx_pod_smash_charged`.
@@ -79,8 +81,8 @@ Relevant cues: `sfx_pod_charge`, `sfx_pod_spawn`, `sfx_pod_smash_empty`,
 - Bumping a terminal removes 1 HP; all current maps use HP 3 or 4.
 - At 0 HP the terminal tile becomes `terminal_disabled` and its linked target
   tile becomes its `destroys_into` tile (energy barrier `D` -> walkable `d`).
-- Stomp, Frenzy, Bleat, projectiles and monsters do not damage terminals;
-  only the player's bump does.
+- Stomp, Frenzy, Bleat, Teleport, projectiles and monsters do not damage
+  terminals; only the player's bump does.
 
 Relevant cues: `sfx_terminal_hit`, `sfx_terminal_destroy` (covers linked
 barrier opening).
@@ -88,10 +90,13 @@ barrier opening).
 ### Monsters and corpses
 
 - Any monster can be damaged by player bump attacks, Frenzy, Teleport
-  destination kill, Red Ivy or Caustic friendly fire.
-- A killed monster leaves a corpse and blood; stacked corpses form a pile.
-- Bloater takes damage from any source and places/refreshes an acid pool on
-  its tile on every hit, including the killing hit.
+  destination kill, Red Ivy or Caustic friendly fire. Frenzy also executes
+  stunned or confused monsters immediately.
+- A killed monster leaves a corpse and blood, except a Slough which leaves no
+  corpse; stacked corpses form a pile.
+- Bloater takes damage or dies from any source and places/refreshes an acid
+  pool on its tile, including on its killing hit and on Frenzy executions or
+  Teleport destination kills.
 - There are no destructible lockers in the current implementation (the tile
   exists as walkable decor only).
 
@@ -102,15 +107,15 @@ Current definitions in `world/configs/monsters.toml`:
 | Monster | HP | Speed | Implemented actions |
 | --- | --- | --- | --- |
 | Zombie | 1 | 100 | Walks any walkable path toward player; melee attacks when adjacent; wanders otherwise |
-| Bloater | 5 | 50 | Same chase/wander logic, requires line of sight; places acid whenever hit |
-| Mindflyer | 1 | 200 | Same chase/wander logic; teleports to a distant free cell after 20 non-pursuing turns |
+| Bloater | 5 | 50 | Same chase/wander logic, requires line of sight; places acid whenever hit or killed |
+| Mindflyer | 2 | 200 | Pursues with LOS, drains 1 AP on contact then teleports away and flees 10 turns; otherwise wanders nearby and teleports to a distant free cell after 20 non-pursuing turns |
 | Caustic | 1 | 100 | Closes in, then fires cardinal projectile at range <= 5 on a 4-turn cooldown; projectile hits first monster or player, walls stop it; no melee |
 | Lurker | 2 | 100 | Chase/wander; hidden after 4 turns and while idle; attacks then repositions to a different side of player |
 | Ivy (Blue) | 1 | 100 | Static; targets player on same row/column with LOS; 2-turn charge; fires projectile that stuns player 2 actions or monster 4 turns |
 | Ivy (Red) | 1 | 100 | Static; same targeting/charge; fires projectile that deals 1 damage to player or first monster |
-
-Design document monsters Shoggoth and Slough are not present in the current
-monster config or AI.
+| Hound | 1 | 200 | Seeks and eats nearest corpse, flees 10 turns after eating, otherwise hunts and attacks the player |
+| Shoggoth | 6 | 100 | Spawns Sloughs on free adjacent cells up to 7 total, regenerates 1 HP every 2 turns, teleports at least 10 tiles from the player when at <= 2 HP, otherwise retreats |
+| Slough | 2 | 100 | Default chase/wander behavior; leaves no corpse when killed |
 
 ### Shared monster events
 
@@ -129,15 +134,17 @@ monster config or AI.
   already communicates the ability.
 - Confused monsters mostly wait (75%) or step randomly (25%); no dedicated cue
   beyond existing movement/status sounds.
-- Acid pool placed/refreshed by Bloater hit -> `sfx_acid_place`.
+- Acid pool placed/refreshed by Bloater hit or death -> `sfx_acid_place`.
 - Acid pool entered by player (damage + pool removed) -> `sfx_acid_burn`
   (can replace or layer with `sfx_player_hurt`).
 - Acid pools expire after 14 turns silently; Bleat clears acid along its beam
   as part of `sfx_ability_bleat`.
+- Hound eats a corpse -> `sfx_consume_corpse`.
 
 ### Monster-specific sounds
 
-- Mindflyer teleport fade -> `sfx_monster_teleport`.
+- Mindflyer drain and teleport fade -> `sfx_ability_denied` for the drained AP
+  and `sfx_monster_teleport`.
 - Caustic projectile launch -> `sfx_caustic_fire`.
 - Blue Ivy charging -> `sfx_ivy_charge`; Blue Ivy shot -> `sfx_ivy_fire_blue`;
   hit player -> `sfx_player_stun`; hit monster -> `sfx_enemy_stun`.
