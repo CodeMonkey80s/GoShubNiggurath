@@ -9,12 +9,23 @@ import (
 )
 
 type recordingAudio struct {
-	cues []soundCue
+	cues      []soundCue
+	musicCues []musicCue
+	stopped   bool
 }
 
 func (r *recordingAudio) play(cue soundCue) error {
 	r.cues = append(r.cues, cue)
 	return nil
+}
+
+func (r *recordingAudio) playMusic(cue musicCue) error {
+	r.musicCues = append(r.musicCues, cue)
+	return nil
+}
+
+func (r *recordingAudio) stopMusic() {
+	r.stopped = true
 }
 
 func (r *recordingAudio) close() {}
@@ -36,20 +47,27 @@ func newAudioTestGame(t *testing.T, audio soundPlayer) *Game {
 
 func TestSoundAssetsPresent(t *testing.T) {
 	dir := filepath.Join("..", "..", soundAssetDir)
+	check := func(name string) {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Errorf("reading sound %q: %v", name, err)
+			return
+		}
+		if len(data) < 44 || string(data[:4]) != "RIFF" || string(data[8:12]) != "WAVE" {
+			t.Errorf("sound %q is not a RIFF/WAVE file", name)
+		}
+	}
 	for cue, files := range soundFiles {
 		if len(files) == 0 {
 			t.Errorf("sound cue %d has no variants", cue)
 		}
 		for _, name := range files {
-			data, err := os.ReadFile(filepath.Join(dir, name))
-			if err != nil {
-				t.Errorf("reading sound %q: %v", name, err)
-				continue
-			}
-			if len(data) < 44 || string(data[:4]) != "RIFF" || string(data[8:12]) != "WAVE" {
-				t.Errorf("sound %q is not a RIFF/WAVE file", name)
-			}
+			check(name)
 		}
+	}
+	for _, name := range musicFiles {
+		check(name)
 	}
 }
 
@@ -93,6 +111,34 @@ func TestSoundCueWiring(t *testing.T) {
 		m := g.spawnMonster(config.Monster{Glyph: "Z", Name: "Zombie", HP: 1, Speed: 100}, 3, 1)
 		g.moveMonsterTo(m, pos{x: 3, y: 1})
 		wantSingleCue(t, audio, soundCueMonsterMove)
+	})
+
+	t.Run("enemy death", func(t *testing.T) {
+		audio := &recordingAudio{}
+		g := newAudioTestGame(t, audio)
+		m := g.spawnMonster(config.Monster{Glyph: "Z", Name: "Zombie", HP: 1}, 3, 1)
+		g.killMonster(m)
+		wantSingleCue(t, audio, soundCueEnemyDeath)
+	})
+
+	t.Run("consume corpse", func(t *testing.T) {
+		audio := &recordingAudio{}
+		g := newAudioTestGame(t, audio)
+		g.player.AP = 1
+		g.player.MaxAP = 3
+		g.corpses = map[pos]int{{x: 2, y: 1}: 1}
+		g.consumePlayer()
+		wantSingleCue(t, audio, soundCueConsumeCorpse)
+	})
+
+	t.Run("player death and music", func(t *testing.T) {
+		audio := &recordingAudio{}
+		g := newAudioTestGame(t, audio)
+		g.killPlayer()
+		wantSingleCue(t, audio, soundCuePlayerDeath)
+		if len(audio.musicCues) != 1 || audio.musicCues[0] != musicCueDeath {
+			t.Fatalf("music cues = %v, want [%d]", audio.musicCues, musicCueDeath)
+		}
 	})
 }
 

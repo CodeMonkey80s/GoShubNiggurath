@@ -133,6 +133,7 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 		switch sym {
 		case sdl.K_SPACE:
 			if !g.titleExiting {
+				g.playSound(soundCueTitleStart)
 				g.titleExiting = true
 				g.titleFadeOutElapsed = 0
 			}
@@ -145,14 +146,17 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 			return false
 		}
 		if isHelpKey(sym, mod) {
+			g.playSound(soundCueUIOpen)
 			g.scene = sceneHelp
 			return false
 		}
 		if isHUDHelpKey(sym, mod) {
+			g.playSound(soundCueUIOpen)
 			g.scene = sceneHUDHelp
 			return false
 		}
 		if sym == sdl.K_x {
+			g.playSound(soundCueUIOpen)
 			g.scene = sceneExamine
 			return false
 		}
@@ -186,6 +190,7 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 		}
 	case sceneHelp, sceneHUDHelp, sceneExamine:
 		if sym == sdl.K_SPACE {
+			g.playSound(soundCueUIClose)
 			g.scene = scenePlaying
 		}
 	case sceneDeath, sceneWin:

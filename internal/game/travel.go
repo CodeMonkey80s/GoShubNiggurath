@@ -54,6 +54,7 @@ func (g *Game) beginTravelFade(target string) {
 	g.travelTarget = target
 	g.travelPhase = travelFadingOut
 	g.travelFadeElapsed = 0
+	g.playSound(soundCueTravel)
 	if g.player == nil {
 		return
 	}
@@ -146,6 +147,8 @@ func (g *Game) travelForward(target string) error {
 			g.player.stop()
 			g.player.hidden = true
 		}
+		g.playSound(soundCueWin)
+		g.playMusic(musicCueWin)
 		g.winElapsed = 0
 		g.scene = sceneWin
 		return nil

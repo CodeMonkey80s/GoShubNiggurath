@@ -8,19 +8,20 @@ sound cue list with counts.
 
 ## Current state
 
-There is no audio subsystem, sound asset configuration or mixing code in the
-repository yet. All feedback today is visual: glyph movement, bump animations,
-hit flashes, floaters (`1`, `z`, `?`, `!`), beams, projectiles, frenzy bursts,
-blood and screen fades.
+Audio playback is implemented in `internal/game/audio.go` using `SDL2_mixer`.
+The generated WAV effects and ambient music loops live in
+`world/assets/sounds/`, and `sounds = true` in `world/configs/config.toml`
+enables audio (set it to `false` for silent play).
 
-`documentation/design.txt` only mentions ambient music for:
+`documentation/design.txt` mentions ambient music for:
 
 - title screen
 - death screen
 - win screen
 
-This research is based on the implemented rules in `internal/game`,
-`internal/config` and `world/configs` / `world/maps`.
+All 42 SFX cues and the three music tracks below are generated and wired to
+their corresponding actions. This research is based on the implemented rules
+in `internal/game`, `internal/config` and `world/configs` / `world/maps`.
 
 ## Player actions and movements
 

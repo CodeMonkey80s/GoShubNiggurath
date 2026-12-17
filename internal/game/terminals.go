@@ -88,8 +88,10 @@ func (g *Game) damageTerminal(t *terminal) {
 	t.hp--
 	g.spawnFloater(t.x, t.y, "1", g.bloodBrightColor())
 	if t.hp > 0 {
+		g.playSound(soundCueTerminalHit)
 		return
 	}
+	g.playSound(soundCueTerminalDestroy)
 	g.replaceTileWithDestroyed(t.x, t.y)
 	g.replaceTileWithDestroyed(t.tx, t.ty)
 }

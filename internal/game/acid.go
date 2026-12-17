@@ -23,6 +23,7 @@ func (g *Game) placeAcid(x, y, hitTurn int) {
 	if g.acid == nil {
 		g.acid = make(map[pos]int)
 	}
+	g.playSound(soundCueAcidPlace)
 	g.acid[pos{x: x, y: y}] = hitTurn + acidTurns
 }
 
@@ -43,6 +44,7 @@ func (g *Game) triggerAcid(x, y, hitTurn int) {
 	if !g.isAcid(x, y) {
 		return
 	}
+	g.playSound(soundCueAcidBurn)
 	g.clearAcid(x, y)
 	g.attackPlayerOnTurn(hitTurn)
 }

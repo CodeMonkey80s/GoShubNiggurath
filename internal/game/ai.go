@@ -92,6 +92,7 @@ func (g *Game) actMonster(m *monster) {
 	if pursues {
 		if !m.pursuing {
 			g.spawnMonsterFloater(m, "!", colorOrange)
+			g.playSound(soundCueEnemyAlert)
 			m.pursuing = true
 		}
 		m.target = playerPos
@@ -99,6 +100,7 @@ func (g *Game) actMonster(m *monster) {
 	} else {
 		if m.pursuing {
 			g.spawnMonsterFloater(m, "?", colorOrange)
+			g.playSound(soundCueEnemyLostTarget)
 			m.pursuing = false
 			m.hasTarget = false
 		}
@@ -174,6 +176,7 @@ func (g *Game) actLurker(m *monster) {
 		if !m.pursuing {
 			if g.monsterVisible(m) {
 				g.spawnMonsterFloater(m, "!", colorOrange)
+				g.playSound(soundCueEnemyAlert)
 			}
 			m.pursuing = true
 		}
@@ -183,6 +186,7 @@ func (g *Game) actLurker(m *monster) {
 		if m.pursuing {
 			if g.monsterVisible(m) {
 				g.spawnMonsterFloater(m, "?", colorOrange)
+				g.playSound(soundCueEnemyLostTarget)
 			}
 			m.pursuing = false
 			m.hasTarget = false
@@ -305,6 +309,7 @@ func (g *Game) actCaustic(m *monster) {
 	if g.hasLineOfSight(m.x, m.y, g.player.X, g.player.Y) {
 		if !m.pursuing {
 			g.spawnMonsterFloater(m, "!", colorOrange)
+			g.playSound(soundCueEnemyAlert)
 			m.pursuing = true
 		}
 		g.actCausticPursuit(m, playerPos)
@@ -313,6 +318,7 @@ func (g *Game) actCaustic(m *monster) {
 
 	if m.pursuing {
 		g.spawnMonsterFloater(m, "?", colorOrange)
+		g.playSound(soundCueEnemyLostTarget)
 		m.pursuing = false
 		m.hasTarget = false
 		m.nextWanderTurn = g.turn + causticAwaitTurns
@@ -384,6 +390,7 @@ func (g *Game) causticFire(m *monster, playerPos pos) {
 	impact, hitMonster, hitPlayer := g.projectileImpact(m, playerPos)
 	m.nextShotTurn = g.turn + causticShotCooldownTurns
 	g.projectiles = append(g.projectiles, newProjectile(from, impact, m.color))
+	g.playSound(soundCueCausticFire)
 
 	switch {
 	case hitMonster != nil:
@@ -392,6 +399,8 @@ func (g *Game) causticFire(m *monster, playerPos pos) {
 		g.attackMonsterOnTurn(hitMonster, g.turn)
 	case hitPlayer:
 		g.attackPlayer()
+	default:
+		g.playSound(soundCueProjectileHitWall)
 	}
 }
 
@@ -478,7 +487,9 @@ func (g *Game) attackPlayerOnTurn(hitTurn int) {
 // splatter.
 func (g *Game) killPlayer() {
 	g.cancelTravelFade()
-	if g.player != nil {
+	if g.player != nil && !g.player.dead {
+		g.playSound(soundCuePlayerDeath)
+		g.playMusic(musicCueDeath)
 		g.player.HP = 0
 		g.player.Glyph = corpseGlyph
 		g.player.dead = true
@@ -636,6 +647,7 @@ func (g *Game) teleportMindflyer(m *monster) bool {
 
 	m.hasTarget = false
 	m.lastTeleportTurn = g.turn
+	g.playSound(soundCueMonsterTeleport)
 	return true
 }
 

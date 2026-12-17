@@ -270,6 +270,7 @@ func (g *Game) stunPlayer(turns int) {
 		return
 	}
 	g.player.stunnedTurns = turns
+	g.playSound(soundCuePlayerStun)
 	g.spawnFloater(g.player.X, g.player.Y, "z", colorStun)
 }
 
@@ -284,6 +285,7 @@ func (g *Game) skipStunnedPlayerTurn() {
 		return
 	}
 	g.player.stunnedTurns--
+	g.playSound(soundCueStunnedTurnSkip)
 	g.advanceTurn()
 }
 
@@ -296,6 +298,12 @@ func (g *Game) tileAt(x, y int) (config.Tile, bool) {
 // waitPlayer consumes one player action and advances the world without moving
 // the player. Like movement, it is ignored while a slide or bump is playing.
 func (g *Game) waitPlayer() {
+	g.waitPlayerWithSound(true)
+}
+
+// waitPlayerWithSound consumes one player action without moving, optionally
+// playing the wait tick when no other action sound already covered the turn.
+func (g *Game) waitPlayerWithSound(playWaitSound bool) {
 	if g.player.busy() {
 		return
 	}
@@ -306,6 +314,9 @@ func (g *Game) waitPlayer() {
 	// Consume one action if the meter is ready; advanceTurn then restores the
 	// player's Normal-speed energy for the next turn.
 	g.player.energy.spend()
+	if playWaitSound {
+		g.playSound(soundCueWait)
+	}
 	g.advanceTurn()
 }
 
@@ -331,15 +342,19 @@ func (g *Game) activateAbility(id int, pre func() bool, apply func()) {
 		return
 	}
 	if !g.player.Abilities[id] {
+		g.playSound(soundCueAbilityDenied)
 		return
 	}
 	if !abilityAvailable(id, g.player) {
+		g.playSound(soundCueAbilityDenied)
 		return
 	}
 	if pre != nil && !pre() {
+		g.playSound(soundCueAbilityDenied)
 		return
 	}
 	if !g.player.energy.spend() {
+		g.playSound(soundCueAbilityDenied)
 		g.advanceTurn()
 		return
 	}
@@ -363,6 +378,7 @@ func (g *Game) mutatePlayer() {
 			g.player.MaxAP++
 		}
 		g.player.Mutations++
+		g.playSound(soundCueAbilityMutate)
 	})
 }
 
@@ -372,6 +388,7 @@ func (g *Game) mutatePlayer() {
 // consumes one turn. Input is ignored during a slide or bump.
 func (g *Game) stompPlayer() {
 	g.activateAbility(abilityStomp, nil, func() {
+		stunned := false
 		for dy := -1; dy <= 1; dy++ {
 			for dx := -1; dx <= 1; dx++ {
 				if dx == 0 && dy == 0 {
@@ -380,9 +397,14 @@ func (g *Game) stompPlayer() {
 				nx, ny := g.player.X+dx, g.player.Y+dy
 				if m := g.monsterAt(nx, ny); m != nil {
 					m.stunnedTurns = stompStunTurns
+					stunned = true
 				}
 				g.destroyPod(nx, ny)
 			}
+		}
+		g.playSound(soundCueAbilityStomp)
+		if stunned {
+			g.playSound(soundCueEnemyStun)
 		}
 	})
 }
@@ -396,6 +418,7 @@ func (g *Game) bleatPlayer(dir pos) {
 	g.activateAbility(abilityBleat, nil, func() {
 		from := pos{x: g.player.X, y: g.player.Y}
 		endpoint := from
+		confused := false
 		for {
 			next := pos{x: endpoint.x + dir.x, y: endpoint.y + dir.y}
 			tile, ok := g.tileAt(next.x, next.y)
@@ -406,10 +429,15 @@ func (g *Game) bleatPlayer(dir pos) {
 			g.clearAcid(next.x, next.y)
 			if m := g.monsterAt(next.x, next.y); m != nil {
 				m.confuse()
+				confused = true
 			}
 		}
 		if endpoint != from {
 			g.beams = append(g.beams, newBeam(from, endpoint, colorConfuse))
+		}
+		g.playSound(soundCueAbilityBleat)
+		if confused {
+			g.playSound(soundCueEnemyConfuse)
 		}
 	})
 }
@@ -428,6 +456,7 @@ func (g *Game) frenzyPlayer() {
 				targets = append(targets, m)
 			}
 		}
+		g.playSound(soundCueAbilityFrenzy)
 		for _, m := range targets {
 			g.attackMonster(m)
 		}
@@ -445,6 +474,7 @@ func (g *Game) regeneratePlayer() {
 		healed := max(g.player.MaxHP-g.player.HP, 0)
 		g.player.HP = g.player.MaxHP
 		g.player.healFor = healFlashDuration
+		g.playSound(soundCueAbilityRegenerate)
 		g.spawnFloater(g.player.X, g.player.Y, strconv.Itoa(healed), colorHeal)
 	})
 }
@@ -459,18 +489,22 @@ func (g *Game) consumePlayer() {
 	}
 	at := pos{x: g.player.X, y: g.player.Y}
 	count := g.corpseCount(at.x, at.y)
+	consumed := false
 	if count > 0 && g.player.AP < g.player.MaxAP {
+		consumed = true
 		delete(g.corpses, at)
 		gained := 1
 		if count >= 2 {
 			gained = g.player.MaxAP - g.player.AP
 			g.player.AP = g.player.MaxAP
+			g.playSound(soundCueConsumePile)
 		} else {
 			g.player.AP++
+			g.playSound(soundCueConsumeCorpse)
 		}
 		g.spawnFloater(g.player.X, g.player.Y, strconv.Itoa(gained), g.themeColors[themeAbility])
 	}
-	g.waitPlayer()
+	g.waitPlayerWithSound(!consumed)
 }
 
 // visit marks a tile as visited so it can be selected as a teleport target.
@@ -521,6 +555,7 @@ func (g *Game) teleportPlayer() {
 		g.player.teleportElapsed = 0
 		g.player.teleporting = true
 		g.visit(target.x, target.y)
+		g.playSound(soundCueAbilityTeleport)
 		g.triggerAcid(target.x, target.y, g.turn+1)
 	})
 }
@@ -542,7 +577,6 @@ func (g *Game) movePlayer(dx, dy int) {
 	if m := g.monsterAt(x, y); m == nil {
 		if tile, ok := g.tileAt(x, y); ok && tile.IsPod && !g.podContainsMonster(x, y) {
 			g.player.bump(dx, dy)
-			g.playSound(soundCueBump)
 			g.destroyPod(x, y)
 			return
 		}
@@ -565,14 +599,19 @@ func (g *Game) movePlayer(dx, dy int) {
 		tile, ok := g.tileAt(x, y)
 		if !ok || !tile.IsWalkable {
 			g.player.bump(dx, dy)
-			g.playSound(soundCueBump)
+			handled := false
 			if ok && tile.IsTerminal {
 				if t := g.terminalAt(x, y); t != nil {
 					g.damageTerminal(t)
+					handled = true
 				}
 			}
 			if ok && tile.IsPod {
 				g.destroyPod(x, y)
+				handled = true
+			}
+			if !handled {
+				g.playSound(soundCueBump)
 			}
 			if ok && tile.IsHazardous {
 				// This hit resolves before advanceTurn increments the turn, so

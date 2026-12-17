@@ -205,6 +205,7 @@ func (g *Game) attackMonsterOnTurn(m *monster, hitTurn int) {
 // killMonster kills a monster immediately, leaving a corpse and splashing
 // blood around its tile.
 func (g *Game) killMonster(m *monster) {
+	g.playSound(soundCueEnemyDeath)
 	g.placeCorpse(m.x, m.y)
 	g.splashBloodCross(m.x, m.y)
 	g.removeMonster(m)

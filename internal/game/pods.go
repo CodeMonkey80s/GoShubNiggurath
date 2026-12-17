@@ -187,6 +187,7 @@ func (g *Game) tickPods() {
 				}
 
 				m := g.spawnMonster(pod.monster, pod.x, pod.y)
+				g.playSound(soundCuePodSpawn)
 				m.rule = rule
 				rule.alive++
 				if rule.cfg.Total > 0 {
@@ -226,6 +227,7 @@ func (g *Game) tickPods() {
 				continue
 			}
 			rule.charge(pod, g.turn, g.rng)
+			g.playSound(soundCuePodCharge)
 		}
 	}
 }
@@ -303,6 +305,11 @@ func (g *Game) destroyPod(x, y int) {
 		pod.readyTurn = -1
 	}
 	g.replaceTileWithDestroyed(x, y)
+	if contained {
+		g.playSound(soundCuePodSmashCharged)
+	} else {
+		g.playSound(soundCuePodSmashEmpty)
+	}
 	if contained && g.player != nil && g.player.AP < g.player.MaxAP {
 		g.player.AP++
 		g.spawnFloater(x, y, "1", g.themeColors[themeAbility])

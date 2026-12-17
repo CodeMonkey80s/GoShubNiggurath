@@ -72,6 +72,7 @@ func (g *Game) actIvy(m *monster) {
 	if !aligned || !g.hasLineOfSight(m.x, m.y, playerPos.x, playerPos.y) {
 		if m.pursuing {
 			g.spawnMonsterFloater(m, "?", colorOrange)
+			g.playSound(soundCueEnemyLostTarget)
 			m.pursuing = false
 		}
 		return
@@ -79,9 +80,13 @@ func (g *Game) actIvy(m *monster) {
 
 	if !m.pursuing {
 		g.spawnMonsterFloater(m, "!", colorOrange)
+		g.playSound(soundCueEnemyAlert)
 		m.pursuing = true
 	}
 	if m.ivyCharge < ivyChargeTurns {
+		if m.ivyCharge == 0 {
+			g.playSound(soundCueIvyCharge)
+		}
 		m.ivyCharge++
 		return
 	}
@@ -98,10 +103,16 @@ func (g *Game) ivyFire(m *monster, playerPos pos) {
 	g.projectiles = append(g.projectiles, newProjectile(from, impact, m.color))
 
 	blue := m.def.Name == ivyBlueName
+	if blue {
+		g.playSound(soundCueIvyFireBlue)
+	} else {
+		g.playSound(soundCueIvyFireRed)
+	}
 	switch {
 	case hitMonster != nil:
 		if blue {
 			hitMonster.stunnedTurns = stompStunTurns
+			g.playSound(soundCueEnemyStun)
 		} else {
 			g.attackMonsterOnTurn(hitMonster, g.turn)
 		}
@@ -111,5 +122,7 @@ func (g *Game) ivyFire(m *monster, playerPos pos) {
 		} else {
 			g.attackPlayer()
 		}
+	default:
+		g.playSound(soundCueProjectileHitWall)
 	}
 }

@@ -260,6 +260,7 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 			g.audio = audio
 		}
 	}
+	g.playMusic(musicCueTitle)
 	return g, nil
 }
 
@@ -367,6 +368,7 @@ func (g *Game) update(dt time.Duration) {
 		if g.titleExiting {
 			g.titleFadeOutElapsed += dt
 			if g.titleFadeOutElapsed >= titleFadeOut.duration {
+				g.stopMusic()
 				g.scene = scenePlaying
 				g.titleExiting = false
 				g.titleFadeOutElapsed = 0
