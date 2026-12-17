@@ -155,7 +155,7 @@ func stunMonster(m *monster, turns int) {
 // lurkerHideTurns turns after spawning, while briefly attacking, and while
 // stunned or confused.
 func (g *Game) monsterVisible(m *monster) bool {
-	if m.def.Name != lurkerName {
+	if m.def.Kind() != config.BehaviorLurker {
 		return true
 	}
 	return m.stunned() || m.confused() || m.bumping || g.turn-m.spawnTurn < lurkerHideTurns
@@ -183,7 +183,7 @@ func (g *Game) spawnMonster(def config.Monster, x, y int) *monster {
 		lastTeleportTurn: g.turn,
 		spawnTurn:        g.turn,
 	}
-	if def.Name == causticName {
+	if def.Kind() == config.BehaviorCaustic {
 		m.nextWanderTurn = g.turn + causticAwaitTurns
 	}
 	g.monsters = append(g.monsters, m)
@@ -214,14 +214,14 @@ func (g *Game) attackMonsterOnTurn(m *monster, hitTurn int) {
 		g.killMonsterOnTurn(m, hitTurn)
 		return
 	}
-	if m.def.Name == bloaterName {
+	if m.def.Kind() == config.BehaviorBloater {
 		g.placeAcid(m.x, m.y, hitTurn)
 	}
 	if m.hp == 1 {
 		if !g.bloodDisabled {
 			m.bloodiedUntil = hitTurn + bloodiedTurns
 		}
-		if m.def.Name == sloughName {
+		if m.def.Kind() == config.BehaviorSlough {
 			m.recoilTurns = sloughRecoilTurns
 		}
 	}
@@ -237,10 +237,10 @@ func (g *Game) killMonster(m *monster) {
 // acid pool to hitTurn.
 func (g *Game) killMonsterOnTurn(m *monster, hitTurn int) {
 	g.playSound(soundCueEnemyDeath)
-	if m.def.Name == bloaterName {
+	if m.def.Kind() == config.BehaviorBloater {
 		g.placeAcid(m.x, m.y, hitTurn)
 	}
-	if m.def.Name != sloughName {
+	if m.def.Kind() != config.BehaviorSlough {
 		g.placeCorpse(m.x, m.y)
 	}
 	g.removeMonster(m)

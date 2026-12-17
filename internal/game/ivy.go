@@ -63,7 +63,11 @@ func (g *Game) spawnIvies(spawns []ivySpawn) {
 }
 
 func isIvy(m *monster) bool {
-	return m != nil && (m.def.Name == ivyBlueName || m.def.Name == ivyRedName)
+	if m == nil {
+		return false
+	}
+	k := m.def.Kind()
+	return k == config.BehaviorBlueIvy || k == config.BehaviorRedIvy
 }
 
 // actIvy performs one due action for a static Ivy. Only a player on the same
@@ -105,7 +109,7 @@ func (g *Game) ivyFire(m *monster, playerPos pos) {
 	m.ivyCharge = 0
 	g.projectiles = append(g.projectiles, newProjectile(from, impact, m.color))
 
-	blue := m.def.Name == ivyBlueName
+	blue := m.def.Kind() == config.BehaviorBlueIvy
 	if blue {
 		g.playSound(soundCueIvyFireBlue)
 	} else {

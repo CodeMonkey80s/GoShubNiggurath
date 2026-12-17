@@ -41,6 +41,9 @@ fg = "#480ca8"
 	if bloater.Glyph != "B" || bloater.HP != 3 || bloater.Speed != 50 {
 		t.Errorf("Bloater = %+v, want glyph B, hp 3, speed 50", bloater)
 	}
+	if bloater.Kind() != BehaviorBloater {
+		t.Errorf("Bloater kind = %q, want %q", bloater.Kind(), BehaviorBloater)
+	}
 
 	mind, ok := ms.ByGlyph("F")
 	if !ok {
@@ -56,6 +59,7 @@ func TestLoadMonstersRejectsBad(t *testing.T) {
 		"missing name": "[monster.\"B\"]\nhp = 3\nspeed = 50\n",
 		"zero hp":      "[monster.\"B\"]\nname = \"X\"\nhp = 0\nspeed = 50\n",
 		"zero speed":   "[monster.\"B\"]\nname = \"X\"\nhp = 3\nspeed = 0\n",
+		"bad behavior": "[monster.\"B\"]\nname = \"X\"\nbehavior = \"dragon\"\nhp = 3\nspeed = 50\n",
 	}
 	for name, data := range cases {
 		t.Run(name, func(t *testing.T) {

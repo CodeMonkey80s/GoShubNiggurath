@@ -1,59 +1,69 @@
 [monster."Z"]
 name = "Zombie"
+behavior = "zombie"
 hp = 1
 speed = 100
 fg = "#432818"
 
 [monster."B"]
 name = "Bloater"
+behavior = "bloater"
 hp = 5
 speed = 50
 fg = "#6a994e"
 
 [monster."F"]
 name = "Mindflyer"
+behavior = "mindflyer"
 hp = 2
 speed = 200
 fg = "#f15bb5"
 
 [monster."C"]
 name = "Caustic"
+behavior = "caustic"
 hp = 1
 speed = 100
 fg = "#00b4d8"
 
 [monster."L"]
 name = "Lurker"
+behavior = "lurker"
 hp = 2
 speed = 100
 fg = "#ffe6a7"
 
 [monster."i"]
 name = "Ivy (Blue)"
+behavior = "blue_ivy"
 hp = 1
 speed = 100
 fg = "#4cc9f0"
 
 [monster."I"]
 name = "Ivy (Red)"
+behavior = "red_ivy"
 hp = 1
 speed = 100
 fg = "#e63946"
 
 [monster."H"]
 name = "Hound"
+behavior = "hound"
 hp = 1
 speed = 200
 fg = "#adb5bd"
 
 [monster."S"]
 name = "Shoggoth"
+behavior = "shoggoth"
 hp = 6
 speed = 100
 fg = "#eeeeee"
 
 [monster."s"]
 name = "Slough"
+behavior = "slough"
 hp = 2
 speed = 100
 fg = "#aaaaaa"

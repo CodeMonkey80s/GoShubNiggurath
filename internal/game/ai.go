@@ -1,6 +1,10 @@
 package game
 
-import "strconv"
+import (
+	"strconv"
+
+	"lab47v1/internal/config"
+)
 
 const (
 	// zombieName identifies the Zombie among the monster definitions.
@@ -86,32 +90,27 @@ func (g *Game) actMonster(m *monster) {
 		g.actConfused(m)
 		return
 	}
-	if m.def.Name == causticName {
+	switch m.def.Kind() {
+	case config.BehaviorCaustic:
 		g.actCaustic(m)
 		return
-	}
-	if isIvy(m) {
+	case config.BehaviorBlueIvy, config.BehaviorRedIvy:
 		g.actIvy(m)
 		return
-	}
-	if m.def.Name == lurkerName {
+	case config.BehaviorLurker:
 		g.actLurker(m)
 		return
-	}
-	if m.def.Name == houndName {
+	case config.BehaviorHound:
 		g.actHound(m)
 		return
-	}
-	if m.def.Name == shoggothName {
+	case config.BehaviorShoggoth:
 		g.actShoggoth(m)
 		return
-	}
-	if m.def.Name == mindflyerName {
+	case config.BehaviorMindflyer:
 		g.actMindflyer(m)
 		return
-	}
-	if m.def.Name == sloughName && m.recoilTurns > 0 {
-		if g.actSloughRecoil(m) {
+	case config.BehaviorSlough:
+		if m.recoilTurns > 0 && g.actSloughRecoil(m) {
 			return
 		}
 	}
@@ -121,7 +120,7 @@ func (g *Game) actMonster(m *monster) {
 	// requiring line of sight.
 	playerPos := pos{x: g.player.X, y: g.player.Y}
 	pursues := g.hasLineOfSight(m.x, m.y, g.player.X, g.player.Y)
-	if m.def.Name == zombieName {
+	if m.def.Kind() == config.BehaviorZombie {
 		pursues = g.hasWalkablePath(pos{x: m.x, y: m.y}, playerPos)
 	}
 	if pursues {

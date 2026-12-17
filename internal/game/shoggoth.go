@@ -66,7 +66,7 @@ func (g *Game) spawnBosses(spawns []bossSpawn) {
 // tickMonsterRegen advances time-based regeneration for monsters that have it.
 // It is called once per game turn for each non-stunned monster.
 func (g *Game) tickMonsterRegen(m *monster) {
-	if m.def.Name != shoggothName {
+	if m.def.Kind() != config.BehaviorShoggoth {
 		return
 	}
 	m.regenCounter++
@@ -112,7 +112,7 @@ func (g *Game) actShoggoth(m *monster) {
 func (g *Game) sloughCount() int {
 	count := 0
 	for _, m := range g.monsters {
-		if !m.dead && m.def.Name == sloughName {
+		if !m.dead && m.def.Kind() == config.BehaviorSlough {
 			count++
 		}
 	}
