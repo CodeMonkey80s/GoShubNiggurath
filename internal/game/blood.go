@@ -160,10 +160,12 @@ func (g *Game) corpseColors(x, y int) (sdl.Color, sdl.Color) {
 	return fg, g.corpseBackgroundColor(x, y)
 }
 
-// placeCorpse adds a monster corpse to an in-bounds tile, stacking onto any
-// corpses already there.
+// placeCorpse adds a monster corpse to an in-bounds walkable tile, stacking
+// onto any corpses already there. Non-walkable tiles such as pods and walls
+// keep their own glyph and cannot hold consumable corpses.
 func (g *Game) placeCorpse(x, y int) {
-	if _, ok := g.tileAt(x, y); !ok {
+	tile, ok := g.tileAt(x, y)
+	if !ok || !tile.IsWalkable {
 		return
 	}
 	if g.corpses == nil {

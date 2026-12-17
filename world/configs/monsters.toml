@@ -12,7 +12,7 @@ fg = "#6a994e"
 
 [monster."F"]
 name = "Mindflyer"
-hp = 1
+hp = 2
 speed = 200
 fg = "#f15bb5"
 

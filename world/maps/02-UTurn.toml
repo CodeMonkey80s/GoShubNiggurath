@@ -46,8 +46,9 @@ terminals = [
 count = 12
 monsters = [
 	{ name = "Zombie", weight = 50 },
-	{ name = "Bloater", weight = 40 },
-	{ name = "Hound", weight = 10 },
+	{ name = "Bloater", weight = 30 },
+	{ name = "Mindflyer", weight = 10 },
+    { name = "Hound", weight = 10 },
 ]
 total = 1
 

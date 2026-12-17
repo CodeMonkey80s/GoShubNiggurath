@@ -82,8 +82,9 @@ type monster struct {
 	repositioning bool
 	repositionDir pos
 
-	// Hound state. fleeUntil is the first turn on which the Hound stops
-	// avoiding the player after eating a corpse.
+	// fleeUntil is the first turn on which the monster stops avoiding the
+	// player: the Hound after eating a corpse, the Mindflyer after draining
+	// an ability point.
 	fleeUntil int
 
 	// Shoggoth state. regenCounter counts turns toward its next regeneration.

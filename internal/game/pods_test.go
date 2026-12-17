@@ -583,6 +583,34 @@ func TestBumpChargedPodKillsContainedMonsterAndGrantsAP(t *testing.T) {
 	}
 }
 
+func TestKillingMonsterOnPodLeavesNoCorpse(t *testing.T) {
+	grid := []string{
+		"#####",
+		"#0..#",
+		"#...#",
+		"#####",
+	}
+	g, _ := newPodDestructionTestGame(t, grid, []config.PodRule{{
+		Glyph:    "0",
+		Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
+		Total:    1,
+		Trigger:  &config.Trigger{Chance: new(1.0)},
+	}})
+	m := g.spawnMonster(config.Monster{Glyph: "B", Name: "Bloater", HP: 1}, 1, 1)
+
+	g.attackMonster(m)
+
+	if g.monsterAt(1, 1) != nil {
+		t.Fatal("dead monster still occupies the pod tile")
+	}
+	if g.hasCorpse(1, 1) {
+		t.Fatal("killing a monster on a pod left a corpse on the pod tile")
+	}
+	if len(g.corpses) != 0 {
+		t.Fatalf("corpses = %v, want none", g.corpses)
+	}
+}
+
 func TestBumpEmptyPodIsFreeAndPreventsSpawn(t *testing.T) {
 	grid := []string{
 		"#####",

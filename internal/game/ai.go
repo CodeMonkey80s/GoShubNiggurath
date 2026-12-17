@@ -1,5 +1,7 @@
 package game
 
+import "strconv"
+
 const (
 	// zombieName identifies the Zombie among the monster definitions.
 	zombieName = "Zombie"
@@ -14,6 +16,9 @@ const (
 	// mindflyerTeleportMinDistance is the minimum Manhattan distance of a
 	// Mindflyer teleport destination, keeping it well outside its wander area.
 	mindflyerTeleportMinDistance = 12
+	// mindflyerFleeTurns is how many game turns a Mindflyer avoids the player
+	// after draining an ability point from them.
+	mindflyerFleeTurns = 10
 
 	// causticName identifies the Caustic among the monster definitions.
 	causticName = "Caustic"
@@ -49,13 +54,13 @@ var cardinalSteps = [...]pos{
 	{x: 1, y: 0},
 }
 
-// actMonster performs one due action for a monster. It switches its target to
-// the player when it has line of sight, otherwise wanders toward a random
-// walkable point. The Zombie instead targets the player whenever a walkable
-// path connects them, even without line of sight; non-walkable tiles block
-// that route. The Mindflyer wanders within a small area around itself and
-// periodically teleports far away when not pursuing the player. It attacks
-// when adjacent to the player and moves one step toward its target otherwise.
+// actMonster performs one due action for a monster, dispatching to the
+// behavior specific to its type. The Zombie targets the player whenever a
+// walkable path connects them, even without line of sight, while the Bloater
+// requires line of sight; both deal damage when adjacent. Other types have
+// dedicated handlers: the Caustic shoots, Ivy charges and fires, the Lurker
+// hides and repositions, the Hound eats corpses, the Shoggoth spawns Sloughs,
+// and the Mindflyer drains ability points before teleporting away.
 func (g *Game) actMonster(m *monster) {
 	if g.player == nil || g.scene == sceneDeath {
 		return
@@ -87,11 +92,14 @@ func (g *Game) actMonster(m *monster) {
 		g.actShoggoth(m)
 		return
 	}
+	if m.def.Name == mindflyerName {
+		g.actMindflyer(m)
+		return
+	}
 
 	// Zombie and Bloater share this default chase-and-wander behavior, except
 	// that the Zombie follows any walkable route to the player rather than
 	// requiring line of sight.
-	mindflyer := m.def.Name == mindflyerName
 	playerPos := pos{x: g.player.X, y: g.player.Y}
 	pursues := g.hasLineOfSight(m.x, m.y, g.player.X, g.player.Y)
 	if m.def.Name == zombieName {
@@ -112,21 +120,8 @@ func (g *Game) actMonster(m *monster) {
 			m.pursuing = false
 			m.hasTarget = false
 		}
-		if mindflyer && g.turn-m.lastTeleportTurn >= mindflyerTeleportTurns {
-			if g.teleportMindflyer(m) {
-				return
-			}
-		}
 		if !m.hasTarget || m.target == (pos{x: m.x, y: m.y}) {
-			var (
-				target pos
-				ok     bool
-			)
-			if mindflyer {
-				target, ok = g.randomWanderTargetAround(pos{x: m.x, y: m.y}, mindflyerWanderRadius)
-			} else {
-				target, ok = g.randomWanderTarget(pos{x: m.x, y: m.y})
-			}
+			target, ok := g.randomWanderTarget(pos{x: m.x, y: m.y})
 			if !ok {
 				return
 			}
@@ -172,6 +167,86 @@ func (g *Game) actConfused(m *monster) {
 		return
 	}
 	g.moveMonsterTo(m, step)
+}
+
+// actMindflyer performs one due action for the Mindflyer. While it can see the
+// player it closes in and, on contact, drains one ability point before
+// teleporting away and avoiding the player for mindflyerFleeTurns turns.
+// Otherwise it wanders near itself and periodically teleports far away.
+func (g *Game) actMindflyer(m *monster) {
+	playerPos := pos{x: g.player.X, y: g.player.Y}
+
+	// After a drain the Mindflyer retreats until the flee window closes.
+	if g.turn < m.fleeUntil {
+		g.actMindflyerFlee(m, playerPos)
+		return
+	}
+
+	if g.hasLineOfSight(m.x, m.y, g.player.X, g.player.Y) {
+		if !m.pursuing {
+			g.spawnMonsterFloater(m, "!", colorOrange)
+			g.playSound(soundCueEnemyAlert)
+			m.pursuing = true
+		}
+		m.target = playerPos
+		m.hasTarget = true
+	} else {
+		if m.pursuing {
+			g.spawnMonsterFloater(m, "?", colorOrange)
+			g.playSound(soundCueEnemyLostTarget)
+			m.pursuing = false
+			m.hasTarget = false
+		}
+		if g.turn-m.lastTeleportTurn >= mindflyerTeleportTurns {
+			if g.teleportMindflyer(m) {
+				return
+			}
+		}
+		if !m.hasTarget || m.target == (pos{x: m.x, y: m.y}) {
+			target, ok := g.randomWanderTargetAround(pos{x: m.x, y: m.y}, mindflyerWanderRadius)
+			if !ok {
+				return
+			}
+			m.target = target
+			m.hasTarget = true
+		}
+	}
+
+	if m.target == playerPos {
+		dx, dy := g.player.X-m.x, g.player.Y-m.y
+		if abs(dx)+abs(dy) == 1 {
+			m.bump(dx, dy)
+			g.mindflyerDrain(m)
+			return
+		}
+	}
+
+	step, ok := g.nextStep(pos{x: m.x, y: m.y}, m.target)
+	if !ok || !g.monsterCanEnter(step.x, step.y) {
+		m.hasTarget = false
+		return
+	}
+
+	g.moveMonsterTo(m, step)
+}
+
+// actMindflyerFlee moves the Mindflyer one step away from the player during
+// its post-drain retreat.
+func (g *Game) actMindflyerFlee(m *monster, playerPos pos) {
+	step, ok := g.stepAwayFrom(m, playerPos)
+	if !ok {
+		return
+	}
+	g.moveMonsterTo(m, step)
+}
+
+// mindflyerDrain steals one ability point from the player and sends the
+// Mindflyer fading to a distant cell before it avoids the player for
+// mindflyerFleeTurns turns.
+func (g *Game) mindflyerDrain(m *monster) {
+	g.drainPlayerAbility(1)
+	m.fleeUntil = g.turn + mindflyerFleeTurns
+	g.teleportMindflyer(m)
 }
 
 // actLurker performs one due action for the Lurker. It pursues the player like
@@ -487,6 +562,20 @@ func (g *Game) attackPlayerOnTurn(hitTurn int) {
 		g.splashBloodCross(g.player.X, g.player.Y)
 		g.killPlayer()
 	}
+}
+
+// drainPlayerAbility removes n ability points from the player, floored at
+// zero. It shows a floating "-n" indicator in the ability color and cannot
+// kill the player. It reports how many points were actually drained.
+func (g *Game) drainPlayerAbility(n int) int {
+	if g.player == nil || g.player.dead || n <= 0 || g.player.AP <= 0 {
+		return 0
+	}
+	drained := min(n, g.player.AP)
+	g.player.AP -= drained
+	g.playSound(soundCueAbilityDenied)
+	g.spawnFloater(g.player.X, g.player.Y, "-"+strconv.Itoa(drained), g.themeColors[themeAbility])
+	return drained
 }
 
 // killPlayer ends the run: the player's sprite settles on its tile, turns into
