@@ -22,10 +22,6 @@ func buildTerminals(m *config.Map, tiles *config.TileSet) ([]*terminal, error) {
 		return nil, nil
 	}
 
-	if err := config.ValidateTerminals(m); err != nil {
-		return nil, err
-	}
-
 	seen := make(map[pos]bool, len(m.Terminals))
 	terminals := make([]*terminal, 0, len(m.Terminals))
 	for i, cfg := range m.Terminals {

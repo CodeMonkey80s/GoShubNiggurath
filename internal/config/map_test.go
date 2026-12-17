@@ -408,7 +408,7 @@ func TestLoadMapTerminals(t *testing.T) {
 	data := `
 name = "test"
 
-grid = ["###"]
+grid = ["#####", "#####", "#####", "#####", "#####"]
 
 terminals = [
 	{ x = 1, y = 2, tx = 3, ty = 4, hp = 5 },
@@ -425,6 +425,21 @@ terminals = [
 	want := Terminal{X: 1, Y: 2, TX: 3, TY: 4, HP: 5}
 	if m.Terminals[0] != want {
 		t.Errorf("Terminals[0] = %+v, want %+v", m.Terminals[0], want)
+	}
+}
+
+func TestLoadMapTerminalsOutOfBounds(t *testing.T) {
+	data := `
+name = "test"
+
+grid = ["###", "#.#", "###"]
+
+terminals = [
+	{ x = 9, y = 1, tx = 1, ty = 1, hp = 1 },
+]
+`
+	if _, err := loadMapFile(t, data); err == nil {
+		t.Fatal("LoadMap succeeded with out-of-bounds terminal, want error")
 	}
 }
 

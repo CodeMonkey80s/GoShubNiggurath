@@ -161,12 +161,24 @@ func ValidateTerminals(m *Map) error {
 	if m == nil {
 		return nil
 	}
+	inBounds := func(x, y int) bool {
+		if x < 0 || y < 0 || y >= len(m.Grid) {
+			return false
+		}
+		return x < len([]rune(m.Grid[y]))
+	}
 	for i, terminal := range m.Terminals {
 		if terminal.HP <= 0 {
 			return fmt.Errorf("map %q: terminals[%d] hp %d must be positive", m.Name, i, terminal.HP)
 		}
 		if terminal.X < 0 || terminal.Y < 0 || terminal.TX < 0 || terminal.TY < 0 {
 			return fmt.Errorf("map %q: terminals[%d] coordinates must not be negative", m.Name, i)
+		}
+		if !inBounds(terminal.X, terminal.Y) {
+			return fmt.Errorf("map %q: terminals[%d] cell (%d, %d) is outside the map", m.Name, i, terminal.X, terminal.Y)
+		}
+		if !inBounds(terminal.TX, terminal.TY) {
+			return fmt.Errorf("map %q: terminals[%d] target (%d, %d) is outside the map", m.Name, i, terminal.TX, terminal.TY)
 		}
 	}
 	return nil
