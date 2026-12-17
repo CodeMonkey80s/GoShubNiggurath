@@ -112,7 +112,7 @@ func TestBloodDisabledSkipsSplashesAndBloodiedState(t *testing.T) {
 		}
 	}
 
-	g.attackPlayer()
+	g.attackPlayer(nil)
 	if player.HP != 0 {
 		t.Fatalf("player HP = %d, want 0", player.HP)
 	}
@@ -218,7 +218,7 @@ func TestPlayerDeathUsesConfiguredBloodSplashDirections(t *testing.T) {
 	}
 	g.bloodSplash = offsets
 
-	g.attackPlayer()
+	g.attackPlayer(nil)
 	if player.HP != 0 || g.scene != sceneDeath {
 		t.Fatalf("player HP = %d, scene = %v; want 0 and sceneDeath", player.HP, g.scene)
 	}
@@ -237,7 +237,7 @@ func TestPlayerDeathTurnsIntoCorpse(t *testing.T) {
 	player := &Player{X: 2, Y: 2, HP: 1, Glyph: '@'}
 	g := newBloodTestGame(t, player)
 
-	g.attackPlayer()
+	g.attackPlayer(nil)
 	if player.HP != 0 || g.scene != sceneDeath {
 		t.Fatalf("player HP = %d, scene = %v; want 0 and sceneDeath", player.HP, g.scene)
 	}
@@ -257,7 +257,7 @@ func TestPlayerHitBloodiesTileAndTurnsRedForThreeTurns(t *testing.T) {
 	g := newBloodTestGame(t, player)
 	g.turn = 1
 
-	g.attackPlayer()
+	g.attackPlayer(nil)
 	if player.HP != 4 {
 		t.Fatalf("HP = %d, want 4", player.HP)
 	}
@@ -283,7 +283,7 @@ func TestPlayerHitBloodiesTileAndTurnsRedForThreeTurns(t *testing.T) {
 
 	// A second hit resets the timer to three turns from that hit.
 	g.turn = 4
-	g.attackPlayer()
+	g.attackPlayer(nil)
 	for turn := 4; turn < 4+bloodiedTurns; turn++ {
 		g.turn = turn
 		if !g.isBloodied(player.bloodiedUntil) {

@@ -13,6 +13,8 @@ func testResolveThemeColor() func(string) (sdl.Color, bool) {
 			return colorWhite, true
 		case themeSecondary:
 			return colorOrange, true
+		case themeHealth:
+			return colorBrightBlood, true
 		default:
 			return sdl.Color{}, false
 		}

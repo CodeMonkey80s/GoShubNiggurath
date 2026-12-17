@@ -77,5 +77,3 @@ blood_dim = "#220000"
 # Cardinal directions around a splashed tile that also receive blood: any
 # combination of N, S, E, W. The splashed tile itself is always bloodied.
 blood_splash = ""
-
-#option_player_fov_enabled = true

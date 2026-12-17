@@ -66,7 +66,7 @@ func (g *Game) actHoundHunt(m *monster, playerPos pos) {
 	dx, dy := playerPos.x-m.x, playerPos.y-m.y
 	if abs(dx)+abs(dy) == 1 {
 		m.bump(dx, dy)
-		g.attackPlayer()
+		g.attackPlayer(m)
 		return
 	}
 	step, ok := g.nextStep(pos{x: m.x, y: m.y}, playerPos)

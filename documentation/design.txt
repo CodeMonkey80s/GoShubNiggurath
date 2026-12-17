@@ -95,7 +95,6 @@ Bleat and Teleport use the player's last movement direction (including blocked b
 smashes) as facing. Before any move they are denied. Facing resets when entering a new map.
 Neither HP nor AP currently has a hard cap.
 
-
 #& Game Loop
 #& ---------------------------------------------------------------------------------------------------------------------
 
@@ -177,8 +176,8 @@ tile background is dim red. Another monster dying on the same tile stacks into a
 tile background stays the same, corpse glyph turns bright blood red, consumes in 1 turn and refills all ability points.
 Blood visuals can be disabled with blood_enabled = false in config; corpses and piles still render in red.
 
-#* Maps
-#* ---------------------------------------------------------------------------------------------------------------------
+#& Maps
+#& ---------------------------------------------------------------------------------------------------------------------
 
 Current maps (all 48x27):
 map: 01-Quarters.toml       -- starting map; Zombie/Bloater/Hound pods, terminal-opened barrier
@@ -187,7 +186,11 @@ map: 03-Corridor.toml       -- corridors; Bloater/Mindflyer/Caustic/Lurker/Hound
 map: 04-Vivarium.toml       -- lots of lurkers, Ivies, zombies
 map: 05-Panopticon.toml     -- lots of bloaters; Shoggoths + Sloughs at the center; final exit -> win
 
-TODO: 06-Reactor.toml (not implemented; Shoggoth/Slough content currently lives on Panopticon)
+#& To Be Considered
+#& ---------------------------------------------------------------------------------------------------------------------
+
+- every game will produce "runs/[date].json" file with statistics about recent run
+- after every game "runs/all.json" file will be recalculated with global statistical data
 
 #& Resources:
 #& ---------------------------------------------------------------------------------------------------------------------

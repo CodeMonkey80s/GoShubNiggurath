@@ -46,5 +46,5 @@ func (g *Game) triggerAcid(x, y, hitTurn int) {
 	}
 	g.playSound(soundCueAcidBurn)
 	g.clearAcid(x, y)
-	g.attackPlayerOnTurn(hitTurn)
+	g.attackPlayerOnTurn(hitTurn, damageSourceAcid, nil)
 }

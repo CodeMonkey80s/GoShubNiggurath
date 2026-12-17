@@ -101,7 +101,7 @@ func TestSoundCueWiring(t *testing.T) {
 	t.Run("player takes damage", func(t *testing.T) {
 		audio := &recordingAudio{}
 		g := newAudioTestGame(t, audio)
-		g.attackPlayer()
+		g.attackPlayer(nil)
 		wantSingleCue(t, audio, soundCueHurt)
 	})
 

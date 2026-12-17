@@ -25,10 +25,13 @@ func TestVivariumIvyPlacements(t *testing.T) {
 	want := map[[2]int]string{
 		{14, 6}:  ivyBlueName,
 		{34, 6}:  ivyBlueName,
+		{13, 7}:  ivyBlueName,
 		{21, 16}: ivyBlueName,
 		{27, 16}: ivyBlueName,
 		{14, 19}: ivyBlueName,
 		{34, 19}: ivyBlueName,
+		{37, 20}: ivyBlueName,
+		{11, 21}: ivyBlueName,
 		{21, 6}:  ivyRedName,
 		{27, 6}:  ivyRedName,
 		{21, 11}: ivyRedName,

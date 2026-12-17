@@ -153,7 +153,7 @@ func (g *Game) actMonster(m *monster) {
 		dx, dy := g.player.X-m.x, g.player.Y-m.y
 		if abs(dx)+abs(dy) == 1 {
 			m.bump(dx, dy)
-			g.attackPlayer()
+			g.attackPlayer(m)
 			return
 		}
 	}
@@ -319,7 +319,7 @@ func (g *Game) actLurker(m *monster) {
 	dx, dy := g.player.X-m.x, g.player.Y-m.y
 	if abs(dx)+abs(dy) == 1 {
 		m.bump(dx, dy)
-		g.attackPlayer()
+		g.attackPlayer(m)
 		m.lastAttackDir = pos{x: -dx, y: -dy}
 		m.repositioning = true
 		m.repositionDir = pos{}
@@ -500,7 +500,7 @@ func (g *Game) causticFire(m *monster, playerPos pos) {
 		// (already incremented) turn rather than the upcoming one.
 		g.attackMonsterOnTurn(hitMonster, g.turn)
 	case hitPlayer:
-		g.attackPlayer()
+		g.attackPlayer(m)
 	default:
 		g.playSound(soundCueProjectileHitWall)
 	}
@@ -558,18 +558,40 @@ func lineCells(from, to pos) []pos {
 	return cells
 }
 
-// attackPlayer applies one enemy hit to the player on the current turn: 1 HP
-// damage, a floating red "1", a bright-red bloodied state for bloodiedTurns
-// and a permanent blood splatter on the player's tile. Reaching zero HP ends
-// the run via the death scene.
-func (g *Game) attackPlayer() {
-	g.attackPlayerOnTurn(g.turn)
+// Death cause values recorded in Game.deathCause.
+const (
+	deathCauseSuicide = "suicide"
+	deathCauseMonster = "monster"
+	deathCauseAcid    = "acid"
+	deathCauseHazard  = "hazard"
+)
+
+// damageSource identifies what damaged the player so a lethal hit records the
+// matching death cause.
+type damageSource int
+
+const (
+	damageSourceMonster damageSource = iota
+	damageSourceAcid
+	damageSourceHazard
+)
+
+// attackPlayer applies one monster hit to the player on the current turn:
+// 1 HP damage, a floating red "1", a bright-red bloodied state for
+// bloodiedTurns and a permanent blood splatter on the player's tile. Reaching
+// zero HP ends the run via the death scene with the attacking monster as the
+// death cause.
+func (g *Game) attackPlayer(attacker *monster) {
+	g.attackPlayerOnTurn(g.turn, damageSourceMonster, attacker)
 }
 
-// attackPlayerOnTurn applies an enemy hit attributed to hitTurn, so callers
-// that resolve damage before advanceTurn's increment can mark the upcoming
-// turn instead.
-func (g *Game) attackPlayerOnTurn(hitTurn int) {
+// attackPlayerOnTurn applies a hit from source attributed to hitTurn, so
+// callers that resolve damage before advanceTurn's increment can mark the
+// upcoming turn instead.
+func (g *Game) attackPlayerOnTurn(hitTurn int, source damageSource, attacker *monster) {
+	if g.player == nil || g.player.dead {
+		return
+	}
 	g.player.HP--
 	g.playSound(soundCueHurt)
 	if !g.bloodDisabled {
@@ -578,8 +600,31 @@ func (g *Game) attackPlayerOnTurn(hitTurn int) {
 	g.splashBlood(g.player.X, g.player.Y)
 	g.spawnFloater(g.player.X, g.player.Y, "1", g.bloodBrightColor())
 	if g.player.HP <= 0 {
+		g.recordDeathCause(source, attacker)
 		g.splashBloodCross(g.player.X, g.player.Y)
 		g.killPlayer()
+	}
+}
+
+// recordDeathCause stores the cause and, for monster kills, the monster's
+// configured name.
+func (g *Game) recordDeathCause(source damageSource, attacker *monster) {
+	if g.deathCause != "" {
+		return
+	}
+	switch source {
+	case damageSourceMonster:
+		g.deathCause = deathCauseMonster
+		g.deathMonster = ""
+		if attacker != nil {
+			g.deathMonster = attacker.def.Name
+		}
+	case damageSourceAcid:
+		g.deathCause = deathCauseAcid
+		g.deathMonster = ""
+	case damageSourceHazard:
+		g.deathCause = deathCauseHazard
+		g.deathMonster = ""
 	}
 }
 
@@ -602,6 +647,10 @@ func (g *Game) drainPlayerAbility(n int) int {
 // splashing on death is handled by the caller so quitting via ESC leaves no
 // splatter.
 func (g *Game) killPlayer() {
+	if g.deathCause == "" {
+		g.deathCause = deathCauseSuicide
+		g.deathMonster = ""
+	}
 	g.cancelTravelFade()
 	if g.player != nil && !g.player.dead {
 		g.playSound(soundCuePlayerDeath)

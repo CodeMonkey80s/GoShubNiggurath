@@ -64,6 +64,8 @@ type Game struct {
 	titleExiting        bool
 	titleFadeOutElapsed time.Duration
 	deathElapsed        time.Duration
+	deathCause          string
+	deathMonster        string
 	winElapsed          time.Duration
 
 	// travelTarget is the destination queued while the screen fades out at a

@@ -123,7 +123,7 @@ func (g *Game) ivyFire(m *monster, playerPos pos) {
 		if blue {
 			g.stunPlayer(ivyBluePlayerStunTurns)
 		} else {
-			g.attackPlayer()
+			g.attackPlayer(m)
 		}
 	default:
 		g.playSound(soundCueProjectileHitWall)

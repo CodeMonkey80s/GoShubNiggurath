@@ -351,8 +351,9 @@ func (o typingOverlay) cursorVisible(elapsed time.Duration, text string) bool {
 
 // drawTypingScreen renders one of the animated end screens: a stepped tint
 // fade, then text typed out one character at a time with a blinking cursor
-// over the map beneath it.
-func (g *Game) drawTypingScreen(tint sdl.Color, elapsed time.Duration, text string, overlay typingOverlay) error {
+// over the map beneath it. When accentStart is non-negative, characters from
+// that rune offset onward use the death/health accent color.
+func (g *Game) drawTypingScreen(tint sdl.Color, elapsed time.Duration, text string, accentStart int, overlay typingOverlay) error {
 	tint.A = overlay.tintAlpha(elapsed, tint.A)
 	if err := g.drawSceneTint(tint); err != nil {
 		return err
@@ -361,23 +362,64 @@ func (g *Game) drawTypingScreen(tint sdl.Color, elapsed time.Duration, text stri
 		return nil
 	}
 
-	runes := []rune(text)
 	typed := overlay.typedCount(elapsed, text)
-	display := "{theme_primary}" + string(runes[:typed])
-	if overlay.cursorVisible(elapsed, text) {
+	display := typingRichText(text, typed, accentStart, overlay.cursorVisible(elapsed, text))
+	return g.drawRichTextFixedWidth(display, len([]rune(text))+1)
+}
+
+// typingRichText builds the rich-text string for a typed line, coloring the
+// accent suffix with the bright red health theme and the cursor with the
+// secondary theme.
+func typingRichText(text string, typed, accentStart int, cursorVisible bool) string {
+	runes := []rune(text)
+	typed = max(0, min(typed, len(runes)))
+	body := string(runes[:typed])
+	if accentStart >= 0 && typed > accentStart {
+		accentStart = min(accentStart, len(runes))
+		body = string(runes[:accentStart]) + "{theme_health}" + string(runes[accentStart:typed])
+	}
+	display := "{theme_primary}" + body
+	if cursorVisible {
 		display += "{theme_secondary}_"
 	}
-	return g.drawRichTextFixedWidth(display, len(runes)+1)
+	return display
+}
+
+// deathMessage returns the death screen text and the rune offset where the
+// cause of death starts, or a negative offset when no cause is recorded.
+func (g *Game) deathMessage() (string, int) {
+	label := g.deathCauseLabel()
+	if label == "" {
+		return deathText, -1
+	}
+	prefix := deathText + " by "
+	return prefix + label, len([]rune(prefix))
+}
+
+// deathCauseLabel returns the display name for the recorded death cause.
+func (g *Game) deathCauseLabel() string {
+	switch g.deathCause {
+	case deathCauseMonster:
+		if g.deathMonster != "" {
+			return g.deathMonster
+		}
+		return deathCauseMonster
+	case deathCauseSuicide, deathCauseAcid, deathCauseHazard:
+		return g.deathCause
+	default:
+		return ""
+	}
 }
 
 // drawDeathScreen renders the animated death overlay over the map beneath it.
 func (g *Game) drawDeathScreen() error {
-	return g.drawTypingScreen(g.deathTint, g.deathElapsed, deathText, deathOverlay)
+	text, accentStart := g.deathMessage()
+	return g.drawTypingScreen(g.deathTint, g.deathElapsed, text, accentStart, deathOverlay)
 }
 
 // drawWinScreen renders the animated win overlay over the final map.
 func (g *Game) drawWinScreen() error {
-	return g.drawTypingScreen(g.winTint, g.winElapsed, winText, winOverlay)
+	return g.drawTypingScreen(g.winTint, g.winElapsed, winText, -1, winOverlay)
 }
 
 // drawSceneTint fills the whole logical surface with tint.
