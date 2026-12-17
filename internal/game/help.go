@@ -23,6 +23,7 @@ type keybindingLine struct {
 var coreHelpKeybindings = []keybindingLine{
 	{key: "?", description: "show keybindings"},
 	{key: "@", description: "explain HUD"},
+	{key: "#", description: "toggle sound effects"},
 	{key: "x", description: "examine surroundings"},
 	{key: "hjkl", description: "move or attack"},
 	{key: "esc", description: "die"},

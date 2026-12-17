@@ -101,7 +101,7 @@ func TestHelpKeybindingsIncludeControlsAndAbilities(t *testing.T) {
 		}
 	}
 
-	for _, key := range []string{"?", "hjkl", "esc", "space", "b"} {
+	for _, key := range []string{"?", "@", "#", "hjkl", "esc", "space", "b"} {
 		if _, ok := got[key]; !ok {
 			t.Errorf("help is missing %q binding", key)
 		}
@@ -140,4 +140,65 @@ func TestHelpKeybindingsHideDisabledAbilities(t *testing.T) {
 		}
 	}
 	t.Fatal("help is missing enabled stomp key")
+}
+
+func TestSoundToggleKey(t *testing.T) {
+	tests := []struct {
+		name string
+		sym  sdl.Keycode
+		mod  sdl.Keymod
+	}{
+		{name: "shift+3", sym: sdl.K_3, mod: sdl.KMOD_SHIFT},
+		{name: "hash key", sym: sdl.K_HASH, mod: 0},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			audio := &recordingAudio{}
+			g := &Game{
+				scene: scenePlaying,
+				player: &Player{
+					X: 2, Y: 1, AP: 1, MaxAP: 3,
+					speed: moveDuration, bumpSpeed: bumpDuration,
+					energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+				},
+				audio: audio,
+			}
+
+			if g.handleKeyMod(tc.sym, tc.mod) {
+				t.Fatal("sound toggle reported quit")
+			}
+			if !g.soundMuted || !audio.muted {
+				t.Fatalf("sound not muted: game=%v audio=%v", g.soundMuted, audio.muted)
+			}
+			if g.turn != 0 || g.player.AP != 1 {
+				t.Fatalf("sound toggle advanced game: turn=%d AP=%d, want 0, 1", g.turn, g.player.AP)
+			}
+
+			g.playSound(soundCueWait)
+			g.playMusic(musicCueWin)
+			if len(audio.cues) != 0 || len(audio.musicCues) != 0 {
+				t.Fatalf("muted audio played cues=%v music=%v", audio.cues, audio.musicCues)
+			}
+
+			if g.handleKeyMod(tc.sym, tc.mod) {
+				t.Fatal("second sound toggle reported quit")
+			}
+			if g.soundMuted || audio.muted {
+				t.Fatalf("sound still muted: game=%v audio=%v", g.soundMuted, audio.muted)
+			}
+		})
+	}
+}
+
+func TestSoundToggleWorksOutsidePlay(t *testing.T) {
+	for _, sc := range []scene{sceneTitle, sceneHelp, sceneHUDHelp, sceneExamine} {
+		audio := &recordingAudio{}
+		g := &Game{scene: sc, audio: audio}
+		if g.handleKey(sdl.K_HASH) {
+			t.Fatalf("hash on scene %v reported quit", sc)
+		}
+		if g.scene != sc || !g.soundMuted || !audio.muted {
+			t.Fatalf("hash on scene %v: scene=%v muted=%v audio=%v", sc, g.scene, g.soundMuted, audio.muted)
+		}
+	}
 }

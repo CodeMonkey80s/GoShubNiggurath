@@ -132,6 +132,7 @@ type soundPlayer interface {
 	play(cue soundCue) error
 	playMusic(cue musicCue) error
 	stopMusic()
+	setMuted(muted bool) error
 	close()
 }
 
@@ -144,6 +145,8 @@ type mixAudio struct {
 
 	currentMusic musicCue
 	musicPlaying bool
+	musicWanted  bool
+	muted        bool
 }
 
 // newMixAudio initializes SDL_mixer and loads every sound variant and music
@@ -201,7 +204,7 @@ func newMixAudio(logger *slog.Logger, dir string) (*mixAudio, error) {
 // play chooses a random variant for cue and starts it on the first free mixer
 // channel.
 func (a *mixAudio) play(cue soundCue) error {
-	if a == nil || cue < 0 || cue >= soundCueCount {
+	if a == nil || a.muted || cue < 0 || cue >= soundCueCount {
 		return nil
 	}
 	choices := a.chunks[cue]
@@ -219,15 +222,22 @@ func (a *mixAudio) play(cue soundCue) error {
 }
 
 // playMusic starts the requested looping track, leaving it playing if it is
-// already the active track.
+// already the active track. While muted the track is remembered so it can
+// start on unmute.
 func (a *mixAudio) playMusic(cue musicCue) error {
 	if a == nil || cue < 0 || cue >= musicCueCount {
 		return nil
 	}
-	if a.musicPlaying && a.currentMusic == cue {
+	if a.musicWanted && a.currentMusic == cue && (a.muted || a.musicPlaying) {
 		return nil
 	}
-	a.stopMusic()
+	a.currentMusic = cue
+	a.musicWanted = true
+	if a.muted {
+		return nil
+	}
+	mix.HaltMusic()
+	a.musicPlaying = false
 	music := a.music[cue]
 	if music == nil {
 		return nil
@@ -235,18 +245,38 @@ func (a *mixAudio) playMusic(cue musicCue) error {
 	if err := music.Play(-1); err != nil {
 		return fmt.Errorf("playing music cue %d: %w", cue, err)
 	}
-	a.currentMusic = cue
 	a.musicPlaying = true
 	return nil
 }
 
-// stopMusic halts the currently playing music track.
+// stopMusic halts the currently playing music track and clears the track that
+// would resume after unmuting.
 func (a *mixAudio) stopMusic() {
 	if a == nil {
 		return
 	}
 	mix.HaltMusic()
 	a.musicPlaying = false
+	a.musicWanted = false
+}
+
+// setMuted enables or disables audio output. Muting halts active sound effects
+// and music; unmuting resumes the track that was active before muting.
+func (a *mixAudio) setMuted(muted bool) error {
+	if a == nil || a.muted == muted {
+		return nil
+	}
+	a.muted = muted
+	if muted {
+		mix.HaltChannel(-1)
+		mix.HaltMusic()
+		a.musicPlaying = false
+		return nil
+	}
+	if a.musicWanted {
+		return a.playMusic(a.currentMusic)
+	}
+	return nil
 }
 
 // close frees loaded chunks and music and shuts down SDL_mixer.
@@ -299,4 +329,19 @@ func (g *Game) stopMusic() {
 		return
 	}
 	g.audio.stopMusic()
+}
+
+// toggleSound flips muted state and applies it to the audio player. It does
+// not advance the game turn.
+func (g *Game) toggleSound() {
+	if g == nil {
+		return
+	}
+	g.soundMuted = !g.soundMuted
+	if g.audio == nil {
+		return
+	}
+	if err := g.audio.setMuted(g.soundMuted); err != nil {
+		g.loggerOrDefault().Debug("toggling sound", "muted", g.soundMuted, "error", err)
+	}
 }

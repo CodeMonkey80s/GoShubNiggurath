@@ -128,6 +128,12 @@ func (g *Game) handleKey(sym sdl.Keycode) bool {
 // handleKeyMod routes a key press with its modifier state based on the active
 // scene and reports whether the game should quit.
 func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
+	// Sound can be toggled from any scene except the end screens, where any
+	// key quits the game.
+	if g.scene != sceneDeath && g.scene != sceneWin && isSoundToggleKey(sym, mod) {
+		g.toggleSound()
+		return false
+	}
 	switch g.scene {
 	case sceneTitle:
 		switch sym {
@@ -205,6 +211,13 @@ func isHelpKey(sym sdl.Keycode, mod sdl.Keymod) bool {
 // layouts that have one.
 func isHUDHelpKey(sym sdl.Keycode, mod sdl.Keymod) bool {
 	return sym == sdl.K_AT || (sym == sdl.K_2 && mod&sdl.KMOD_SHIFT != 0)
+}
+
+// isSoundToggleKey reports whether a key press is the sound toggle shortcut:
+// '#' as produced by Shift+3 on a US layout, or the dedicated '#' key on
+// layouts that have one.
+func isSoundToggleKey(sym sdl.Keycode, mod sdl.Keymod) bool {
+	return sym == sdl.K_HASH || (sym == sdl.K_3 && mod&sdl.KMOD_SHIFT != 0)
 }
 
 // isPlayerActionKey reports whether a key would normally consume a player

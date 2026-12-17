@@ -37,6 +37,7 @@ type Game struct {
 	terminals   []*terminal
 	player      *Player
 	audio       soundPlayer
+	soundMuted  bool
 
 	// World state.
 	turn        int

@@ -12,20 +12,32 @@ type recordingAudio struct {
 	cues      []soundCue
 	musicCues []musicCue
 	stopped   bool
+	muted     bool
 }
 
 func (r *recordingAudio) play(cue soundCue) error {
+	if r.muted {
+		return nil
+	}
 	r.cues = append(r.cues, cue)
 	return nil
 }
 
 func (r *recordingAudio) playMusic(cue musicCue) error {
+	if r.muted {
+		return nil
+	}
 	r.musicCues = append(r.musicCues, cue)
 	return nil
 }
 
 func (r *recordingAudio) stopMusic() {
 	r.stopped = true
+}
+
+func (r *recordingAudio) setMuted(muted bool) error {
+	r.muted = muted
+	return nil
 }
 
 func (r *recordingAudio) close() {}
@@ -146,5 +158,18 @@ func wantSingleCue(t *testing.T, audio *recordingAudio, want soundCue) {
 	t.Helper()
 	if len(audio.cues) != 1 || audio.cues[0] != want {
 		t.Fatalf("played cues = %v, want [%d]", audio.cues, want)
+	}
+}
+
+func TestMixAudioMutedPlaySuppressed(t *testing.T) {
+	a := &mixAudio{muted: true}
+	if err := a.play(soundCuePlayerMove); err != nil {
+		t.Fatalf("play while muted: %v", err)
+	}
+	if err := a.playMusic(musicCueTitle); err != nil {
+		t.Fatalf("playMusic while muted: %v", err)
+	}
+	if !a.musicWanted || a.currentMusic != musicCueTitle {
+		t.Fatalf("music state = wanted %v cue %d, want true and %d", a.musicWanted, a.currentMusic, musicCueTitle)
 	}
 }

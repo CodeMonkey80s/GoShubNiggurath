@@ -57,6 +57,7 @@ hjkl/arrows     - movement (or attack in that direction)
 space           - consume corpse or wait (also uses a forward exit)
 ?               - show keybindings
 @               - explain HUD
+#               - toggle sound effects
 x               - examine surroundings (prints information about surround tiles/monsters)
 esc             - die
 m s t b f r     - activate abilities
@@ -80,7 +81,7 @@ Key   #   Cost   Ability
 m     0   3*     mutate      - raise max HP or max AP (alternates, max HP first)
 s     1   1      stomp       - stun all 8 adjacent enemies for 6 turns and smash adjacent pods
 t     2   1      teleport    - blink up to 4 tiles in facing direction; kill monster landed on;
-                                stun 8 neighbours of landing tile for 2 turns
+                                stun 8 neighbors of landing tile for 2 turns
 b     3   1      bleat       - confuse enemies along a line in facing direction for 5 turns
                                 (stacks); clears acid on the beam
 f     4   2      frenzy      - damage all 8 surrounding enemies; execute stunned/confused ones
