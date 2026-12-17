@@ -170,6 +170,7 @@ func logConfig(logger *slog.Logger, cfg *config.Config, settings gameSettings) {
 			"bitmap_font_path", cfg.AssetBitmapFontPath,
 			"tiles_path", cfg.AssetTilesPath,
 			"monsters_path", cfg.AssetMonstersPath,
+			"sounds_path", soundAssetDir(cfg),
 		),
 		slog.Group("theme",
 			"primary", cfg.ThemePrimary,
@@ -251,7 +252,7 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		return nil, err
 	}
 	if cfg != nil && cfg.Sounds {
-		audio, err := newMixAudio(logger, soundAssetDir)
+		audio, err := newMixAudio(logger, soundAssetDir(cfg))
 		if err != nil {
 			g.Close()
 			return nil, fmt.Errorf("initializing sounds: %w", err)

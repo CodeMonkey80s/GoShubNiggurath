@@ -9,11 +9,23 @@ import (
 
 	"github.com/veandco/go-sdl2/mix"
 	"github.com/veandco/go-sdl2/sdl"
+
+	"lab47v1/internal/config"
 )
 
-// soundAssetDir is the directory holding the generated WAV sound effects and
-// ambient music loops.
-const soundAssetDir = "world/assets/sounds"
+// defaultSoundAssetDir is the fallback directory holding the generated WAV
+// sound effects and ambient music loops when the config does not set
+// asset_sounds_path.
+const defaultSoundAssetDir = "world/assets/sounds"
+
+// soundAssetDir returns the configured sound asset directory, falling back to
+// defaultSoundAssetDir when it is unset.
+func soundAssetDir(cfg *config.Config) string {
+	if cfg != nil && cfg.AssetSoundsPath != "" {
+		return cfg.AssetSoundsPath
+	}
+	return defaultSoundAssetDir
+}
 
 // soundCue identifies one logical sound effect with one or more variants.
 type soundCue int

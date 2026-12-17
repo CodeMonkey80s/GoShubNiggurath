@@ -57,8 +57,21 @@ func newAudioTestGame(t *testing.T, audio soundPlayer) *Game {
 	}
 }
 
+func TestSoundAssetDirUsesConfigPath(t *testing.T) {
+	if got := soundAssetDir(nil); got != defaultSoundAssetDir {
+		t.Fatalf("soundAssetDir(nil) = %q, want %q", got, defaultSoundAssetDir)
+	}
+	if got := soundAssetDir(&config.Config{}); got != defaultSoundAssetDir {
+		t.Fatalf("soundAssetDir(empty) = %q, want %q", got, defaultSoundAssetDir)
+	}
+	cfg := &config.Config{AssetSoundsPath: "/custom/sounds"}
+	if got := soundAssetDir(cfg); got != "/custom/sounds" {
+		t.Fatalf("soundAssetDir(configured) = %q, want /custom/sounds", got)
+	}
+}
+
 func TestSoundAssetsPresent(t *testing.T) {
-	dir := filepath.Join("..", "..", soundAssetDir)
+	dir := filepath.Join("..", "..", defaultSoundAssetDir)
 	check := func(name string) {
 		t.Helper()
 		data, err := os.ReadFile(filepath.Join(dir, name))
