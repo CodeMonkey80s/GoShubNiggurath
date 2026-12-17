@@ -84,6 +84,58 @@ func TestHoundEatsCorpseAndFlees(t *testing.T) {
 	}
 }
 
+func TestHoundDoesNotEnterCorpseTileOccupiedByMonster(t *testing.T) {
+	grid := []string{
+		"#######",
+		"#.....#",
+		"#######",
+	}
+	player := &Player{X: 1, Y: 1, HP: 3}
+	g := newAITestGame(t, grid, player)
+	g.scene = scenePlaying
+	g.corpses = map[pos]int{{x: 5, y: 1}: 1}
+	zombie := g.spawnMonster(config.Monster{Glyph: "Z", Name: zombieName, HP: 2, Speed: 0}, 5, 1)
+	m := g.spawnMonster(houndDef(), 4, 1)
+
+	g.actMonster(m)
+	if m.x != 4 || m.y != 1 {
+		t.Fatalf("Hound moved to (%d,%d), want (4,1) while the corpse tile is occupied", m.x, m.y)
+	}
+	if g.monsterAt(5, 1) != zombie {
+		t.Fatal("Hound overwrote the Zombie's occupancy on the corpse tile")
+	}
+	if g.monsterAt(4, 1) != m {
+		t.Fatal("Hound occupancy not recorded at its own tile")
+	}
+	if g.corpseCount(5, 1) != 1 {
+		t.Fatal("Hound ate the corpse while blocked from entering its tile")
+	}
+}
+
+func TestHoundDoesNotEnterCorpseTileOccupiedByPlayer(t *testing.T) {
+	grid := []string{
+		"#######",
+		"#.....#",
+		"#######",
+	}
+	player := &Player{X: 5, Y: 1, HP: 3}
+	g := newAITestGame(t, grid, player)
+	g.scene = scenePlaying
+	g.corpses = map[pos]int{{x: 5, y: 1}: 1}
+	m := g.spawnMonster(houndDef(), 4, 1)
+
+	g.actMonster(m)
+	if m.x != 4 || m.y != 1 {
+		t.Fatalf("Hound moved to (%d,%d), want (4,1) while the player occupies the corpse tile", m.x, m.y)
+	}
+	if g.corpseCount(5, 1) != 1 {
+		t.Fatal("Hound ate the corpse while blocked by the player")
+	}
+	if player.HP != 3 {
+		t.Fatalf("player HP = %d, want 3", player.HP)
+	}
+}
+
 func TestHoundFleesFromPlayerAfterEating(t *testing.T) {
 	grid := []string{
 		"#######",

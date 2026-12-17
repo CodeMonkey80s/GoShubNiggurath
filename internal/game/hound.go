@@ -47,6 +47,9 @@ func (g *Game) actHoundSeek(m *monster, target pos) {
 		return
 	}
 	if abs(dx)+abs(dy) == 1 {
+		if !g.monsterCanEnter(target.x, target.y) {
+			return
+		}
 		g.moveMonsterTo(m, target)
 		g.houndEat(m, target)
 		return
