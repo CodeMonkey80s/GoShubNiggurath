@@ -211,7 +211,7 @@ func (g *Game) loadNextMap(target string) (*config.Map, error) {
 	if err != nil {
 		return nil, fmt.Errorf("loading next map %q: %w", path, err)
 	}
-	if err := validateMap(nextMap); err != nil {
+	if err := validateMap(nextMap, g.tiles, g.monsterDefs); err != nil {
 		return nil, fmt.Errorf("validating next map %q: %w", path, err)
 	}
 	return nextMap, nil

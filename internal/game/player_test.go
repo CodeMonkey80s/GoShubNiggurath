@@ -27,6 +27,14 @@ is_transparent = true
 [tile."D"]
 is_walkable = false
 is_transparent = true
+
+[tile."<"]
+is_walkable = true
+is_transparent = true
+
+[tile.">"]
+is_walkable = true
+is_transparent = true
 `
 	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
 		t.Fatalf("writing test tiles: %v", err)

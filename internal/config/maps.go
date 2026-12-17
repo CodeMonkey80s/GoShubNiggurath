@@ -25,7 +25,7 @@ const (
 // "-" / "win"), at least one map must be a starting point ("-"), at least one
 // map must have a "win" elevator, and a forward route must exist from a
 // starting point to a win map.
-func ValidateMaps(mapPath string) error {
+func ValidateMaps(mapPath string, validators ...func(*Map) error) error {
 	if mapPath == "" {
 		return fmt.Errorf("validating maps: empty map path")
 	}
@@ -52,6 +52,11 @@ func ValidateMaps(mapPath string) error {
 		m, err := LoadMap(path)
 		if err != nil {
 			return "", err
+		}
+		for _, validate := range validators {
+			if err := validate(m); err != nil {
+				return "", err
+			}
 		}
 		nodes[key] = m
 		order = append(order, key)
@@ -92,6 +97,13 @@ func ValidateMaps(mapPath string) error {
 			dest := m.Elevators[glyph]
 			if dest == "" {
 				return fmt.Errorf("map %q: elevator %q has empty destination", m.Name, glyph)
+			}
+			runes := []rune(glyph)
+			if len(runes) != 1 {
+				return fmt.Errorf("map %q: elevator glyph %q must be a single rune", m.Name, glyph)
+			}
+			if !mapGridContains(m.Grid, runes[0]) {
+				return fmt.Errorf("map %q: elevator glyph %q does not appear in grid", m.Name, glyph)
 			}
 			switch dest {
 			case StartDestination:
@@ -152,6 +164,18 @@ func ValidateMaps(mapPath string) error {
 	}
 
 	return fmt.Errorf("map graph has no forward route from a starting point (%q) to a win map (%q)", StartDestination, WinDestination)
+}
+
+// mapGridContains reports whether any row of grid contains r.
+func mapGridContains(grid []string, r rune) bool {
+	for _, row := range grid {
+		for _, cell := range row {
+			if cell == r {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func canonicalMapPath(path string) (string, error) {

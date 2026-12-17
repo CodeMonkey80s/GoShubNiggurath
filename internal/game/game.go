@@ -95,10 +95,6 @@ func Run(configPath string) error {
 		return err
 	}
 
-	if err := config.ValidateMaps(cfg.MapPath); err != nil {
-		return err
-	}
-
 	tiles, err := config.LoadTiles(cfg.AssetTilesPath)
 	if err != nil {
 		return err
@@ -109,12 +105,18 @@ func Run(configPath string) error {
 		return err
 	}
 
+	if err := config.ValidateMaps(cfg.MapPath, func(m *config.Map) error {
+		return validateMap(m, tiles, monsterDefs)
+	}); err != nil {
+		return err
+	}
+
 	gameMap, err := config.LoadMap(cfg.MapPath)
 	if err != nil {
 		return err
 	}
 
-	if err := validateMap(gameMap); err != nil {
+	if err := validateMap(gameMap, tiles, monsterDefs); err != nil {
 		return err
 	}
 
@@ -283,17 +285,103 @@ func newMapRuntime(gameMap *config.Map, tiles *config.TileSet, monsterDefs *conf
 	return podSystem, terminals, nil
 }
 
-// validateMap enforces that the map is exactly viewportCols x viewportRows.
-func validateMap(m *config.Map) error {
+// validateMap enforces map dimensions, known glyphs, spawn/elevator placement
+// and a walkable route from spawn to the forward exit.
+func validateMap(m *config.Map, tiles *config.TileSet, monsterDefs *config.MonsterSet) error {
 	if len(m.Grid) != viewportRows {
 		return fmt.Errorf("invalid map %q: has %d rows, want %d", m.Name, len(m.Grid), viewportRows)
 	}
-	for i, line := range m.Grid {
-		if cols := len([]rune(line)); cols != viewportCols {
-			return fmt.Errorf("invalid map %q: row %d has %d columns, want %d", m.Name, i, cols, viewportCols)
+
+	monsterGlyph := func(r rune) bool {
+		if monsterDefs == nil {
+			return false
+		}
+		_, ok := monsterDefs.ByGlyph(string(r))
+		return ok
+	}
+	for y, line := range m.Grid {
+		runes := []rune(line)
+		if len(runes) != viewportCols {
+			return fmt.Errorf("invalid map %q: row %d has %d columns, want %d", m.Name, y, len(runes), viewportCols)
+		}
+		for x, r := range runes {
+			_, tileOK := tiles.LookupRune(r)
+			if !tileOK && !monsterGlyph(r) {
+				return fmt.Errorf("invalid map %q: unknown glyph %q at (%d, %d)", m.Name, r, x, y)
+			}
+		}
+	}
+
+	for glyph := range m.Elevators {
+		runes := []rune(glyph)
+		if len(runes) != 1 {
+			return fmt.Errorf("invalid map %q: elevator glyph %q must be a single rune", m.Name, glyph)
+		}
+		if !gridContainsRune(m.Grid, runes[0]) {
+			return fmt.Errorf("invalid map %q: elevator glyph %q does not appear in grid", m.Name, glyph)
+		}
+	}
+
+	spawnX, spawnY, err := findSpawn(m)
+	if err != nil {
+		return err
+	}
+
+	if target, ok := m.Elevators[string(exitGlyph)]; ok && target != "" {
+		walkable := func(x, y int) bool {
+			key, inBounds := m.RuneAt(x, y)
+			if !inBounds {
+				return false
+			}
+			if tile, ok := tiles.LookupRune(key); ok {
+				return tile.IsWalkable
+			}
+			return monsterGlyph(key)
+		}
+		if !reachableFromCell(m, spawnX, spawnY, exitGlyph, walkable) {
+			return fmt.Errorf("invalid map %q: forward exit %q is not reachable from spawn", m.Name, exitGlyph)
 		}
 	}
 	return nil
+}
+
+// gridContainsRune reports whether any row of grid contains r.
+func gridContainsRune(grid []string, r rune) bool {
+	for _, row := range grid {
+		for _, cell := range row {
+			if cell == r {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// reachableFromCell reports whether a four-directional walkable path connects
+// (startX, startY) to any cell holding target.
+func reachableFromCell(m *config.Map, startX, startY int, target rune, walkable func(x, y int) bool) bool {
+	start := pos{x: startX, y: startY}
+	visited := map[pos]bool{start: true}
+	queue := []pos{start}
+	for head := 0; head < len(queue); head++ {
+		cur := queue[head]
+		for _, d := range cardinalSteps {
+			next := pos{x: cur.x + d.x, y: cur.y + d.y}
+			if visited[next] {
+				continue
+			}
+			key, inBounds := m.RuneAt(next.x, next.y)
+			if !inBounds || !walkable(next.x, next.y) {
+				continue
+			}
+			if key == target {
+				return true
+			}
+			visited[next] = true
+			queue = append(queue, next)
+		}
+	}
+	return false
 }
 
 // Close releases the audio and SDL display resources. It is safe to call

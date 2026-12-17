@@ -10,7 +10,7 @@ import (
 func writeMapFile(t *testing.T, dir, name, elevators string) string {
 	t.Helper()
 
-	data := "name = \"" + name + "\"\n\ngrid = [\"###\"]\n"
+	data := "name = \"" + name + "\"\n\ngrid = [\".<.>.\"]\n"
 	if elevators != "" {
 		data += "\n[elevators]\n" + elevators
 	}
@@ -38,6 +38,18 @@ func TestValidateMapsDirectStartToWin(t *testing.T) {
 	start := writeMapFile(t, dir, "start", "\"<\" = \"-\"\n\">\" = \"win\"\n")
 	if err := ValidateMaps(start); err != nil {
 		t.Fatalf("ValidateMaps: %v", err)
+	}
+}
+
+func TestValidateMapsElevatorGlyphMissingFromGrid(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "start.toml")
+	data := "name = \"start\"\n\ngrid = [\"###\"]\n\n[elevators]\n\"<\" = \"-\"\n\">\" = \"win\"\n"
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatalf("writing test map: %v", err)
+	}
+	if err := ValidateMaps(path); err == nil || !strings.Contains(err.Error(), "does not appear in grid") {
+		t.Fatalf("ValidateMaps error = %v, want missing elevator glyph error", err)
 	}
 }
 
