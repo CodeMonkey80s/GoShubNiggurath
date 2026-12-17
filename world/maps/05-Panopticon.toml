@@ -40,15 +40,18 @@ terminals = [
 ">" = "win"
 
 [[pods]]
-count = 8
+count = 10
 monsters = [
-	{ name = "Bloater", weight = 50 },
-	{ name = "Lurker", weight = 20 },
-	{ name = "Hound", weight = 30 },
+	{ name = "Bloater", weight = 40 },
+	{ name = "Lurker", weight = 15 },
+	{ name = "Hound", weight = 15 },
+	{ name = "Caustic", weight = 15 },
+	{ name = "Mindflyer", weight = 15 },
 ]
-total = 3
+total = 2
 
 [pods.trigger]
-chance = 0.55
+chance = 0.5
 line_of_sight = false
 range = 12
+max_alive = 5
