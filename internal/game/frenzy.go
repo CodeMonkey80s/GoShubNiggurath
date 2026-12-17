@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	// frenzyExtendDuration is how long the four tentacle arms take to reach
-	// the adjacent tiles.
+	// frenzyExtendDuration is how long the eight tentacle arms take to reach
+	// the surrounding tiles.
 	frenzyExtendDuration = 100 * time.Millisecond
 	// frenzyFadeDuration is how long the fully extended burst takes to fade.
 	frenzyFadeDuration = 120 * time.Millisecond

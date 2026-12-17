@@ -96,7 +96,7 @@ func TestFrenzyExecutesStunnedAndConfusedMonsters(t *testing.T) {
 	}
 }
 
-func TestFrenzyKillsAllCardinalNeighboursSafely(t *testing.T) {
+func TestFrenzyKillsAllNeighboursSafely(t *testing.T) {
 	grid := []string{
 		"#####",
 		"#...#",
@@ -106,17 +106,19 @@ func TestFrenzyKillsAllCardinalNeighboursSafely(t *testing.T) {
 	}
 	g, _ := newFrenzyTestGame(t, grid)
 	def := config.Monster{Glyph: "B", HP: 1, Speed: 0}
-	g.spawnMonster(def, 2, 1)
-	g.spawnMonster(def, 2, 3)
-	g.spawnMonster(def, 1, 2)
-	g.spawnMonster(def, 3, 2)
+	var cells []pos
+	for _, d := range surroundSteps {
+		cell := pos{x: 2 + d.x, y: 2 + d.y}
+		cells = append(cells, cell)
+		g.spawnMonster(def, cell.x, cell.y)
+	}
 
 	g.frenzyPlayer()
 
 	if len(g.monsters) != 0 {
 		t.Fatalf("monsters = %d after lethal frenzy, want 0", len(g.monsters))
 	}
-	for _, cell := range []pos{{x: 2, y: 1}, {x: 2, y: 3}, {x: 1, y: 2}, {x: 3, y: 2}} {
+	for _, cell := range cells {
 		if !g.hasCorpse(cell.x, cell.y) {
 			t.Errorf("missing corpse at (%d, %d)", cell.x, cell.y)
 		}

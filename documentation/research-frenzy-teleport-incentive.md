@@ -170,7 +170,7 @@ on mechanics that already exist:
   clearly different, complementary roles (offense and mobility), so the player
   has a reason to reach for all four.
 
-## Accepted design (agreed, pending implementation)
+## Accepted design (implemented)
 
 ### Direction selection (facing) — Bleat and Teleport
 

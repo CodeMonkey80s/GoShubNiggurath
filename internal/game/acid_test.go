@@ -196,7 +196,7 @@ func TestTeleportingIntoAcidDamagesPlayerAndRemovesPool(t *testing.T) {
 }
 
 func TestBleatClearsOnlyAcidOnBeamPath(t *testing.T) {
-	g, _ := newAcidTestGame(t, []string{
+	g, player := newAcidTestGame(t, []string{
 		"#########",
 		"#.......#",
 		"#...#...#",
@@ -211,7 +211,11 @@ func TestBleatClearsOnlyAcidOnBeamPath(t *testing.T) {
 		g.placeAcid(p.x, p.y, 0)
 	}
 
-	g.handleKeyMod(sdl.K_l, sdl.KMOD_SHIFT)
+	player.facing = pos{x: 1, y: 0}
+	g.handleKey(sdl.Keycode(abilityKeys[abilityBleat]))
+	if player.X != 2 || player.Y != 2 {
+		t.Fatalf("player moved to (%d, %d) instead of casting bleat", player.X, player.Y)
+	}
 	if g.isAcid(onBeam.x, onBeam.y) {
 		t.Fatal("bleat did not clear acid on its beam path")
 	}

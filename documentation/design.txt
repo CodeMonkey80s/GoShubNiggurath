@@ -73,9 +73,9 @@ action points   - how much action points can be spent on abilities
 Key        Cost
 m   0      -      - ability: mutate       -- enable further Shub mutations (improved abilities)
 s   1      1      - ability: stomp        -- stun enemies around for N turns
-t   2      1      - ability: teleport     -- teleport to a random previously visited tile and kill monsters there
-b   3      1      - ability: bleat        -- enemies are confused for N turns and wander randomly, but mostly just wait
-f   4      1      - ability: frenzy       -- Shub attacks with her all tentacles enemies around
+t   2      1      - ability: teleport     -- blink in the facing direction and kill the monster landed on
+b   3      1      - ability: bleat        -- enemies in the facing direction are confused for N turns and wander randomly, but mostly just wait
+f   4      2      - ability: frenzy       -- Shub attacks all surrounding enemies with her tentacles, executing stunned/confused ones
 r   5      1      - ability: regenerate   -- Shub regenerates all health points (also removes poison)
 
 Mutate is available when Shub has certain number of ap (3ap, 7ap, 15ap)

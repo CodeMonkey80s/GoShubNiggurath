@@ -41,11 +41,11 @@ in `internal/game`, `internal/config` and `world/configs` / `world/maps`.
 | Wait on forward exit `>` | `waitPlayer` -> `beginTravelFade` | screen fade + next map | `sfx_travel` |
 | Use Mutate | `mutatePlayer` | max HP or max AP increases | `sfx_ability_mutate` |
 | Use Stomp | `stompPlayer` | stuns adjacent monsters, destroys adjacent pods | `sfx_ability_stomp` |
-| Use Teleport | `teleportPlayer` | player fade out/in; kills monster on destination; can trigger acid | `sfx_ability_teleport` (+ combat/acid cues) |
-| Use Bleat (Shift+h/j/k/l) | `bleatPlayer` | beam extends, confuses monsters along line, clears acid | `sfx_ability_bleat` |
-| Use Frenzy | `frenzyPlayer` | four tentacle arms hit all cardinal adjacent monsters | `sfx_ability_frenzy` (+ combat cues) |
+| Use Teleport (`t`) | `teleportPlayer` | player fade out/in in facing direction; kills monster on destination, stuns neighbours; can trigger acid | `sfx_ability_teleport` (+ combat/acid cues) |
+| Use Bleat (`b`) | `bleatPlayer` | beam extends in facing direction, confuses monsters along line, clears acid | `sfx_ability_bleat` |
+| Use Frenzy (`f`) | `frenzyPlayer` | eight tentacle arms hit all surrounding monsters, executing stunned/confused ones | `sfx_ability_frenzy` (+ combat cues) |
 | Use Regenerate | `regeneratePlayer` | heals to full, green flash, heal floater | `sfx_ability_regenerate` |
-| Ability rejected (not enough AP, disabled, no teleport target, full HP) | `activateAbility` / `regeneratePlayer` | silent no-op | optional `sfx_ability_denied` |
+| Ability rejected (not enough AP, disabled, no facing/teleport destination, full HP) | `activateAbility` / `regeneratePlayer` | silent no-op | optional `sfx_ability_denied` |
 | Stunned turn skipped | `skipStunnedPlayerTurn` | turn advances, `z` floater | optional `sfx_stunned_turn_skipped` |
 | Press Esc during play | `killPlayer` | player becomes corpse, death screen | `sfx_player_death` |
 | Die from damage | `attackPlayerOnTurn` -> `killPlayer` | blood splat, corpse, death screen | `sfx_player_hurt` + `sfx_player_death` |

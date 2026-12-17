@@ -147,7 +147,7 @@ the input router.
 `display.init` (SDL video, window, renderer, `img.Init`, fonts) and, when
 `cfg.Sounds` is true, `newMixAudio` — audio init failure aborts the game.
 Hand-building `&Game{}` fixtures like the unit tests do skips `podSystem`,
-terminals, ivies, bosses, `visited`, `themeColors`, settings, etc.
+terminals, ivies, bosses, `themeColors`, settings, etc.
 
 **Fix:** factor a state-only constructor (`newWorld`) out of `newGame`
 (everything except `display.init`/audio/title setup); `newGame` becomes
@@ -182,8 +182,7 @@ spot: there is no input buffer).
 Stun handling lives in `handleKeyMod`: when `player.stunned()` it calls
 `skipStunnedPlayerTurn` instead of the action. Calling `movePlayer` directly
 would let a stunned player move and produce wrong results. `handleKeyMod`
-also handles Shift+bleat, ability key lookup, help/examine routing and the
-travel lock. SDL key constants are plain ints, so it can be called without
+also handles ability key lookup, help/examine routing and the travel lock. SDL key constants are plain ints, so it can be called without
 SDL initialized.
 
 ### 4. RNG stream and map chaining

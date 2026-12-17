@@ -681,6 +681,48 @@ func TestTeleportPlayerKillsMonsterAtLandingAndStunsNeighbours(t *testing.T) {
 	}
 }
 
+func TestTeleportPlayerDoesNotShortenLongerStun(t *testing.T) {
+	g := &Game{
+		tiles:      testTiles(t),
+		gameMap:    &config.Map{Grid: []string{"#####", "#...#", "#...#", "#####"}},
+		monsterPos: make(map[pos]*monster),
+		player: &Player{
+			X: 1, Y: 1, AP: 3, MaxAP: 3,
+			Abilities: [abilityCount]bool{abilityTeleport: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+			facing: pos{x: 1, y: 0},
+		},
+	}
+	neighbour := g.spawnMonster(config.Monster{Glyph: "n", HP: 5}, 3, 2)
+	neighbour.stunnedTurns = stompStunTurns
+
+	g.teleportPlayer()
+	if neighbour.stunnedTurns != stompStunTurns-1 {
+		t.Fatalf("neighbour stunnedTurns = %d, want %d (stun shortened)",
+			neighbour.stunnedTurns, stompStunTurns-1)
+	}
+}
+
+func TestTeleportPlayerStopsAtMaximumDistance(t *testing.T) {
+	g := &Game{
+		tiles:   testTiles(t),
+		gameMap: &config.Map{Grid: []string{"##########", "#........#", "##########"}},
+		player: &Player{
+			X: 1, Y: 1, AP: 3, MaxAP: 3,
+			Abilities: [abilityCount]bool{abilityTeleport: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+			facing: pos{x: 1, y: 0},
+		},
+	}
+
+	g.teleportPlayer()
+	if wantX := 1 + teleportDistance; g.player.X != wantX || g.player.Y != 1 {
+		t.Fatalf("position = (%d, %d), want (%d, 1)", g.player.X, g.player.Y, wantX)
+	}
+}
+
 func TestMovePlayer(t *testing.T) {
 	g := &Game{
 		tiles: testTiles(t),
@@ -703,13 +745,34 @@ func TestMovePlayer(t *testing.T) {
 		t.Fatalf("facing = %+v, want west", g.player.facing)
 	}
 
-	// Walls and the map border must block movement.
+	// Walls and the map border must block movement, but a blocked bump still
+	// records the attempted direction as the player's facing.
 	g.movePlayer(-1, 0)
+	if g.player.X != 1 || g.player.Y != 1 {
+		t.Fatalf("player moved into a wall: (%d, %d), want (1, 1)", g.player.X, g.player.Y)
+	}
+	if g.player.facing != (pos{x: -1, y: 0}) {
+		t.Fatalf("facing after blocked west bump = %+v, want west", g.player.facing)
+	}
+	g.player.update(bumpDuration)
+
 	g.movePlayer(0, -1)
+	if g.player.X != 1 || g.player.Y != 1 {
+		t.Fatalf("player moved into a wall: (%d, %d), want (1, 1)", g.player.X, g.player.Y)
+	}
+	if g.player.facing != (pos{x: 0, y: -1}) {
+		t.Fatalf("facing after blocked north bump = %+v, want north", g.player.facing)
+	}
+	g.player.update(bumpDuration)
+
 	g.movePlayer(0, 1)
 	if g.player.X != 1 || g.player.Y != 1 {
 		t.Fatalf("player moved into a wall: (%d, %d), want (1, 1)", g.player.X, g.player.Y)
 	}
+	if g.player.facing != (pos{x: 0, y: 1}) {
+		t.Fatalf("facing after blocked south bump = %+v, want south", g.player.facing)
+	}
+	g.player.update(bumpDuration)
 
 	// Jumping outside the map is also blocked.
 	g.movePlayer(0, -5)

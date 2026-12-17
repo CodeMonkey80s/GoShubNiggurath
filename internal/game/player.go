@@ -123,8 +123,8 @@ type Player struct {
 	Glyph rune
 	X, Y  int
 
-	// facing is the last direction the player moved (via hjkl), reused by the
-	// Bleat and Teleport abilities. A zero pos means no direction is recorded.
+	// facing is the last direction the player moved, reused by the Bleat and
+	// Teleport abilities. A zero pos means no direction is recorded.
 	facing pos
 
 	// Vitals shown in the HUD. HP and AP are current values; MaxHP and MaxAP
@@ -574,7 +574,7 @@ func (g *Game) teleportPlayer() {
 		g.playSound(soundCueAbilityTeleport)
 		for _, d := range surroundSteps {
 			if m := g.monsterAt(target.x+d.x, target.y+d.y); m != nil {
-				m.stunnedTurns = teleportStunTurns
+				m.stunnedTurns = max(m.stunnedTurns, teleportStunTurns)
 			}
 		}
 		g.triggerAcid(target.x, target.y, g.turn+1)

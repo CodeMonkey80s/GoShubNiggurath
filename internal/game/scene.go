@@ -160,7 +160,7 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 			g.scene = sceneExamine
 			return false
 		}
-		if g.player != nil && g.player.stunned() && isPlayerActionKey(sym, mod) {
+		if g.player != nil && g.player.stunned() && isPlayerActionKey(sym) {
 			g.skipStunnedPlayerTurn()
 			return false
 		}
@@ -209,7 +209,7 @@ func isHUDHelpKey(sym sdl.Keycode, mod sdl.Keymod) bool {
 
 // isPlayerActionKey reports whether a key would normally consume a player
 // action. Other keys remain inert while stunned; Escape is never an action.
-func isPlayerActionKey(sym sdl.Keycode, _ sdl.Keymod) bool {
+func isPlayerActionKey(sym sdl.Keycode) bool {
 	switch sym {
 	case sdl.K_SPACE, sdl.K_h, sdl.K_LEFT, sdl.K_l, sdl.K_RIGHT,
 		sdl.K_k, sdl.K_UP, sdl.K_j, sdl.K_DOWN:
