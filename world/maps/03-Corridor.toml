@@ -47,10 +47,11 @@ count = 5
 # What this pod can spawn; one is picked per spawn using relative weights
 # (65/25/10/15 normalizes to 57% Bloater, 22% Mindflyer, 9% Caustic, 13% Lurker).
 monsters = [
-	{ name = "Bloater", weight = 65 },
-	{ name = "Mindflyer", weight = 20 },
+	{ name = "Bloater", weight = 50 },
+	{ name = "Mindflyer", weight = 10 },
 	{ name = "Caustic", weight = 10 },
 	{ name = "Lurker", weight = 20 },
+	{ name = "Hound", weight = 10 },
 ]
 # Each pod spawns at most this many monsters before it is spent (0 = unlimited).
 total = 2

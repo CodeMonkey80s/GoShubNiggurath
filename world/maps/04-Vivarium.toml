@@ -52,8 +52,9 @@ terminals = [
 [[pods]]
 count = 12
 monsters = [
-	{ name = "Lurker", weight = 65 },
-	{ name = "Zombie", weight = 35 },
+	{ name = "Lurker", weight = 50 },
+	{ name = "Zombie", weight = 40 },
+	{ name = "Hound", weight = 10 },
 ]
 total = 2
 

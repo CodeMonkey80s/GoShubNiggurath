@@ -82,6 +82,10 @@ type monster struct {
 	repositioning bool
 	repositionDir pos
 
+	// Hound state. fleeUntil is the first turn on which the Hound stops
+	// avoiding the player after eating a corpse.
+	fleeUntil int
+
 	color  sdl.Color
 	hitFor time.Duration // remaining hit-flash time
 

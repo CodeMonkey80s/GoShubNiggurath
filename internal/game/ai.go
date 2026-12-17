@@ -79,6 +79,10 @@ func (g *Game) actMonster(m *monster) {
 		g.actLurker(m)
 		return
 	}
+	if m.def.Name == houndName {
+		g.actHound(m)
+		return
+	}
 
 	// Zombie and Bloater share this default chase-and-wander behavior, except
 	// that the Zombie follows any walkable route to the player rather than

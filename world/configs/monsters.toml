@@ -39,3 +39,9 @@ name = "Ivy (Red)"
 hp = 1
 speed = 100
 fg = "#e63946"
+
+[monster."H"]
+name = "Hound"
+hp = 1
+speed = 200
+fg = "#adb5bd"
