@@ -54,7 +54,7 @@ type Game struct {
 	corpses map[pos]int
 	acid    map[pos]int
 
-	display
+	display display
 	gameSettings
 
 	scene               scene
@@ -212,7 +212,9 @@ func logConfig(logger *slog.Logger, cfg *config.Config, settings gameSettings) {
 	)
 }
 
-func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gameMap *config.Map, monsterDefs *config.MonsterSet, player *Player, seed int64, settings gameSettings) (*Game, error) {
+// newWorld builds the state-only game from loaded assets without touching SDL
+// or audio, so tests and headless simulations can drive the real simulation.
+func newWorld(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gameMap *config.Map, monsterDefs *config.MonsterSet, player *Player, seed int64, settings gameSettings) (*Game, error) {
 	rng := rand.New(rand.NewSource(seed))
 
 	placements := resolveMapMonsterSpawns(gameMap, monsterDefs)
@@ -236,11 +238,21 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		corpses:      make(map[pos]int),
 		gameSettings: settings,
 		scene:        sceneTitle,
-		version:      latestVersion(logger),
 	}
 	g.spawnMapMonsters(placements)
+	return g, nil
+}
 
-	if err := g.init(cfg, logger); err != nil {
+// newGame builds the world and then attaches the SDL display, audio player and
+// title presentation.
+func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gameMap *config.Map, monsterDefs *config.MonsterSet, player *Player, seed int64, settings gameSettings) (*Game, error) {
+	g, err := newWorld(logger, cfg, tiles, gameMap, monsterDefs, player, seed, settings)
+	if err != nil {
+		return nil, err
+	}
+	g.version = latestVersion(logger)
+
+	if err := g.display.init(cfg, logger); err != nil {
 		return nil, err
 	}
 	if cfg != nil && cfg.Sounds {
@@ -328,7 +340,7 @@ func (g *Game) run() error {
 		if err := g.render(); err != nil {
 			return err
 		}
-		g.renderer.Present()
+		g.display.renderer.Present()
 
 		sdl.Delay(16)
 	}
@@ -445,10 +457,10 @@ func (g *Game) advanceTurn() {
 }
 
 func (g *Game) render() error {
-	if err := g.renderer.SetDrawColor(0, 0, 0, 255); err != nil {
+	if err := g.display.renderer.SetDrawColor(0, 0, 0, 255); err != nil {
 		return err
 	}
-	if err := g.renderer.Clear(); err != nil {
+	if err := g.display.renderer.Clear(); err != nil {
 		return err
 	}
 
@@ -545,18 +557,18 @@ func (g *Game) render() error {
 		}
 	}
 
-	if g.overlay != nil {
+	if g.display.overlay != nil {
 		// Composite the CRT overlay 1:1 in window coordinates so the lines
 		// stay crisp regardless of the logical-surface upscale.
-		if err := g.renderer.SetLogicalSize(0, 0); err != nil {
+		if err := g.display.renderer.SetLogicalSize(0, 0); err != nil {
 			return err
 		}
-		w, h := g.window.GetSize()
+		w, h := g.display.window.GetSize()
 		dst := sdl.Rect{W: w, H: h}
-		if err := g.renderer.Copy(g.overlay, nil, &dst); err != nil {
+		if err := g.display.renderer.Copy(g.display.overlay, nil, &dst); err != nil {
 			return err
 		}
-		if err := g.renderer.SetLogicalSize(g.cfg.ResolutionWidth, g.cfg.ResolutionHeight); err != nil {
+		if err := g.display.renderer.SetLogicalSize(g.cfg.ResolutionWidth, g.cfg.ResolutionHeight); err != nil {
 			return err
 		}
 	}
@@ -648,8 +660,8 @@ func (g *Game) drawPlayer() error {
 }
 
 func (g *Game) drawGlyph(col, row int, glyph rune, fg, bg sdl.Color) error {
-	tileWidth := g.font.cellWidth
-	tileHeight := g.font.cellHeight
+	tileWidth := g.display.font.cellWidth
+	tileHeight := g.display.font.cellHeight
 	dest := sdl.Rect{
 		X: int32(col) * tileWidth,
 		Y: int32(row) * tileHeight,
@@ -657,10 +669,10 @@ func (g *Game) drawGlyph(col, row int, glyph rune, fg, bg sdl.Color) error {
 		H: tileHeight,
 	}
 
-	if err := g.renderer.SetDrawColor(bg.R, bg.G, bg.B, bg.A); err != nil {
+	if err := g.display.renderer.SetDrawColor(bg.R, bg.G, bg.B, bg.A); err != nil {
 		return err
 	}
-	if err := g.renderer.FillRect(&dest); err != nil {
+	if err := g.display.renderer.FillRect(&dest); err != nil {
 		return err
 	}
 
@@ -677,16 +689,16 @@ func (g *Game) blitGlyph(dest sdl.Rect, glyph rune, fg sdl.Color) error {
 // blitGlyphAlpha is blitGlyph with an explicit alpha, used for fading effects
 // such as floating damage numbers.
 func (g *Game) blitGlyphAlpha(dest sdl.Rect, glyph rune, fg sdl.Color, alpha uint8) error {
-	return g.blitGlyphAlphaFrom(g.font, dest, glyph, fg, alpha)
+	return g.blitGlyphAlphaFrom(g.display.font, dest, glyph, fg, alpha)
 }
 
 // indicatorGlyphFont returns the indicator font, falling back to the main
 // font when no separate indicator font is configured.
 func (g *Game) indicatorGlyphFont() *Font {
-	if g.indicatorFont != nil {
-		return g.indicatorFont
+	if g.display.indicatorFont != nil {
+		return g.display.indicatorFont
 	}
-	return g.font
+	return g.display.font
 }
 
 // blitGlyphAlphaFrom is blitGlyphAlpha using a specific pre-scaled font.
@@ -704,17 +716,17 @@ func (g *Game) blitGlyphAlphaFrom(font *Font, dest sdl.Rect, glyph rune, fg sdl.
 	if err := font.texture.SetAlphaMod(alpha); err != nil {
 		return err
 	}
-	return g.renderer.Copy(font.texture, &src, &dest)
+	return g.display.renderer.Copy(font.texture, &src, &dest)
 }
 
 // glyphDest returns the pixel rectangle for a glyph at fractional tile
 // coordinates (fx, fy).
 func (g *Game) glyphDest(fx, fy float64) sdl.Rect {
 	return sdl.Rect{
-		X: int32(math.Round(fx * float64(g.font.cellWidth))),
-		Y: int32(math.Round(fy * float64(g.font.cellHeight))),
-		W: g.font.cellWidth,
-		H: g.font.cellHeight,
+		X: int32(math.Round(fx * float64(g.display.font.cellWidth))),
+		Y: int32(math.Round(fy * float64(g.display.font.cellHeight))),
+		W: g.display.font.cellWidth,
+		H: g.display.font.cellHeight,
 	}
 }
 

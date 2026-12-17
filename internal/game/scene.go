@@ -444,16 +444,16 @@ func (g *Game) drawSceneTint(tint sdl.Color) error {
 // fillBlendedRect fills rect with color using alpha blending. The renderer is
 // temporarily switched to alpha blending, then restored.
 func (g *Game) fillBlendedRect(rect sdl.Rect, color sdl.Color) error {
-	if err := g.renderer.SetDrawBlendMode(sdl.BLENDMODE_BLEND); err != nil {
+	if err := g.display.renderer.SetDrawBlendMode(sdl.BLENDMODE_BLEND); err != nil {
 		return err
 	}
-	if err := g.renderer.SetDrawColor(color.R, color.G, color.B, color.A); err != nil {
+	if err := g.display.renderer.SetDrawColor(color.R, color.G, color.B, color.A); err != nil {
 		return err
 	}
-	if err := g.renderer.FillRect(&rect); err != nil {
+	if err := g.display.renderer.FillRect(&rect); err != nil {
 		return err
 	}
-	return g.renderer.SetDrawBlendMode(sdl.BLENDMODE_NONE)
+	return g.display.renderer.SetDrawBlendMode(sdl.BLENDMODE_NONE)
 }
 
 // drawTextRowAlpha blits text starting at tile column x on the given tile row,
@@ -461,12 +461,12 @@ func (g *Game) fillBlendedRect(rect sdl.Rect, color sdl.Color) error {
 // Runes missing from the atlas fall back to '?', matching tile rendering.
 func (g *Game) drawTextRowAlpha(text string, x, row float64, color sdl.Color, alpha uint8) error {
 	dest := sdl.Rect{
-		Y: int32(math.Round(row * float64(g.font.cellHeight))),
-		W: g.font.cellWidth,
-		H: g.font.cellHeight,
+		Y: int32(math.Round(row * float64(g.display.font.cellHeight))),
+		W: g.display.font.cellWidth,
+		H: g.display.font.cellHeight,
 	}
 	for _, r := range text {
-		dest.X = int32(math.Round(x * float64(g.font.cellWidth)))
+		dest.X = int32(math.Round(x * float64(g.display.font.cellWidth)))
 		if err := g.blitGlyphAlpha(dest, r, color, alpha); err != nil {
 			return err
 		}

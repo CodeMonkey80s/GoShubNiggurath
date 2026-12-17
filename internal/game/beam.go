@@ -58,7 +58,7 @@ func (g *Game) updateBeams(dt time.Duration) {
 // drawBeam renders the beam as a line of glyphs that extends outward from the
 // player behind a bright head, then fades out as a whole.
 func (g *Game) drawBeam(b *beam) error {
-	if g.font == nil {
+	if g.display.font == nil {
 		return nil
 	}
 	length := b.length()

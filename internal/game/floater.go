@@ -86,8 +86,8 @@ func (g *Game) floaterDest(f *floater, indicator *Font) sdl.Rect {
 	}
 	y -= floaterRise * t
 
-	tileW := float64(g.font.cellWidth)
-	tileH := float64(g.font.cellHeight)
+	tileW := float64(g.display.font.cellWidth)
+	tileH := float64(g.display.font.cellHeight)
 	indW := float64(indicator.cellWidth)
 	indH := float64(indicator.cellHeight)
 

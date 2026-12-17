@@ -51,7 +51,7 @@ func (g *Game) updateFrenzies(dt time.Duration) {
 // plus a brief semi-transparent red flash over the attacked cells. The arms
 // extend outward over the first phase and fade in the second.
 func (g *Game) drawFrenzy(f *frenzyBurst) error {
-	if g.font == nil {
+	if g.display.font == nil {
 		return nil
 	}
 

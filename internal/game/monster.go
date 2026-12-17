@@ -337,8 +337,8 @@ func (g *Game) drawStunMarker(m *monster) error {
 	}
 
 	fx, fy := m.renderPosition()
-	tileW := float64(g.font.cellWidth)
-	tileH := float64(g.font.cellHeight)
+	tileW := float64(g.display.font.cellWidth)
+	tileH := float64(g.display.font.cellHeight)
 	indW := float64(indicator.cellWidth)
 	indH := float64(indicator.cellHeight)
 
@@ -369,8 +369,8 @@ func (g *Game) drawConfuseMarker(m *monster) error {
 	}
 
 	fx, fy := m.renderPosition()
-	tileW := float64(g.font.cellWidth)
-	tileH := float64(g.font.cellHeight)
+	tileW := float64(g.display.font.cellWidth)
+	tileH := float64(g.display.font.cellHeight)
 	indW := float64(indicator.cellWidth)
 	indH := float64(indicator.cellHeight)
 

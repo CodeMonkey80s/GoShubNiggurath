@@ -74,11 +74,13 @@ func TestIndicatorFontScale(t *testing.T) {
 
 func TestFloaterDestCenteredAboveTile(t *testing.T) {
 	g := &Game{
-		font:          &Font{cellWidth: 40, cellHeight: 40},
-		indicatorFont: &Font{cellWidth: 24, cellHeight: 24},
+		display: display{
+			font:          &Font{cellWidth: 40, cellHeight: 40},
+			indicatorFont: &Font{cellWidth: 24, cellHeight: 24},
+		},
 	}
 	f := &floater{x: 2, y: 3, life: 500}
-	got := g.floaterDest(f, g.indicatorFont)
+	got := g.floaterDest(f, g.display.indicatorFont)
 	// Tile (2,3) spans x=80..120, y=120..160; a 24px indicator centered over
 	// it starts directly above its top edge.
 	want := sdl.Rect{X: 88, Y: 96, W: 24, H: 24}
@@ -88,7 +90,7 @@ func TestFloaterDestCenteredAboveTile(t *testing.T) {
 
 	// At full age it has risen by exactly one tile.
 	f.age = floaterLife
-	got = g.floaterDest(f, g.indicatorFont)
+	got = g.floaterDest(f, g.display.indicatorFont)
 	want.Y -= 40
 	if got != want {
 		t.Fatalf("floaterDest at end = %+v, want %+v", got, want)

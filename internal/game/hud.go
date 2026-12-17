@@ -40,8 +40,8 @@ func (g *Game) drawHUD() error {
 func (g *Game) drawUpperHUD() error {
 	strip := sdl.Rect{
 		Y: 0,
-		W: viewportCols * g.font.cellWidth,
-		H: g.font.cellHeight * upperHudHeight,
+		W: viewportCols * g.display.font.cellWidth,
+		H: g.display.font.cellHeight * upperHudHeight,
 	}
 	if err := g.fillBlendedRect(strip, g.hudTint); err != nil {
 		return err
@@ -66,9 +66,9 @@ func (g *Game) drawBottomHUD() error {
 	row := float64(hudRow)
 
 	strip := sdl.Rect{
-		Y: (int32(hudRow) * g.font.cellHeight) - g.font.cellHeight,
-		W: viewportCols * g.font.cellWidth,
-		H: g.font.cellHeight * 3,
+		Y: (int32(hudRow) * g.display.font.cellHeight) - g.display.font.cellHeight,
+		W: viewportCols * g.display.font.cellWidth,
+		H: g.display.font.cellHeight * 3,
 	}
 	if err := g.fillBlendedRect(strip, g.hudTint); err != nil {
 		return err
