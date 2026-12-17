@@ -36,6 +36,7 @@ type Game struct {
 	podSystem   *podSystem
 	terminals   []*terminal
 	player      *Player
+	audio       soundPlayer
 
 	// World state.
 	turn        int
@@ -197,6 +198,7 @@ func logConfig(logger *slog.Logger, cfg *config.Config, settings gameSettings) {
 			"map_always_visible", cfg.OptionMapAlwaysVisible,
 			"hud_ability_keys", cfg.OptionHudAbilityKeys,
 			"indicator_size", cfg.IndicatorSize,
+			"sounds", cfg.Sounds,
 		),
 		slog.Group("scenes",
 			"overlay_tint", cfg.OverlayTint,
@@ -248,6 +250,16 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 	if err := g.init(cfg, logger); err != nil {
 		return nil, err
 	}
+	if cfg != nil && cfg.Sounds {
+		audio, err := newMixAudio(logger, soundAssetDir)
+		if err != nil {
+			g.Close()
+			return nil, fmt.Errorf("initializing sounds: %w", err)
+		}
+		if audio != nil {
+			g.audio = audio
+		}
+	}
 	return g, nil
 }
 
@@ -278,9 +290,13 @@ func validateMap(m *config.Map) error {
 	return nil
 }
 
-// Close releases the SDL display resources. It is safe to call multiple
-// times.
+// Close releases the audio and SDL display resources. It is safe to call
+// multiple times.
 func (g *Game) Close() {
+	if g.audio != nil {
+		g.audio.close()
+		g.audio = nil
+	}
 	g.display.Close()
 }
 

@@ -5,6 +5,9 @@ scanlines = true
 scanlines_tint = "#0000006b"
 scanlines_vignette = true
 
+# Play sound effects from world/assets/sounds. Set false for silent play.
+sounds = true
+
 # Tint drawn behind the title, death, and win screens. Accepts #rrggbb,
 # #rrggbbaa, or a CSS color name such as "red". The alpha byte controls how
 # transparent the overlay is (00 = fully transparent, ff = fully opaque).

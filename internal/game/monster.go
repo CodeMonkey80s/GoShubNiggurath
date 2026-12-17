@@ -185,6 +185,7 @@ func (g *Game) attackMonster(m *monster) {
 func (g *Game) attackMonsterOnTurn(m *monster, hitTurn int) {
 	m.hp--
 	m.hitFor = hitFlashDuration
+	g.playSound(soundCueAttack)
 	g.spawnFloater(m.x, m.y, "1", g.bloodBrightColor())
 
 	switch {
@@ -229,6 +230,7 @@ func (g *Game) removeMonster(m *monster) {
 // moveMonsterTo slides a monster one step to step and updates its map
 // occupancy immediately, mirroring Player movement.
 func (g *Game) moveMonsterTo(m *monster, step pos) {
+	g.playSound(soundCueMonsterMove)
 	m.fromX, m.fromY = m.x, m.y
 	m.x, m.y = step.x, step.y
 	m.elapsed = 0

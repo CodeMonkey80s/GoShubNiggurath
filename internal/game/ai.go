@@ -460,6 +460,7 @@ func (g *Game) attackPlayer() {
 // turn instead.
 func (g *Game) attackPlayerOnTurn(hitTurn int) {
 	g.player.HP--
+	g.playSound(soundCueHurt)
 	if !g.bloodDisabled {
 		g.player.bloodiedUntil = hitTurn + bloodiedTurns
 	}

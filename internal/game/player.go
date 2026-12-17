@@ -542,6 +542,7 @@ func (g *Game) movePlayer(dx, dy int) {
 	if m := g.monsterAt(x, y); m == nil {
 		if tile, ok := g.tileAt(x, y); ok && tile.IsPod && !g.podContainsMonster(x, y) {
 			g.player.bump(dx, dy)
+			g.playSound(soundCueBump)
 			g.destroyPod(x, y)
 			return
 		}
@@ -564,6 +565,7 @@ func (g *Game) movePlayer(dx, dy int) {
 		tile, ok := g.tileAt(x, y)
 		if !ok || !tile.IsWalkable {
 			g.player.bump(dx, dy)
+			g.playSound(soundCueBump)
 			if ok && tile.IsTerminal {
 				if t := g.terminalAt(x, y); t != nil {
 					g.damageTerminal(t)
@@ -583,6 +585,7 @@ func (g *Game) movePlayer(dx, dy int) {
 			g.player.elapsed = 0
 			g.player.animating = true
 			g.visit(x, y)
+			g.playSound(soundCuePlayerMove)
 			if tile.IsHazardous {
 				g.attackPlayerOnTurn(g.turn + 1)
 			}
