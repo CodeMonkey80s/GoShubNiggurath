@@ -76,6 +76,9 @@ func (g *Game) tickMonsterRegen(m *monster) {
 	m.regenCounter = 0
 	if m.hp < m.def.HP {
 		m.hp++
+		if m.hp > 1 {
+			m.bloodiedUntil = 0
+		}
 	}
 }
 

@@ -210,6 +210,30 @@ func TestShoggothRegeneratesOneHPEveryTwoTurns(t *testing.T) {
 	}
 }
 
+func TestShoggothRegenerationClearsBloodiedState(t *testing.T) {
+	grid := []string{
+		"##########",
+		"#........#",
+		"##########",
+	}
+	player := &Player{X: 1, Y: 1, HP: 3}
+	g := newAITestGame(t, grid, player)
+	g.scene = scenePlaying
+	m := g.spawnMonster(shoggothDef(), 8, 1)
+	m.hp = 1
+	m.regenCounter = 1
+	m.bloodiedUntil = 3
+	g.turn = 1
+
+	g.advanceTurn() // turn 2? initially 0 -> advance sets turn 1; regenCounter 2 -> heal
+	if m.hp != 2 {
+		t.Fatalf("HP after regeneration = %d, want 2", m.hp)
+	}
+	if m.bloodiedUntil != 0 {
+		t.Fatalf("bloodiedUntil = %d after regeneration, want 0", m.bloodiedUntil)
+	}
+}
+
 func TestShoggothStunPausesRegeneration(t *testing.T) {
 	grid := []string{
 		"##########",

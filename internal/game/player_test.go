@@ -218,6 +218,27 @@ func TestRegeneratePlayerRestoresHealthAndConsumesAPAndTurn(t *testing.T) {
 	}
 }
 
+func TestRegeneratePlayerClearsBloodiedState(t *testing.T) {
+	g := &Game{
+		player: &Player{
+			X: 2, Y: 1, HP: 1, MaxHP: 5, AP: 3, MaxAP: 3, bloodiedUntil: 4,
+			Abilities: [abilityCount]bool{abilityRegenerate: true},
+			speed:     moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+	}
+	g.turn = 1
+
+	g.regeneratePlayer()
+	if g.player.bloodiedUntil != 0 {
+		t.Fatalf("bloodiedUntil = %d after regenerate, want 0", g.player.bloodiedUntil)
+	}
+	g.player.update(healFlashDuration)
+	if g.isBloodied(g.player.bloodiedUntil) {
+		t.Fatal("healed player still renders bloodied after heal flash")
+	}
+}
+
 func TestRegeneratePlayerDoesNothingAtFullHealth(t *testing.T) {
 	g := &Game{
 		player: &Player{

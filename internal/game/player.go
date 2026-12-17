@@ -502,6 +502,7 @@ func (g *Game) regeneratePlayer() {
 	}, func() {
 		healed := max(g.player.MaxHP-g.player.HP, 0)
 		g.player.HP = g.player.MaxHP
+		g.player.bloodiedUntil = 0
 		g.player.healFor = healFlashDuration
 		g.playSound(soundCueAbilityRegenerate)
 		g.spawnFloater(g.player.X, g.player.Y, strconv.Itoa(healed), colorHeal)
