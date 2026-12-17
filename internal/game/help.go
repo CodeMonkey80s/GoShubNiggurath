@@ -34,19 +34,15 @@ var coreHelpKeybindings = []keybindingLine{
 var abilityHelpDescriptions = [abilityCount]string{
 	abilityMutate:     "mutate     - raise max HP or AP",
 	abilityStomp:      "stomp      - stun adjacent enemies",
-	abilityTeleport:   "teleport   - jump to a visited tile",
+	abilityTeleport:   "teleport   - blink in move direction",
 	abilityBleat:      "bleat      - confuse enemies in a line",
-	abilityFrenzy:     "frenzy     - strike adjacent enemies",
+	abilityFrenzy:     "frenzy     - strike or execute enemies",
 	abilityRegenerate: "regenerate - restore health",
 }
 
 // abilityHelpKey returns the keybinding label shown for an ability on the help
-// screen. Bleat is directional, so it displays its uppercase HJKL binding
-// rather than its HUD key.
+// screen.
 func abilityHelpKey(id int) string {
-	if id == abilityBleat {
-		return "HJKL"
-	}
 	if id < 0 || id >= abilityCount {
 		return "?"
 	}

@@ -24,7 +24,6 @@ func newAcidTestGame(t *testing.T, grid []string, px, py int) (*Game, *Player) {
 		player:     player,
 		rng:        rand.New(rand.NewSource(1)),
 		monsterPos: make(map[pos]*monster),
-		visited:    make(map[pos]bool),
 		scene:      scenePlaying,
 	}
 	return g, player
@@ -178,8 +177,7 @@ func TestTeleportingIntoAcidDamagesPlayerAndRemovesPool(t *testing.T) {
 		"#...#",
 		"#####",
 	}, 1, 1)
-	g.visited[pos{x: 1, y: 1}] = true
-	g.visited[pos{x: 3, y: 1}] = true
+	player.facing = pos{x: 1, y: 0}
 	g.placeAcid(3, 1, 0)
 
 	g.teleportPlayer()

@@ -198,10 +198,8 @@ func (g *Game) enterMap(nextMap *config.Map, podSystem *podSystem, terminals []*
 	g.bloody = make(map[pos]bool)
 	g.corpses = make(map[pos]int)
 	g.acid = make(map[pos]int)
-	g.visited = make(map[pos]bool)
 
 	g.player.resetForMap(spawnX, spawnY)
-	g.visit(spawnX, spawnY)
 
 	g.loggerOrDefault().Info("loaded map", "map", nextMap.Name, "path", nextMap.Path)
 }

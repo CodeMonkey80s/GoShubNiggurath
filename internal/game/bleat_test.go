@@ -58,7 +58,13 @@ func newBleatTestGame(t *testing.T, grid []string, px, py int) (*Game, *Player) 
 	return g, player
 }
 
-func TestBleatShiftDirectionConfusesEnemiesAlongBeamAndSpendsAP(t *testing.T) {
+// bleat sets the player's facing to dir and presses the Bleat key.
+func bleat(g *Game, dir pos) bool {
+	g.player.facing = dir
+	return g.handleKey(sdl.Keycode(abilityKeys[abilityBleat]))
+}
+
+func TestBleatFacingDirectionConfusesEnemiesAlongBeamAndSpendsAP(t *testing.T) {
 	grid := []string{
 		"#########",
 		"#.......#",
@@ -72,14 +78,13 @@ func TestBleatShiftDirectionConfusesEnemiesAlongBeamAndSpendsAP(t *testing.T) {
 	}
 	tests := []struct {
 		name    string
-		key     sdl.Keycode
 		dir     pos
 		perpHit pos
 	}{
-		{name: "shift+h west", key: sdl.K_h, dir: pos{x: -1, y: 0}, perpHit: pos{x: 4, y: 3}},
-		{name: "shift+j south", key: sdl.K_j, dir: pos{x: 0, y: 1}, perpHit: pos{x: 5, y: 4}},
-		{name: "shift+k north", key: sdl.K_k, dir: pos{x: 0, y: -1}, perpHit: pos{x: 5, y: 4}},
-		{name: "shift+l east", key: sdl.K_l, dir: pos{x: 1, y: 0}, perpHit: pos{x: 4, y: 5}},
+		{name: "facing west", dir: pos{x: -1, y: 0}, perpHit: pos{x: 4, y: 3}},
+		{name: "facing south", dir: pos{x: 0, y: 1}, perpHit: pos{x: 5, y: 4}},
+		{name: "facing north", dir: pos{x: 0, y: -1}, perpHit: pos{x: 5, y: 4}},
+		{name: "facing east", dir: pos{x: 1, y: 0}, perpHit: pos{x: 4, y: 5}},
 	}
 
 	for _, tc := range tests {
@@ -92,7 +97,7 @@ func TestBleatShiftDirectionConfusesEnemiesAlongBeamAndSpendsAP(t *testing.T) {
 			near.pursuing = true
 			near.hasTarget = true
 
-			if g.handleKeyMod(tc.key, sdl.KMOD_SHIFT) {
+			if bleat(g, tc.dir) {
 				t.Fatal("bleat key reported quit")
 			}
 
@@ -133,7 +138,7 @@ func TestBleatShiftDirectionConfusesEnemiesAlongBeamAndSpendsAP(t *testing.T) {
 	}
 }
 
-func TestBleatNormalKeyIsHudIndicatorOnly(t *testing.T) {
+func TestBleatDeniesWithoutFacing(t *testing.T) {
 	grid := []string{
 		"#####",
 		"#.@.#",
@@ -146,7 +151,7 @@ func TestBleatNormalKeyIsHudIndicatorOnly(t *testing.T) {
 		t.Fatal("b reported quit")
 	}
 	if player.AP != 3 || g.turn != 0 || len(g.beams) != 0 || m.confused() {
-		t.Fatalf("normal b activated bleat: AP=%d turn=%d beams=%d confused=%v",
+		t.Fatalf("bleat fired without facing: AP=%d turn=%d beams=%d confused=%v",
 			player.AP, g.turn, len(g.beams), m.confused())
 	}
 }
@@ -166,7 +171,7 @@ func TestBleatStopsOnNonWalkableTransparentTile(t *testing.T) {
 	before := g.spawnMonster(def, 3, 2)
 	after := g.spawnMonster(def, 3, 0)
 
-	g.handleKeyMod(sdl.K_k, sdl.KMOD_SHIFT)
+	bleat(g, pos{x: 0, y: -1})
 
 	if !before.confused() {
 		t.Fatal("monster before the non-walkable tile was not confused")
@@ -191,7 +196,7 @@ func TestBleatConfusionExpiresAfterFiveTurns(t *testing.T) {
 	g, player := newBleatTestGame(t, grid, 2, 1)
 	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 3, Speed: 100}, 1, 1)
 
-	g.handleKeyMod(sdl.K_h, sdl.KMOD_SHIFT)
+	bleat(g, pos{x: -1, y: 0})
 	if !m.confused() {
 		t.Fatal("monster was not confused by bleat")
 	}
@@ -231,13 +236,13 @@ func TestBleatConfusionDurationStacksOnRepeatedHits(t *testing.T) {
 	g, _ := newBleatTestGame(t, grid, 2, 1)
 	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 3, Speed: 100}, 1, 1)
 
-	g.handleKeyMod(sdl.K_h, sdl.KMOD_SHIFT) // one confused turn elapsed
-	g.advanceTurn()                         // another turn elapsed
+	bleat(g, pos{x: -1, y: 0}) // one confused turn elapsed
+	g.advanceTurn()            // another turn elapsed
 	if m.confusedTurns != bleatConfuseTurns-2 {
 		t.Fatalf("confusedTurns = %d after advancing, want %d", m.confusedTurns, bleatConfuseTurns-2)
 	}
 
-	g.handleKeyMod(sdl.K_h, sdl.KMOD_SHIFT) // adds another bleatConfuseTurns and consumes a turn
+	bleat(g, pos{x: -1, y: 0}) // adds another bleatConfuseTurns and consumes a turn
 	want := (bleatConfuseTurns - 2) + (bleatConfuseTurns - 1)
 	if m.confusedTurns != want {
 		t.Fatalf("confusedTurns = %d after second hit, want %d", m.confusedTurns, want)
@@ -254,7 +259,7 @@ func TestBleatRequiresAbilityPointAndEnabledAbility(t *testing.T) {
 	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 3, Speed: 100}, 1, 1)
 
 	player.AP = 0
-	g.handleKeyMod(sdl.K_h, sdl.KMOD_SHIFT)
+	bleat(g, pos{x: -1, y: 0})
 	if m.confused() || len(g.beams) != 0 || g.turn != 0 {
 		t.Fatalf("bleat succeeded without AP: confused=%v beams=%d turn=%d",
 			m.confused(), len(g.beams), g.turn)
@@ -262,7 +267,7 @@ func TestBleatRequiresAbilityPointAndEnabledAbility(t *testing.T) {
 
 	player.AP = 3
 	player.Abilities[abilityBleat] = false
-	g.handleKeyMod(sdl.K_h, sdl.KMOD_SHIFT)
+	bleat(g, pos{x: -1, y: 0})
 	if m.confused() || len(g.beams) != 0 || g.turn != 0 {
 		t.Fatalf("disabled bleat succeeded: confused=%v beams=%d turn=%d",
 			m.confused(), len(g.beams), g.turn)
@@ -318,7 +323,7 @@ func TestBeamAnimationExpires(t *testing.T) {
 	g, _ := newBleatTestGame(t, grid, 2, 2)
 	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 3, Speed: 0}, 2, 1)
 
-	g.handleKeyMod(sdl.K_k, sdl.KMOD_SHIFT)
+	bleat(g, pos{x: 0, y: -1})
 	if !m.confused() {
 		t.Fatal("test setup: monster was not confused")
 	}

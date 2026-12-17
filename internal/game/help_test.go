@@ -101,7 +101,7 @@ func TestHelpKeybindingsIncludeControlsAndAbilities(t *testing.T) {
 		}
 	}
 
-	for _, key := range []string{"?", "hjkl", "esc", "space", "HJKL"} {
+	for _, key := range []string{"?", "hjkl", "esc", "space", "b"} {
 		if _, ok := got[key]; !ok {
 			t.Errorf("help is missing %q binding", key)
 		}

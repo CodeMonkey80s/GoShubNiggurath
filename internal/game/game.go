@@ -55,9 +55,6 @@ type Game struct {
 	corpses map[pos]int
 	acid    map[pos]int
 
-	// visited marks cells the player has stood on, used as teleport targets.
-	visited map[pos]bool
-
 	display
 	gameSettings
 
@@ -243,14 +240,12 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		monsterPos:   make(map[pos]*monster),
 		bloody:       make(map[pos]bool),
 		corpses:      make(map[pos]int),
-		visited:      make(map[pos]bool),
 		gameSettings: settings,
 		scene:        sceneTitle,
 		version:      latestVersion(logger),
 	}
 	g.spawnIvies(ivies)
 	g.spawnBosses(bosses)
-	g.visit(player.X, player.Y)
 
 	if err := g.init(cfg, logger); err != nil {
 		return nil, err

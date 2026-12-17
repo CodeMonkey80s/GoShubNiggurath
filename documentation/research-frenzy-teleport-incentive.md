@@ -136,6 +136,11 @@ though it does not by itself fix the randomness problem.
 Apply the *smallest set* that makes each ability clearly worth its cost, leaning
 on mechanics that already exist:
 
+- **Unify direction selection.** Record the player's **last movement direction**
+  (facing) on every `hjkl` move, including blocked bumps, and use it for **both
+  Bleat and Teleport**. Bleat becomes a single keypress (`b`) that fires in the
+  remembered direction instead of Shift+HJKL; Teleport blinks the same way.
+
 - **Frenzy = setup → payoff finisher.** Hit all 8 neighbours (A), and **kill
   stunned/confused monsters instantly** (D) so it chains with Stomp/Bleat, at
   **2 AP**. This gives Frenzy a distinct identity from Stomp (damage vs. control)
@@ -147,22 +152,40 @@ on mechanics that already exist:
   (choose direction instead of a random destination) and makes it usable both
   offensively and as an escape.
 
-- **Defer to a follow-up:** mutation-scaled Frenzy damage and a Bleat-style
-  cast-time direction (instead of last-move direction) — both additive once the
-  base incentives land.
+- **Defer to a follow-up:** mutation-scaled Frenzy damage (and possibly a
+  player-chosen teleport destination) — additive once the base incentives land.
 
-### Why this is a small, low-risk change
+### Why this change is contained
 
 - The only AP-cost change is Frenzy 1 → 2 in `abilityDefs`; the
   `abilityCosts` / `abilityAvailable` flow and the HUD keep working unchanged.
 - It reuses existing primitives: `monsterAt`, `killMonster`, Stomp's monster
   stun (`m.stunnedTurns = …`), and the `stunnedTurns`/`confusedTurns` markers;
-  the only new primitive is an 8-neighbour `diagonalSteps` constant.
+  the only new primitives are an 8-neighbour `diagonalSteps` constant and a
+  `facing` field on `Player`.
+- The input change is localized: Bleat's Shift+HJKL branch in `scene.go` is
+  replaced by a `b` keypress that reads the shared facing, so Bleat and Teleport
+  share one direction mechanism.
 - It keeps Stomp and Bleat strong (defense) while giving Frenzy and Teleport
   clearly different, complementary roles (offense and mobility), so the player
   has a reason to reach for all four.
 
 ## Accepted design (agreed, pending implementation)
+
+### Direction selection (facing) — Bleat and Teleport
+
+- The player **remembers the last direction they moved** (`hjkl`, including
+  blocked bumps) in a new `facing` field on `Player`.
+- **Bleat and Teleport both use this facing automatically**; neither asks for a
+  direction at cast time.
+- Bleat changes from Shift+HJKL to a single **`b`** keypress that fires in the
+  facing direction; its help-screen keybinding changes from `HJKL` to `b`.
+- If no direction has been recorded yet (the player has not moved), both
+  abilities **deny** with no AP spent.
+
+Consequence: Bleat can no longer be aimed independently of movement — it fires in
+the direction of your last move. This trades a little aiming flexibility for one
+shared, consistent direction mechanism across both abilities.
 
 ### Frenzy `f` — cost 2 AP
 
@@ -174,6 +197,10 @@ on mechanics that already exist:
 - Applies to **every** monster, including the Shoggoth — a landed Stomp+Frenzy
   (3 AP, 2 turns) one-shots it. Watch this in playtesting; add a boss guard only
   if it feels too cheap.
+- The 2 AP cost means Frenzy is **not usable on the first turn**: the player
+  starts with 1 AP (`initialAP`), so Frenzy first becomes available after
+  consuming a corpse (or Mutating MaxAP). This reinforces it as a payoff ability
+  rather than a panic button.
 
 Resulting identity: Frenzy is a **setup → payoff finisher**, mediocre raw
 (2 AP for 1 damage) but excellent after Stomp/Bleat. Stomp is the reliable setup
@@ -201,21 +228,36 @@ shockwave.
 
 ### Implementation notes
 
+- Add a `facing pos` field to `Player`, set on every `movePlayer` (including
+  blocked bumps), and reset in `resetForMap` so each new map starts with no
+  facing. It is the single direction source for both Bleat and Teleport.
 - Add a `diagonalSteps` (or 8-neighbour `surroundSteps`) constant alongside
   `cardinalSteps`.
 - `frenzyPlayer`: snapshot the 8 targets; `killMonster` for stunned/confused,
   `attackMonster` otherwise. Update the `frenzyBurst` visual to draw all 8 arms
   (currently 4 cardinal).
+- `bleatPlayer`: read the shared `facing` instead of taking a `dir` parameter,
+  and register it in `abilityActivations` (its entry is currently nil). Remove
+  the Shift+HJKL Bleat branch and the now-dead `bleatDirectionForKey` from
+  `scene.go`; update `abilityHelpKey` to return `b` for Bleat instead of `HJKL`;
+  deny (via `activateAbility`'s `pre()` hook) when no facing is recorded.
 - `teleportPlayer`: add `teleportDistance = 4` and `teleportStunTurns = 2`
-  constants. Record the player's last move direction (a new `Player` field, set
-  on every `movePlayer` including blocked bumps). Ray-cast up to
-  `teleportDistance` tiles in that direction, stopping at the first non-walkable
-  tile (mirror `bleatPlayer`'s line-walk); deny via `activateAbility`'s `pre()`
-  hook when there is no valid destination. Kill a monster on the landing tile,
-  then stun the 8 neighbours for `teleportStunTurns`.
-- Remove the now-dead `g.visited` map, `randomVisitedTile`, and the
-  `g.visit(x, y)` calls in both `movePlayer` and `teleportPlayer` (they exist
-  only to support the old random teleport), unless `visited` is wanted for a
-  future feature.
+  constants. Ray-cast up to `teleportDistance` tiles in the shared `facing`,
+  stopping at the first non-walkable tile — wall, pod, terminal, or edge
+  (mirror `bleatPlayer`'s line-walk); deny via `activateAbility`'s `pre()` hook
+  when there is no valid destination. Kill a monster on the landing tile, then
+  stun the 8 neighbours for `teleportStunTurns`.
+- Remove the now-dead `g.visited` map and `randomVisitedTile` (write-only once
+  teleport stops using it). This touches `game.go` (init + spawn visit),
+  `travel.go`/`enterMap` (reset + spawn visit), and the `g.visit(x, y)` calls in
+  `movePlayer` and `teleportPlayer`, plus the `visited` assertions in
+  `travel_test.go`/`player_test.go`. Re-add `visited` if the deferred
+  player-chosen destination is ever pursued.
+- Update `abilityHelpDescriptions`: Teleport's "jump to a visited tile" is now
+  wrong (e.g. "blink in move direction"); Frenzy's "strike adjacent enemies"
+  can mention the stun/confuse execute.
+- Update tests: `frenzy_test.go` (cost 1 → 2, cardinal → 8 tiles, execute),
+  `bleat_test.go` (Shift+HJKL → set facing + press `b`), and `scene_test.go` /
+  `player_test.go` (teleport no longer uses `visited`/`randomVisitedTile`).
 - Set `abilityDefs[abilityFrenzy].cost` to 2; no other AP-cost, `abilityCosts`,
   or HUD changes.

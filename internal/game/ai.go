@@ -54,6 +54,19 @@ var cardinalSteps = [...]pos{
 	{x: 1, y: 0},
 }
 
+// surroundSteps is all eight neighbouring cells (cardinal and diagonal), used
+// where an ability affects the full ring around a tile.
+var surroundSteps = [...]pos{
+	{x: 0, y: -1},
+	{x: 0, y: 1},
+	{x: -1, y: 0},
+	{x: 1, y: 0},
+	{x: -1, y: -1},
+	{x: 1, y: -1},
+	{x: -1, y: 1},
+	{x: 1, y: 1},
+}
+
 // actMonster performs one due action for a monster, dispatching to the
 // behavior specific to its type. The Zombie targets the player whenever a
 // walkable path connects them, even without line of sight, while the Bloater

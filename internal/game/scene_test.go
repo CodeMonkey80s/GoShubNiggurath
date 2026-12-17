@@ -1,7 +1,6 @@
 package game
 
 import (
-	"math/rand"
 	"testing"
 	"time"
 
@@ -160,14 +159,14 @@ func TestScenePlayingPKeyDoesNothing(t *testing.T) {
 func TestScenePlayingTeleportKeyTeleportsImmediately(t *testing.T) {
 	g := &Game{
 		scene:   scenePlaying,
+		tiles:   testTiles(t),
 		gameMap: &config.Map{Grid: []string{"#####", "#...#", "#####"}},
-		rng:     rand.New(rand.NewSource(1)),
-		visited: map[pos]bool{{x: 3, y: 1}: true},
 		player: &Player{
 			X: 2, Y: 1, AP: 3, MaxAP: 3,
 			Abilities: [abilityCount]bool{abilityTeleport: true},
 			speed:     moveDuration, bumpSpeed: bumpDuration,
 			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+			facing: pos{x: 1, y: 0},
 		},
 	}
 

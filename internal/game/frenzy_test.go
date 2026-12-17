@@ -22,7 +22,7 @@ func newFrenzyTestGame(t *testing.T, grid []string) (*Game, *Player) {
 	return g, player
 }
 
-func TestFrenzyKeyDamagesCardinalNeighboursOnlyAndSpendsAP(t *testing.T) {
+func TestFrenzyKeyDamagesAllEightNeighboursAndSpendsAP(t *testing.T) {
 	grid := []string{
 		"#####",
 		"#...#",
@@ -45,20 +45,15 @@ func TestFrenzyKeyDamagesCardinalNeighboursOnlyAndSpendsAP(t *testing.T) {
 		t.Fatal("frenzy key reported quit")
 	}
 
-	if player.AP != 2 || g.turn != 1 {
-		t.Fatalf("AP = %d, turn = %d; want 2, 1", player.AP, g.turn)
+	if player.AP != 1 || g.turn != 1 {
+		t.Fatalf("AP = %d, turn = %d; want 1, 1", player.AP, g.turn)
 	}
 	if player.X != 2 || player.Y != 2 {
 		t.Fatalf("player moved to (%d, %d), want (2, 2)", player.X, player.Y)
 	}
-	for _, m := range []*monster{north, south, west, east} {
+	for _, m := range []*monster{north, south, west, east, northwest, northeast, southwest, southeast} {
 		if m.hp != 2 {
-			t.Errorf("cardinal monster at (%d, %d) HP = %d, want 2", m.x, m.y, m.hp)
-		}
-	}
-	for _, m := range []*monster{northwest, northeast, southwest, southeast} {
-		if m.hp != 3 {
-			t.Errorf("diagonal monster at (%d, %d) HP = %d, want 3", m.x, m.y, m.hp)
+			t.Errorf("monster at (%d, %d) HP = %d, want 2", m.x, m.y, m.hp)
 		}
 	}
 	if len(g.frenzies) != 1 {
@@ -66,6 +61,38 @@ func TestFrenzyKeyDamagesCardinalNeighboursOnlyAndSpendsAP(t *testing.T) {
 	}
 	if f := g.frenzies[0]; f.x != 2 || f.y != 2 {
 		t.Fatalf("frenzy burst centred at (%d, %d), want (2, 2)", f.x, f.y)
+	}
+}
+
+func TestFrenzyExecutesStunnedAndConfusedMonsters(t *testing.T) {
+	grid := []string{
+		"#####",
+		"#...#",
+		"#...#",
+		"#...#",
+		"#####",
+	}
+	g, _ := newFrenzyTestGame(t, grid)
+	def := config.Monster{Glyph: "B", HP: 5, Speed: 0}
+	stunned := g.spawnMonster(def, 2, 1)
+	confused := g.spawnMonster(def, 2, 3)
+	normal := g.spawnMonster(def, 1, 2)
+	stunned.stunnedTurns = stompStunTurns
+	confused.confuse()
+
+	g.frenzyPlayer()
+
+	if !stunned.dead {
+		t.Fatal("stunned monster was not executed")
+	}
+	if !confused.dead {
+		t.Fatal("confused monster was not executed")
+	}
+	if normal.dead || normal.hp != 4 {
+		t.Fatalf("normal monster: dead=%v hp=%d, want alive at 4", normal.dead, normal.hp)
+	}
+	if len(g.monsters) != 1 {
+		t.Fatalf("monsters = %d, want 1 (only the normal monster)", len(g.monsters))
 	}
 }
 
@@ -111,6 +138,13 @@ func TestFrenzyRequiresAbilityPointAndEnabledAbility(t *testing.T) {
 	g.frenzyPlayer()
 	if m.hp != 3 || len(g.frenzies) != 0 || g.turn != 0 {
 		t.Fatalf("frenzy succeeded without AP: HP=%d bursts=%d turn=%d",
+			m.hp, len(g.frenzies), g.turn)
+	}
+
+	player.AP = 1
+	g.frenzyPlayer()
+	if m.hp != 3 || len(g.frenzies) != 0 || g.turn != 0 {
+		t.Fatalf("frenzy succeeded with 1 AP: HP=%d bursts=%d turn=%d",
 			m.hp, len(g.frenzies), g.turn)
 	}
 

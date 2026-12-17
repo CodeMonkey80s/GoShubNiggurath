@@ -164,12 +164,6 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 			g.skipStunnedPlayerTurn()
 			return false
 		}
-		if mod&sdl.KMOD_SHIFT != 0 {
-			if dir, ok := bleatDirectionForKey(sym); ok {
-				g.bleatPlayer(dir)
-				return false
-			}
-		}
 		switch sym {
 		case sdl.K_ESCAPE:
 			g.killPlayer()
@@ -215,12 +209,7 @@ func isHUDHelpKey(sym sdl.Keycode, mod sdl.Keymod) bool {
 
 // isPlayerActionKey reports whether a key would normally consume a player
 // action. Other keys remain inert while stunned; Escape is never an action.
-func isPlayerActionKey(sym sdl.Keycode, mod sdl.Keymod) bool {
-	if mod&sdl.KMOD_SHIFT != 0 {
-		if _, ok := bleatDirectionForKey(sym); ok {
-			return true
-		}
-	}
+func isPlayerActionKey(sym sdl.Keycode, _ sdl.Keymod) bool {
 	switch sym {
 	case sdl.K_SPACE, sdl.K_h, sdl.K_LEFT, sdl.K_l, sdl.K_RIGHT,
 		sdl.K_k, sdl.K_UP, sdl.K_j, sdl.K_DOWN:
@@ -228,23 +217,6 @@ func isPlayerActionKey(sym sdl.Keycode, mod sdl.Keymod) bool {
 	}
 	_, ok := abilityForKey(sym)
 	return ok
-}
-
-// bleatDirectionForKey maps the vim hjkl direction keys to the cardinal
-// direction of a Bleat beam: h is west, j is south, k is north and l is east.
-func bleatDirectionForKey(sym sdl.Keycode) (pos, bool) {
-	switch sym {
-	case sdl.K_h:
-		return pos{x: -1, y: 0}, true
-	case sdl.K_j:
-		return pos{x: 0, y: 1}, true
-	case sdl.K_k:
-		return pos{x: 0, y: -1}, true
-	case sdl.K_l:
-		return pos{x: 1, y: 0}, true
-	default:
-		return pos{}, false
-	}
 }
 
 // abilityForKey maps a key press to the ability it activates using the same

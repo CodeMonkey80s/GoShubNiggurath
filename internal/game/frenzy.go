@@ -21,8 +21,8 @@ const (
 
 var colorFrenzy = sdl.Color{R: 255, G: 80, B: 80, A: 255}
 
-// frenzyBurst is a short-lived visual effect showing Frenzy's four tentacle
-// arms lashing out simultaneously from the player to the four cardinal
+// frenzyBurst is a short-lived visual effect showing Frenzy's eight tentacle
+// arms lashing out simultaneously from the player to the eight surrounding
 // neighbours. Its damage is resolved immediately on activation.
 type frenzyBurst struct {
 	x, y     int
@@ -47,9 +47,9 @@ func (g *Game) updateFrenzies(dt time.Duration) {
 	})
 }
 
-// drawFrenzy renders four simultaneous cardinal arms as double-line tentacles
-// with bright tips, plus a brief semi-transparent red flash over the attacked
-// cells. The arms extend outward over the first phase and fade in the second.
+// drawFrenzy renders eight simultaneous arms as tentacles with bright tips,
+// plus a brief semi-transparent red flash over the attacked cells. The arms
+// extend outward over the first phase and fade in the second.
 func (g *Game) drawFrenzy(f *frenzyBurst) error {
 	if g.font == nil {
 		return nil
@@ -64,7 +64,7 @@ func (g *Game) drawFrenzy(f *frenzyBurst) error {
 	flashAlpha := uint8(math.Round(70 * extend * float64(alpha) / 255))
 	armAlpha := uint8(math.Round(float64(alpha) * extend))
 
-	for _, d := range cardinalSteps {
+	for _, d := range surroundSteps {
 		nx := f.x + d.x
 		ny := f.y + d.y
 
@@ -77,9 +77,16 @@ func (g *Game) drawFrenzy(f *frenzyBurst) error {
 		}
 
 		if armAlpha > 0 {
-			glyph := '═'
-			if d.x == 0 {
+			var glyph rune
+			switch {
+			case d.x == 0:
 				glyph = '║'
+			case d.y == 0:
+				glyph = '═'
+			case d.x*d.y < 0:
+				glyph = '/'
+			default:
+				glyph = '\\'
 			}
 			if err := g.blitGlyphAlpha(g.glyphDest(float64(nx), float64(ny)), glyph, colorFrenzy, armAlpha); err != nil {
 				return err

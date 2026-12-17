@@ -89,7 +89,6 @@ func TestSpaceOnExitTravelsToNextMap(t *testing.T) {
 		bloody:      map[pos]bool{{x: 1, y: 1}: true},
 		corpses:     map[pos]int{{x: 1, y: 1}: 1},
 		acid:        map[pos]int{{x: 1, y: 1}: 5},
-		visited:     map[pos]bool{{x: 1, y: 1}: true},
 	}
 
 	if g.handleKey(sdl.K_SPACE) {
@@ -176,8 +175,8 @@ func TestSpaceOnExitTravelsToNextMap(t *testing.T) {
 		len(g.bloody) != 0 || len(g.corpses) != 0 || len(g.acid) != 0 {
 		t.Fatalf("world state was not reset after travel")
 	}
-	if !g.visited[pos{x: 2, y: 1}] || len(g.visited) != 1 {
-		t.Fatalf("visited = %v, want only the new spawn", g.visited)
+	if g.player.facing != (pos{}) {
+		t.Fatalf("facing = %+v, want reset after travel", g.player.facing)
 	}
 }
 

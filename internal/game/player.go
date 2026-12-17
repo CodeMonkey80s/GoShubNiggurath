@@ -39,6 +39,15 @@ const (
 	// origin and fade back in at the destination.
 	teleportFadeDuration = 150 * time.Millisecond
 
+	// teleportDistance is how many tiles the player blinks in their facing
+	// direction when using Teleport. The blink stops short at the first
+	// non-walkable tile.
+	teleportDistance = 4
+
+	// teleportStunTurns is how many turns a monster standing next to the
+	// Teleport landing tile is stunned for.
+	teleportStunTurns = 2
+
 	// Starting vitals. Health and action points begin below their maximums so
 	// the HUD reads as partially drained from the first frame.
 	initialHP    = 3
@@ -72,19 +81,19 @@ var abilityDefs = [abilityCount]abilityDef{
 	abilityStomp:      {key: 's', cost: 1},
 	abilityTeleport:   {key: 't', cost: 1},
 	abilityBleat:      {key: 'b', cost: 1},
-	abilityFrenzy:     {key: 'f', cost: 1},
+	abilityFrenzy:     {key: 'f', cost: 2},
 	abilityRegenerate: {key: 'r', cost: 1},
 }
 
 // abilityActivations maps each ability to its activation handler. Abilities
-// with a nil handler are either not implemented yet or, like Bleat, activated
-// by a modified direction key instead of directly. Keeping the handlers in a
+// with a nil handler are not implemented yet. Keeping the handlers in a
 // separate table avoids an initialization cycle with abilityCosts, which the
 // handlers read.
 var abilityActivations = [abilityCount]func(*Game){
 	abilityMutate:     (*Game).mutatePlayer,
 	abilityStomp:      (*Game).stompPlayer,
 	abilityTeleport:   (*Game).teleportPlayer,
+	abilityBleat:      (*Game).bleatPlayer,
 	abilityFrenzy:     (*Game).frenzyPlayer,
 	abilityRegenerate: (*Game).regeneratePlayer,
 }
@@ -113,6 +122,10 @@ type Player struct {
 	Name  string
 	Glyph rune
 	X, Y  int
+
+	// facing is the last direction the player moved (via hjkl), reused by the
+	// Bleat and Teleport abilities. A zero pos means no direction is recorded.
+	facing pos
 
 	// Vitals shown in the HUD. HP and AP are current values; MaxHP and MaxAP
 	// are the caps they can never exceed.
@@ -260,6 +273,7 @@ func (p *Player) resetForMap(x, y int) {
 	p.healFor = 0
 	p.bloodiedUntil = 0
 	p.stunnedTurns = 0
+	p.facing = pos{}
 	p.hidden = false
 }
 
@@ -409,13 +423,17 @@ func (g *Game) stompPlayer() {
 	})
 }
 
-// bleatPlayer activates the Bleat ability in direction dir when the player
-// has enough ability points: it spends the ability's AP cost, launches a
-// visual beam until it meets a non-walkable tile, confuses every monster
-// along the beam and consumes one turn. Input is ignored during a slide or
-// bump.
-func (g *Game) bleatPlayer(dir pos) {
-	g.activateAbility(abilityBleat, nil, func() {
+// bleatPlayer activates the Bleat ability in the player's last movement
+// direction when the player has enough ability points: it spends the ability's
+// AP cost, launches a visual beam until it meets a non-walkable tile, confuses
+// every monster along the beam and consumes one turn. It denies (without
+// spending AP) when the player has not moved yet. Input is ignored during a
+// slide or bump.
+func (g *Game) bleatPlayer() {
+	dir := g.player.facing
+	g.activateAbility(abilityBleat, func() bool {
+		return dir != (pos{})
+	}, func() {
 		from := pos{x: g.player.X, y: g.player.Y}
 		endpoint := from
 		confused := false
@@ -443,22 +461,26 @@ func (g *Game) bleatPlayer(dir pos) {
 }
 
 // frenzyPlayer activates the Frenzy ability when the player has enough ability
-// points: it spends the ability's AP cost, deals one damage to every monster
-// on the four cardinal neighbouring tiles, plays the four-way tentacle burst
-// and consumes one turn. Diagonals and pods are not affected. Input is ignored
-// during a slide or bump.
+// points: it spends the ability's AP cost, then hits every monster on the
+// eight surrounding tiles. A stunned or confused monster is killed instantly,
+// while any other monster takes one damage. It plays the tentacle burst and
+// consumes one turn. Input is ignored during a slide or bump.
 func (g *Game) frenzyPlayer() {
 	g.activateAbility(abilityFrenzy, nil, func() {
 		from := pos{x: g.player.X, y: g.player.Y}
-		targets := make([]*monster, 0, len(cardinalSteps))
-		for _, d := range cardinalSteps {
+		targets := make([]*monster, 0, len(surroundSteps))
+		for _, d := range surroundSteps {
 			if m := g.monsterAt(from.x+d.x, from.y+d.y); m != nil {
 				targets = append(targets, m)
 			}
 		}
 		g.playSound(soundCueAbilityFrenzy)
 		for _, m := range targets {
-			g.attackMonster(m)
+			if m.stunned() || m.confused() {
+				g.killMonster(m)
+			} else {
+				g.attackMonster(m)
+			}
 		}
 		g.frenzies = append(g.frenzies, newFrenzyBurst(from))
 	})
@@ -507,44 +529,39 @@ func (g *Game) consumePlayer() {
 	g.waitPlayerWithSound(!consumed)
 }
 
-// visit marks a tile as visited so it can be selected as a teleport target.
-func (g *Game) visit(x, y int) {
-	if g.visited == nil {
-		g.visited = make(map[pos]bool)
-	}
-	g.visited[pos{x: x, y: y}] = true
-}
-
-// randomVisitedTile picks a pseudo-random previously visited tile other than
-// from. It returns false when no such tile exists.
-func (g *Game) randomVisitedTile(from pos) (pos, bool) {
-	if g.rng == nil || g.gameMap == nil {
+// blinkDestination ray-casts up to teleportDistance tiles in the player's
+// facing direction, stopping at the first non-walkable tile. It returns the
+// landing tile and whether there is any valid destination. Monsters do not
+// block the ray; they are handled by the caller.
+func (g *Game) blinkDestination() (pos, bool) {
+	if g.player == nil || g.player.facing == (pos{}) {
 		return pos{}, false
 	}
-	// Walk the grid in row-major order so seeded selection stays deterministic.
-	var cells []pos
-	gridCells(g.gameMap, func(x, y int, _ rune) {
-		p := pos{x: x, y: y}
-		if p == from || !g.visited[p] {
-			return
+	from := pos{x: g.player.X, y: g.player.Y}
+	endpoint := from
+	for range teleportDistance {
+		next := pos{x: endpoint.x + g.player.facing.x, y: endpoint.y + g.player.facing.y}
+		tile, ok := g.tileAt(next.x, next.y)
+		if !ok || !tile.IsWalkable {
+			break
 		}
-		cells = append(cells, p)
-	})
-	if len(cells) == 0 {
+		endpoint = next
+	}
+	if endpoint == from {
 		return pos{}, false
 	}
-	return cells[g.rng.Intn(len(cells))], true
+	return endpoint, true
 }
 
-// teleportPlayer handles the Teleport ability, immediately teleporting the
-// player to a pseudo-random previously visited tile. It spends the ability's
-// AP cost and one turn, and kills any monster on the destination.
+// teleportPlayer handles the Teleport ability: it blinks the player up to
+// teleportDistance tiles in their facing direction, stopping at the first
+// non-walkable tile, kills any monster on the landing tile and stuns its
+// neighbours. It spends the ability's AP cost and one turn.
 func (g *Game) teleportPlayer() {
 	var target pos
 	g.activateAbility(abilityTeleport, func() bool {
-		current := pos{x: g.player.X, y: g.player.Y}
 		var ok bool
-		target, ok = g.randomVisitedTile(current)
+		target, ok = g.blinkDestination()
 		return ok
 	}, func() {
 		if m := g.monsterAt(target.x, target.y); m != nil {
@@ -554,8 +571,12 @@ func (g *Game) teleportPlayer() {
 		g.player.X, g.player.Y = target.x, target.y
 		g.player.teleportElapsed = 0
 		g.player.teleporting = true
-		g.visit(target.x, target.y)
 		g.playSound(soundCueAbilityTeleport)
+		for _, d := range surroundSteps {
+			if m := g.monsterAt(target.x+d.x, target.y+d.y); m != nil {
+				m.stunnedTurns = teleportStunTurns
+			}
+		}
 		g.triggerAcid(target.x, target.y, g.turn+1)
 	})
 }
@@ -569,6 +590,10 @@ func (g *Game) movePlayer(dx, dy int) {
 	if g.player.busy() {
 		return
 	}
+
+	// Every move attempt (including a blocked bump and a free pod smash) updates
+	// the direction Bleat and Teleport fire in.
+	g.player.facing = pos{x: dx, y: dy}
 
 	x, y := g.player.X+dx, g.player.Y+dy
 
@@ -623,7 +648,6 @@ func (g *Game) movePlayer(dx, dy int) {
 			g.player.X, g.player.Y = x, y
 			g.player.elapsed = 0
 			g.player.animating = true
-			g.visit(x, y)
 			g.playSound(soundCuePlayerMove)
 			if tile.IsHazardous {
 				g.attackPlayerOnTurn(g.turn + 1)
