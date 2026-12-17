@@ -398,6 +398,13 @@ func (g *Game) update(dt time.Duration) {
 	g.updateFloaters(dt)
 }
 
+// nextTurn returns the turn number that player-phase actions resolving before
+// advanceTurn belong to. Monsters act after advanceTurn increments g.turn and
+// therefore use g.turn directly.
+func (g *Game) nextTurn() int {
+	return g.turn + 1
+}
+
 // advanceTurn moves the world forward by one game turn. It is called on every
 // player move attempt. Pods roll to spawn, and every movable entity
 // accumulates energy toward its next action according to its speed.

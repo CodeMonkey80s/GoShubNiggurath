@@ -198,7 +198,7 @@ func (g *Game) spawnMonster(def config.Monster, x, y int) *monster {
 func (g *Game) attackMonster(m *monster) {
 	// Player attacks resolve before advanceTurn increments g.turn, so the hit
 	// belongs to the upcoming turn.
-	g.attackMonsterOnTurn(m, g.turn+1)
+	g.attackMonsterOnTurn(m, g.nextTurn())
 }
 
 // attackMonsterOnTurn applies damage to m attributed to hitTurn, allowing
@@ -230,7 +230,7 @@ func (g *Game) attackMonsterOnTurn(m *monster, hitTurn int) {
 // killMonster kills a monster immediately on the upcoming turn, leaving a
 // corpse. A Bloater also leaves its acid pool behind.
 func (g *Game) killMonster(m *monster) {
-	g.killMonsterOnTurn(m, g.turn+1)
+	g.killMonsterOnTurn(m, g.nextTurn())
 }
 
 // killMonsterOnTurn kills a monster immediately and attributes any Bloater

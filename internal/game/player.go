@@ -590,7 +590,7 @@ func (g *Game) teleportPlayer() {
 		if stunned {
 			g.playSound(soundCueEnemyStun)
 		}
-		g.triggerAcid(target.x, target.y, g.turn+1)
+		g.triggerAcid(target.x, target.y, g.nextTurn())
 	})
 }
 
@@ -654,7 +654,7 @@ func (g *Game) movePlayer(dx, dy int) {
 			if ok && tile.IsHazardous {
 				// This hit resolves before advanceTurn increments the turn, so
 				// attribute it to the upcoming turn like player attacks.
-				g.attackPlayerOnTurn(g.turn+1, damageSourceHazard, nil)
+				g.attackPlayerOnTurn(g.nextTurn(), damageSourceHazard, nil)
 			}
 		} else {
 			g.player.fromX, g.player.fromY = g.player.X, g.player.Y
@@ -663,9 +663,9 @@ func (g *Game) movePlayer(dx, dy int) {
 			g.player.animating = true
 			g.playSound(soundCuePlayerMove)
 			if tile.IsHazardous {
-				g.attackPlayerOnTurn(g.turn+1, damageSourceHazard, nil)
+				g.attackPlayerOnTurn(g.nextTurn(), damageSourceHazard, nil)
 			}
-			g.triggerAcid(x, y, g.turn+1)
+			g.triggerAcid(x, y, g.nextTurn())
 		}
 	}
 
