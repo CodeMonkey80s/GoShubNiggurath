@@ -69,6 +69,21 @@ func TestBloaterHitLeavesAcidForFourteenTurnsWithoutStacking(t *testing.T) {
 	}
 }
 
+func TestAdvanceTurnPrunesExpiredAcid(t *testing.T) {
+	g, _ := newAcidTestGame(t, []string{
+		"#####",
+		"#...#",
+		"#####",
+	}, 1, 1)
+	g.placeAcid(2, 1, 0)
+	g.turn = acidTurns - 1
+
+	g.advanceTurn()
+	if len(g.acid) != 0 {
+		t.Fatalf("acid pools after expiry = %d, want 0", len(g.acid))
+	}
+}
+
 func TestBloaterKillingBlowLeavesCorpseAndAcid(t *testing.T) {
 	g, _ := newAcidTestGame(t, []string{
 		"#####",

@@ -504,6 +504,7 @@ func (g *Game) nextTurn() int {
 // accumulates energy toward its next action according to its speed.
 func (g *Game) advanceTurn() {
 	g.turn++
+	g.pruneExpiredAcid()
 	g.tickPods()
 
 	// The player starts ready and gains Normal speed each turn, restoring the

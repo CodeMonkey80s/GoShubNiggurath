@@ -33,6 +33,15 @@ func (g *Game) isAcid(x, y int) bool {
 	return ok && g.turn < until
 }
 
+// pruneExpiredAcid deletes acid pools whose expiry turn has been reached.
+func (g *Game) pruneExpiredAcid() {
+	for p, until := range g.acid {
+		if g.turn >= until {
+			delete(g.acid, p)
+		}
+	}
+}
+
 // clearAcid removes any acid pool from (x, y).
 func (g *Game) clearAcid(x, y int) {
 	delete(g.acid, pos{x: x, y: y})
