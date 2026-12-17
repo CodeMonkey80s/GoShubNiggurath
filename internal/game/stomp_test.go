@@ -110,6 +110,19 @@ func TestStompRefreshesStunDuration(t *testing.T) {
 	}
 }
 
+func TestStompDoesNotShortenLongerStun(t *testing.T) {
+	g, _ := newStompTestGame(t)
+	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 3, Speed: 100}, 2, 1)
+	m.stunnedTurns = stompStunTurns + 2
+
+	g.stompPlayer()
+
+	if m.stunnedTurns != stompStunTurns+1 {
+		t.Fatalf("stunnedTurns = %d after stomp, want %d (stun shortened)",
+			m.stunnedTurns, stompStunTurns+1)
+	}
+}
+
 func TestStompRequiresAbilityPointAndEnabledAbility(t *testing.T) {
 	g, player := newStompTestGame(t)
 	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 3, Speed: 100}, 2, 1)

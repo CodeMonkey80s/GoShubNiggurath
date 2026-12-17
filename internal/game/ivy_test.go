@@ -193,8 +193,8 @@ func TestIvyProjectileAppliesVariantEffectToMonsterBlocker(t *testing.T) {
 
 			switch name {
 			case ivyBlueName:
-				if blocker.hp != 2 || blocker.stunnedTurns != stompStunTurns {
-					t.Fatalf("Blue blocker HP/stun = %d/%d, want 2/%d", blocker.hp, blocker.stunnedTurns, stompStunTurns)
+				if blocker.hp != 2 || blocker.stunnedTurns != ivyBlueMonsterStunTurns {
+					t.Fatalf("Blue blocker HP/stun = %d/%d, want 2/%d", blocker.hp, blocker.stunnedTurns, ivyBlueMonsterStunTurns)
 				}
 			case ivyRedName:
 				if blocker.hp != 1 || blocker.stunned() {

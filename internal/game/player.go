@@ -403,18 +403,14 @@ func (g *Game) mutatePlayer() {
 func (g *Game) stompPlayer() {
 	g.activateAbility(abilityStomp, nil, func() {
 		stunned := false
-		for dy := -1; dy <= 1; dy++ {
-			for dx := -1; dx <= 1; dx++ {
-				if dx == 0 && dy == 0 {
-					continue
-				}
-				nx, ny := g.player.X+dx, g.player.Y+dy
-				if m := g.monsterAt(nx, ny); m != nil {
-					m.stunnedTurns = stompStunTurns
-					stunned = true
-				}
-				g.destroyPod(nx, ny)
+		from := pos{x: g.player.X, y: g.player.Y}
+		for _, d := range surroundSteps {
+			nx, ny := from.x+d.x, from.y+d.y
+			if m := g.monsterAt(nx, ny); m != nil {
+				stunMonster(m, stompStunTurns)
+				stunned = true
 			}
+			g.destroyPod(nx, ny)
 		}
 		g.playSound(soundCueAbilityStomp)
 		if stunned {
@@ -572,10 +568,15 @@ func (g *Game) teleportPlayer() {
 		g.player.teleportElapsed = 0
 		g.player.teleporting = true
 		g.playSound(soundCueAbilityTeleport)
+		stunned := false
 		for _, d := range surroundSteps {
 			if m := g.monsterAt(target.x+d.x, target.y+d.y); m != nil {
-				m.stunnedTurns = max(m.stunnedTurns, teleportStunTurns)
+				stunMonster(m, teleportStunTurns)
+				stunned = true
 			}
+		}
+		if stunned {
+			g.playSound(soundCueEnemyStun)
 		}
 		g.triggerAcid(target.x, target.y, g.turn+1)
 	})

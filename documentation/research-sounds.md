@@ -122,8 +122,9 @@ monster config or AI.
   needs no extra cue, or layer with the hurt cue).
 - Take damage from any source -> `sfx_enemy_hurt`.
 - Die and leave corpse -> `sfx_enemy_death`.
-- Stunned by Stomp or Blue Ivy -> `sfx_enemy_stun` (Stomp already plays
-  `sfx_ability_stomp`; avoid stacking too many simultaneous cues).
+- Stunned by Stomp, Teleport or Blue Ivy -> `sfx_enemy_stun` (Stomp and
+  Teleport already play their ability cue; avoid stacking too many simultaneous
+  cues).
 - Confused by Bleat -> optional `sfx_enemy_confuse`; Bleat activation cue
   already communicates the ability.
 - Confused monsters mostly wait (75%) or step randomly (25%); no dedicated cue
@@ -193,7 +194,7 @@ implemented by pitch/rate/volume variation on shared assets.
 | 24 | `sfx_ivy_fire_blue` | Blue Ivy fires a stunning projectile |
 | 25 | `sfx_ivy_fire_red` | Red Ivy fires a damaging projectile |
 | 26 | `sfx_monster_teleport` | Mindflyer teleports |
-| 27 | `sfx_enemy_stun` | Monster is stunned by Stomp or Blue Ivy |
+| 27 | `sfx_enemy_stun` | Monster is stunned by Stomp, Teleport or Blue Ivy |
 | 28 | `sfx_acid_place` | Bloater hit places/refreshes acid |
 | 29 | `sfx_acid_burn` | Player enters acid and takes damage |
 | 30 | `sfx_travel` | Forward exit fade / map transition |

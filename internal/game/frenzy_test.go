@@ -96,6 +96,28 @@ func TestFrenzyExecutesStunnedAndConfusedMonsters(t *testing.T) {
 	}
 }
 
+func TestFrenzyExecutionLeavesBloaterAcid(t *testing.T) {
+	grid := []string{
+		"#####",
+		"#...#",
+		"#...#",
+		"#...#",
+		"#####",
+	}
+	g, _ := newFrenzyTestGame(t, grid)
+	bloater := g.spawnMonster(config.Monster{Glyph: "B", Name: bloaterName, HP: 5, Speed: 0}, 2, 1)
+	bloater.stunnedTurns = stompStunTurns
+
+	g.frenzyPlayer()
+
+	if !bloater.dead {
+		t.Fatal("stunned Bloater was not executed")
+	}
+	if !g.isAcid(2, 1) {
+		t.Fatal("executed Bloater did not leave acid on its tile")
+	}
+}
+
 func TestFrenzyKillsAllNeighboursSafely(t *testing.T) {
 	grid := []string{
 		"#####",

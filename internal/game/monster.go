@@ -98,7 +98,8 @@ type monster struct {
 	bloodiedUntil int
 
 	// stunnedTurns is how many upcoming turns the monster still skips because
-	// of Stomp. Decremented once per game turn in advanceTurn.
+	// of Stomp, Teleport or a Blue Ivy shot. Decremented once per game turn
+	// in advanceTurn.
 	stunnedTurns int
 
 	// confusedTurns is how many upcoming turns the monster stays confused
@@ -136,10 +137,19 @@ func (m *monster) confuse() {
 	m.repositionDir = pos{}
 }
 
+// stunMonster applies a stun of turns upcoming turns without shortening an
+// existing longer stun.
+func stunMonster(m *monster, turns int) {
+	if m == nil || turns <= 0 {
+		return
+	}
+	m.stunnedTurns = max(m.stunnedTurns, turns)
+}
+
 // monsterVisible reports whether the monster should be rendered. Ordinary
 // monsters are always visible; a Lurker is visible for its first
 // lurkerHideTurns turns after spawning, while briefly attacking, and while
-// stunned by Stomp or confused by Bleat.
+// stunned or confused.
 func (g *Game) monsterVisible(m *monster) bool {
 	if m.def.Name != lurkerName {
 		return true
@@ -197,24 +207,35 @@ func (g *Game) attackMonsterOnTurn(m *monster, hitTurn int) {
 	g.playSound(soundCueAttack)
 	g.spawnFloater(m.x, m.y, "1", g.bloodBrightColor())
 
-	switch {
-	case m.hp <= 0:
-		g.killMonster(m)
-	case m.hp == 1:
+	if m.hp <= 0 {
+		g.killMonsterOnTurn(m, hitTurn)
+		return
+	}
+	if m.def.Name == bloaterName {
+		g.placeAcid(m.x, m.y, hitTurn)
+	}
+	if m.hp == 1 {
 		if !g.bloodDisabled {
 			m.bloodiedUntil = hitTurn + bloodiedTurns
 		}
 		g.splashBlood(m.x, m.y)
 	}
+}
+
+// killMonster kills a monster immediately on the upcoming turn, leaving a
+// corpse and splashing blood around its tile. A Bloater also leaves its acid
+// pool behind.
+func (g *Game) killMonster(m *monster) {
+	g.killMonsterOnTurn(m, g.turn+1)
+}
+
+// killMonsterOnTurn kills a monster immediately and attributes any Bloater
+// acid pool to hitTurn.
+func (g *Game) killMonsterOnTurn(m *monster, hitTurn int) {
+	g.playSound(soundCueEnemyDeath)
 	if m.def.Name == bloaterName {
 		g.placeAcid(m.x, m.y, hitTurn)
 	}
-}
-
-// killMonster kills a monster immediately, leaving a corpse and splashing
-// blood around its tile.
-func (g *Game) killMonster(m *monster) {
-	g.playSound(soundCueEnemyDeath)
 	if m.def.Name != sloughName {
 		g.placeCorpse(m.x, m.y)
 		g.splashBloodCross(m.x, m.y)
@@ -335,9 +356,9 @@ func (g *Game) drawStunMarker(m *monster) error {
 }
 
 // drawConfuseMarker renders the persistent amber '?' indicator swaying above
-// a confused monster. It follows the monster's interpolated position and stays
-// When the monster is also stunned its marker is shifted sideways so it does
-// not overlap the stun 'z'.
+// a confused monster. It follows the monster's interpolated position. When
+// the monster is also stunned its marker is shifted sideways so it does not
+// overlap the stun 'z'.
 func (g *Game) drawConfuseMarker(m *monster) error {
 	if !m.confused() || !g.monsterVisible(m) {
 		return nil

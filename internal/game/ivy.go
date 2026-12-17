@@ -17,6 +17,9 @@ const (
 	ivyChargeTurns = 2
 	// ivyBluePlayerStunTurns is how many player actions a Blue Ivy shot skips.
 	ivyBluePlayerStunTurns = 2
+	// ivyBlueMonsterStunTurns is how many upcoming monster turns a Blue Ivy
+	// shot skips when it hits another monster.
+	ivyBlueMonsterStunTurns = 4
 )
 
 // ivySpawn is one resolved, preplaced Ivy on a map.
@@ -111,7 +114,7 @@ func (g *Game) ivyFire(m *monster, playerPos pos) {
 	switch {
 	case hitMonster != nil:
 		if blue {
-			hitMonster.stunnedTurns = stompStunTurns
+			stunMonster(hitMonster, ivyBlueMonsterStunTurns)
 			g.playSound(soundCueEnemyStun)
 		} else {
 			g.attackMonsterOnTurn(hitMonster, g.turn)

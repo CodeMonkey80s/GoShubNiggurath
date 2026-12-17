@@ -195,6 +195,24 @@ func TestTeleportingIntoAcidDamagesPlayerAndRemovesPool(t *testing.T) {
 	}
 }
 
+func TestTeleportingOntoBloaterLeavesAndTriggersAcid(t *testing.T) {
+	g, player := newAcidTestGame(t, []string{
+		"#####",
+		"#...#",
+		"#####",
+	}, 1, 1)
+	player.facing = pos{x: 1, y: 0}
+	g.spawnMonster(config.Monster{Glyph: "B", Name: bloaterName, HP: 5, Speed: 0}, 3, 1)
+
+	g.teleportPlayer()
+	if player.HP != 2 {
+		t.Fatalf("HP = %d after teleporting onto a Bloater, want 2", player.HP)
+	}
+	if g.isAcid(3, 1) {
+		t.Fatal("acid left by landing Bloater was not consumed by teleport damage")
+	}
+}
+
 func TestBleatClearsOnlyAcidOnBeamPath(t *testing.T) {
 	g, player := newAcidTestGame(t, []string{
 		"#########",
