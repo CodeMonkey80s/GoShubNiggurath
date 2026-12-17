@@ -195,8 +195,6 @@ func logConfig(logger *slog.Logger, cfg *config.Config, settings gameSettings) {
 			"blood_dim", cfg.BloodDim,
 		),
 		slog.Group("options",
-			"map_always_explored", cfg.OptionMapAlwaysExplored,
-			"map_always_visible", cfg.OptionMapAlwaysVisible,
 			"hud_ability_keys", cfg.OptionHudAbilityKeys,
 			"indicator_size", cfg.IndicatorSize,
 			"sounds", cfg.Sounds,

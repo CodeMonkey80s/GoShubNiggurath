@@ -57,11 +57,7 @@ type Config struct {
 	BloodBright  string `toml:"blood_bright"`
 	BloodDim     string `toml:"blood_dim"`
 
-	// OptionMapAlwaysExplored and OptionMapAlwaysVisible are reserved
-	// placeholders and currently have no gameplay effect.
-	OptionMapAlwaysExplored bool `toml:"option_map_always_explored"`
-	OptionMapAlwaysVisible  bool `toml:"option_map_always_visible"`
-	OptionHudAbilityKeys    bool `toml:"option_hud_ability_keys"`
+	OptionHudAbilityKeys bool `toml:"option_hud_ability_keys"`
 
 	IndicatorSize float64 `toml:"indicator_size"`
 }
