@@ -41,7 +41,7 @@ func TestFrenzyKeyDamagesAllEightNeighboursAndSpendsAP(t *testing.T) {
 	southwest := g.spawnMonster(def, 1, 3)
 	southeast := g.spawnMonster(def, 3, 3)
 
-	if g.handleKey(sdl.Keycode(abilityKeys[abilityFrenzy])) {
+	if g.handleKey(sdl.Keycode(abilityKey(abilityFrenzy))) {
 		t.Fatal("frenzy key reported quit")
 	}
 

@@ -67,15 +67,18 @@ const (
 	abilityCount
 )
 
-// abilityDef describes one ability's keybinding and AP cost.
+// abilityDef describes one ability's keybinding, base AP cost and activation
+// handler. Mutate's cost escalates with the player's mutation level, so its
+// entry is the first tier's cost rather than a fixed price.
 type abilityDef struct {
-	key  rune
-	cost int
+	key      rune
+	cost     int
+	activate func(*Game)
 }
 
-// abilityDefs is the single source of truth for ability keys and base costs.
-// Mutate's cost escalates with the player's mutation level, so its entry is
-// the first tier's cost rather than a fixed price.
+// abilityDefs is the single source of truth for ability keys, costs and
+// handlers. Handlers are attached in init to avoid an initialization cycle
+// with abilityCost, which reads the table.
 var abilityDefs = [abilityCount]abilityDef{
 	abilityMutate:     {key: 'm', cost: 3},
 	abilityStomp:      {key: 's', cost: 1},
@@ -85,37 +88,22 @@ var abilityDefs = [abilityCount]abilityDef{
 	abilityRegenerate: {key: 'r', cost: 1},
 }
 
-// abilityActivations maps each ability to its activation handler. Abilities
-// with a nil handler are not implemented yet. Keeping the handlers in a
-// separate table avoids an initialization cycle with abilityCosts, which the
-// handlers read.
-var abilityActivations = [abilityCount]func(*Game){
-	abilityMutate:     (*Game).mutatePlayer,
-	abilityStomp:      (*Game).stompPlayer,
-	abilityTeleport:   (*Game).teleportPlayer,
-	abilityBleat:      (*Game).bleatPlayer,
-	abilityFrenzy:     (*Game).frenzyPlayer,
-	abilityRegenerate: (*Game).regeneratePlayer,
+func init() {
+	abilityDefs[abilityMutate].activate = (*Game).mutatePlayer
+	abilityDefs[abilityStomp].activate = (*Game).stompPlayer
+	abilityDefs[abilityTeleport].activate = (*Game).teleportPlayer
+	abilityDefs[abilityBleat].activate = (*Game).bleatPlayer
+	abilityDefs[abilityFrenzy].activate = (*Game).frenzyPlayer
+	abilityDefs[abilityRegenerate].activate = (*Game).regeneratePlayer
 }
 
-// abilityKeys is the key assigned to each ability, matching the keybindings
-// in the design doc.
-var abilityKeys = func() [abilityCount]rune {
-	var keys [abilityCount]rune
-	for id, def := range abilityDefs {
-		keys[id] = def.key
+// abilityKey returns the key assigned to an ability, or '?' for an invalid id.
+func abilityKey(id int) rune {
+	if id < 0 || id >= abilityCount {
+		return '?'
 	}
-	return keys
-}()
-
-// abilityCosts is the base AP cost of each ability.
-var abilityCosts = func() [abilityCount]int {
-	var costs [abilityCount]int
-	for id, def := range abilityDefs {
-		costs[id] = def.cost
-	}
-	return costs
-}()
+	return abilityDefs[id].key
+}
 
 // Player is the character controlled by the user.
 type Player struct {
@@ -353,9 +341,9 @@ func abilityCost(id int, p *Player) int {
 		return 0
 	}
 	if id == abilityMutate && p != nil {
-		return abilityCosts[id] + p.Mutations/2
+		return abilityDefs[id].cost + p.Mutations/2
 	}
-	return abilityCosts[id]
+	return abilityDefs[id].cost
 }
 
 // activateAbility runs the shared ability activation sequence: it ignores

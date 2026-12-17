@@ -84,8 +84,8 @@ func hudHelpLegendLines(cfg *config.Config) []string {
 		fmt.Sprintf("{%s}%c{theme_primary}  bright - current AP", themeAction, hudPointGlyph),
 		fmt.Sprintf("{%s}%c{theme_primary}  dim    - max AP", themeActionShade, hudPointGlyph),
 		"",
-		fmt.Sprintf("{%s}%c{theme_primary}  bright letter - ability usable", themeAbility, abilityKeys[abilityStomp]),
-		fmt.Sprintf("{%s}%c{theme_primary}  dim letter    - not enough AP", themeAbilityShade, abilityKeys[abilityMutate]),
+		fmt.Sprintf("{%s}%c{theme_primary}  bright letter - ability usable", themeAbility, abilityKey(abilityStomp)),
+		fmt.Sprintf("{%s}%c{theme_primary}  dim letter    - not enough AP", themeAbilityShade, abilityKey(abilityMutate)),
 		"",
 	}
 

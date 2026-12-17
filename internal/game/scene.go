@@ -235,8 +235,8 @@ func isPlayerActionKey(sym sdl.Keycode) bool {
 // abilityForKey maps a key press to the ability it activates using the same
 // abilityKeys table the HUD displays.
 func abilityForKey(sym sdl.Keycode) (int, bool) {
-	for id, key := range abilityKeys {
-		if sym == sdl.Keycode(key) {
+	for id, def := range abilityDefs {
+		if sym == sdl.Keycode(def.key) {
 			return id, true
 		}
 	}
@@ -249,7 +249,7 @@ func (g *Game) handleAbilityKey(id int) {
 	if id < 0 || id >= abilityCount {
 		return
 	}
-	if activate := abilityActivations[id]; activate != nil {
+	if activate := abilityDefs[id].activate; activate != nil {
 		activate(g)
 	}
 }

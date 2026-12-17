@@ -140,7 +140,7 @@ func abilityGlyph(id int, keys bool) rune {
 		return '?'
 	}
 	if keys {
-		return abilityKeys[id]
+		return abilityKey(id)
 	}
 	return '0' + rune(id)
 }

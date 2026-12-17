@@ -230,7 +230,7 @@ func TestBleatClearsOnlyAcidOnBeamPath(t *testing.T) {
 	}
 
 	player.facing = pos{x: 1, y: 0}
-	g.handleKey(sdl.Keycode(abilityKeys[abilityBleat]))
+	g.handleKey(sdl.Keycode(abilityKey(abilityBleat)))
 	if player.X != 2 || player.Y != 2 {
 		t.Fatalf("player moved to (%d, %d) instead of casting bleat", player.X, player.Y)
 	}

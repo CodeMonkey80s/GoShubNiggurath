@@ -374,7 +374,8 @@ func TestEndScreenCursorBlinksThreeTimesThenStops(t *testing.T) {
 }
 
 func TestAbilityForKeyMatchesHudKeys(t *testing.T) {
-	for id, key := range abilityKeys {
+	for id, def := range abilityDefs {
+		key := def.key
 		got, ok := abilityForKey(sdl.Keycode(key))
 		if !ok || got != id {
 			t.Fatalf("abilityForKey(%q) = %d, %v; want %d, true", key, got, ok, id)

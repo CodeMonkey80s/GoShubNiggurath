@@ -61,7 +61,7 @@ func newBleatTestGame(t *testing.T, grid []string, px, py int) (*Game, *Player) 
 // bleat sets the player's facing to dir and presses the Bleat key.
 func bleat(g *Game, dir pos) bool {
 	g.player.facing = dir
-	return g.handleKey(sdl.Keycode(abilityKeys[abilityBleat]))
+	return g.handleKey(sdl.Keycode(abilityKey(abilityBleat)))
 }
 
 func TestBleatFacingDirectionConfusesEnemiesAlongBeamAndSpendsAP(t *testing.T) {
@@ -147,7 +147,7 @@ func TestBleatDeniesWithoutFacing(t *testing.T) {
 	g, player := newBleatTestGame(t, grid, 2, 1)
 	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 3, Speed: 0}, 1, 1)
 
-	if g.handleKey(sdl.Keycode(abilityKeys[abilityBleat])) {
+	if g.handleKey(sdl.Keycode(abilityKey(abilityBleat))) {
 		t.Fatal("b reported quit")
 	}
 	if player.AP != 3 || g.turn != 0 || len(g.beams) != 0 || m.confused() {

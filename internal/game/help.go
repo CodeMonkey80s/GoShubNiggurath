@@ -47,7 +47,7 @@ func abilityHelpKey(id int) string {
 	if id < 0 || id >= abilityCount {
 		return "?"
 	}
-	return string(abilityKeys[id])
+	return string(abilityKey(id))
 }
 
 // helpKeybindings returns the rows and ability rows for the player's enabled

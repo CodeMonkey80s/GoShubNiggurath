@@ -42,7 +42,7 @@ func TestStompKeyStunsAllNeighboursAndSpendsAP(t *testing.T) {
 	southeast := g.spawnMonster(def, 3, 3)
 	distant := g.spawnMonster(def, 4, 2)
 
-	if g.handleKey(sdl.Keycode(abilityKeys[abilityStomp])) {
+	if g.handleKey(sdl.Keycode(abilityKey(abilityStomp))) {
 		t.Fatal("stomp key reported quit")
 	}
 
