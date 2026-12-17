@@ -122,4 +122,5 @@ func (g *Game) setTileKey(x, y int, key string) {
 	}
 	row[x] = keyRunes[0]
 	g.gameMap.Grid[y] = string(row)
+	g.display.mapLayerDirty = true
 }

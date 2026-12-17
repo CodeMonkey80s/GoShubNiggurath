@@ -554,14 +554,16 @@ func (g *Game) render() error {
 		return err
 	}
 
-	for row, line := range g.gameMap.Grid {
-		col := 0
-		for _, key := range line {
-			if err := g.drawTile(col, row, key); err != nil {
-				return err
-			}
-			col++
+	if err := g.ensureMapLayer(); err != nil {
+		return err
+	}
+	if g.display.mapLayer != nil {
+		if err := g.display.renderer.Copy(g.display.mapLayer, nil, nil); err != nil {
+			return err
 		}
+	}
+	if err := g.drawDynamicTiles(); err != nil {
+		return err
 	}
 
 	for p := range g.corpses {
@@ -682,9 +684,9 @@ func (g *Game) drawMonsters() error {
 	return nil
 }
 
-// tileAppearance resolves the glyph and colors used to draw the map cell
-// (col, row) for map glyph key, including pod and acid overrides.
-func (g *Game) tileAppearance(col, row int, key rune) (rune, sdl.Color, sdl.Color) {
+// baseTileAppearance resolves the static glyph and colors for map glyph key,
+// without dynamic charged-pod or acid overrides.
+func (g *Game) baseTileAppearance(key rune) (rune, sdl.Color, sdl.Color) {
 	glyph := key
 	var fg, bg sdl.Color
 
@@ -695,9 +697,6 @@ func (g *Game) tileAppearance(col, row int, key rune) (rune, sdl.Color, sdl.Colo
 			bg = g.tileColor(tile.Bg, colorBlack)
 			if tile.IsPod {
 				fg = colorPodEmpty
-				if g.podContainsMonster(col, row) {
-					fg = colorPodCharged
-				}
 			}
 		} else {
 			glyph = '?'
@@ -708,18 +707,124 @@ func (g *Game) tileAppearance(col, row int, key rune) (rune, sdl.Color, sdl.Colo
 		fg = colorWhite
 		bg = colorBlack
 	}
+	return glyph, fg, bg
+}
 
+// tileAppearance resolves the glyph and colors used to draw the map cell
+// (col, row) for map glyph key, including pod and acid overrides.
+func (g *Game) tileAppearance(col, row int, key rune) (rune, sdl.Color, sdl.Color) {
+	glyph, fg, bg := g.baseTileAppearance(key)
+	if g.tiles != nil {
+		if tile, ok := g.tiles.LookupRune(key); ok && tile.IsPod && g.podContainsMonster(col, row) {
+			fg = colorPodCharged
+		}
+	}
 	if g.isAcid(col, row) {
 		glyph = acidGlyph
 		fg = colorAcid
 	}
-
 	return glyph, fg, bg
 }
 
-func (g *Game) drawTile(col, row int, key rune) error {
-	glyph, fg, bg := g.tileAppearance(col, row, key)
+func (g *Game) drawBaseTile(col, row int, key rune) error {
+	glyph, fg, bg := g.baseTileAppearance(key)
 	return g.drawGlyph(col, row, glyph, fg, bg)
+}
+
+// ensureMapLayer rebuilds the cached static map texture when invalidated.
+func (g *Game) ensureMapLayer() error {
+	font := g.display.font
+	if font == nil {
+		return nil
+	}
+	if g.display.mapLayer != nil && !g.display.mapLayerDirty {
+		return nil
+	}
+	if g.display.mapLayer != nil {
+		_ = g.display.mapLayer.Destroy()
+		g.display.mapLayer = nil
+	}
+
+	width := viewportCols * font.cellWidth
+	height := viewportRows * font.cellHeight
+	renderer := g.display.renderer
+	layer, err := renderer.CreateTexture(sdl.PIXELFORMAT_ARGB8888, sdl.TEXTUREACCESS_TARGET, width, height)
+	if err != nil {
+		return fmt.Errorf("creating map layer texture: %w", err)
+	}
+
+	previous := renderer.GetRenderTarget()
+	if err := renderer.SetRenderTarget(layer); err != nil {
+		_ = layer.Destroy()
+		return fmt.Errorf("binding map layer texture: %w", err)
+	}
+	drawErr := renderer.SetDrawColor(0, 0, 0, 255)
+	if drawErr == nil {
+		drawErr = renderer.Clear()
+	}
+	if drawErr == nil {
+		for row, line := range g.gameMap.Grid {
+			col := 0
+			for _, key := range line {
+				if err := g.drawBaseTile(col, row, key); err != nil {
+					drawErr = err
+					break
+				}
+				col++
+			}
+			if drawErr != nil {
+				break
+			}
+		}
+	}
+	restoreErr := renderer.SetRenderTarget(previous)
+	if drawErr != nil {
+		_ = layer.Destroy()
+		return drawErr
+	}
+	if restoreErr != nil {
+		_ = layer.Destroy()
+		return fmt.Errorf("restoring render target: %w", restoreErr)
+	}
+	g.display.mapLayer = layer
+	g.display.mapLayerDirty = false
+	return nil
+}
+
+// drawDynamicTiles overlays tiles whose appearance changes during play:
+// charged pods and active acid pools.
+func (g *Game) drawDynamicTiles() error {
+	if g.podSystem != nil {
+		for _, rule := range g.podSystem.rules {
+			for _, pod := range rule.pods {
+				if pod.destroyed || !pod.hasMonster {
+					continue
+				}
+				key, ok := g.gameMap.RuneAt(pod.x, pod.y)
+				if !ok {
+					continue
+				}
+				glyph, _, bg := g.baseTileAppearance(key)
+				if err := g.drawGlyph(pod.x, pod.y, glyph, colorPodCharged, bg); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	for p, until := range g.acid {
+		if g.turn >= until {
+			continue
+		}
+		key, ok := g.gameMap.RuneAt(p.x, p.y)
+		if !ok {
+			continue
+		}
+		_, _, bg := g.baseTileAppearance(key)
+		if err := g.drawGlyph(p.x, p.y, acidGlyph, colorAcid, bg); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // drawPlayer renders the player glyph over the map, interpolated between

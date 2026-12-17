@@ -19,6 +19,11 @@ type display struct {
 	overlay       *sdl.Texture
 	scale         int32
 
+	// mapLayer caches the static map tiles in a texture. It is rebuilt when
+	// mapLayerDirty is set (on map change or a tile mutation).
+	mapLayer      *sdl.Texture
+	mapLayerDirty bool
+
 	sdlReady bool
 	imgReady bool
 }
@@ -134,6 +139,10 @@ func computeScale(cfg *config.Config) int32 {
 // Close releases SDL resources in reverse order of creation. It is safe to
 // call multiple times.
 func (d *display) Close() {
+	if d.mapLayer != nil {
+		_ = d.mapLayer.Destroy()
+		d.mapLayer = nil
+	}
 	if d.overlay != nil {
 		_ = d.overlay.Destroy()
 		d.overlay = nil

@@ -191,6 +191,7 @@ func (g *Game) enterMap(nextMap *config.Map, podSystem *podSystem, terminals []*
 	g.corpses = make(map[pos]int)
 	g.acid = make(map[pos]int)
 	g.clearPendingInput()
+	g.display.mapLayerDirty = true
 
 	g.player.resetForMap(spawnX, spawnY)
 
