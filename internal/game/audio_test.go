@@ -174,6 +174,15 @@ func wantSingleCue(t *testing.T, audio *recordingAudio, want soundCue) {
 	}
 }
 
+func TestMixAudioCloseIsIdempotent(t *testing.T) {
+	a := &mixAudio{closed: true}
+	a.close()
+	a.close()
+	if !a.closed {
+		t.Fatal("close cleared the closed flag")
+	}
+}
+
 func TestMixAudioMutedPlaySuppressed(t *testing.T) {
 	a := &mixAudio{muted: true}
 	if err := a.play(soundCuePlayerMove); err != nil {

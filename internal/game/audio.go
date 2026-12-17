@@ -159,6 +159,7 @@ type mixAudio struct {
 	musicPlaying bool
 	musicWanted  bool
 	muted        bool
+	closed       bool
 }
 
 // newMixAudio initializes SDL_mixer and loads every sound variant and music
@@ -173,11 +174,13 @@ func newMixAudio(logger *slog.Logger, dir string) (*mixAudio, error) {
 		return nil, nil
 	}
 	if err := mix.Init(0); err != nil {
+		sdl.QuitSubSystem(sdl.INIT_AUDIO)
 		logger.Warn("initializing SDL_mixer", "error", err)
 		return nil, nil
 	}
 	if err := mix.OpenAudio(mix.DEFAULT_FREQUENCY, mix.DEFAULT_FORMAT, mix.DEFAULT_CHANNELS, 1024); err != nil {
 		mix.Quit()
+		sdl.QuitSubSystem(sdl.INIT_AUDIO)
 		logger.Warn("opening audio device", "error", err)
 		return nil, nil
 	}
@@ -291,11 +294,13 @@ func (a *mixAudio) setMuted(muted bool) error {
 	return nil
 }
 
-// close frees loaded chunks and music and shuts down SDL_mixer.
+// close frees loaded chunks and music and shuts down SDL_mixer and the SDL
+// audio subsystem. It is safe to call multiple times.
 func (a *mixAudio) close() {
-	if a == nil {
+	if a == nil || a.closed {
 		return
 	}
+	a.closed = true
 	a.stopMusic()
 	for cue := range a.music {
 		if a.music[cue] != nil {
@@ -313,6 +318,7 @@ func (a *mixAudio) close() {
 	}
 	mix.CloseAudio()
 	mix.Quit()
+	sdl.QuitSubSystem(sdl.INIT_AUDIO)
 }
 
 // playSound plays the given cue when audio is enabled and initialized.
