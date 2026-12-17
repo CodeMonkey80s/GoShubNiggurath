@@ -189,7 +189,7 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 			}
 		}
 	case sceneHelp, sceneHUDHelp, sceneExamine:
-		if sym == sdl.K_SPACE {
+		if sym == sdl.K_SPACE || sym == sdl.K_ESCAPE {
 			g.playSound(soundCueUIClose)
 			g.scene = scenePlaying
 		}

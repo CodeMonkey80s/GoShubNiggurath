@@ -52,8 +52,19 @@ func TestSceneHelpSpaceReturnsToPlaying(t *testing.T) {
 	}
 }
 
+func TestSceneHelpEscapeReturnsToPlaying(t *testing.T) {
+	g := &Game{scene: sceneHelp}
+
+	if g.handleKey(sdl.K_ESCAPE) {
+		t.Fatal("escape on help reported quit")
+	}
+	if g.scene != scenePlaying {
+		t.Fatalf("scene = %v after escape, want playing", g.scene)
+	}
+}
+
 func TestSceneHelpIgnoresOtherKeys(t *testing.T) {
-	for _, key := range []sdl.Keycode{sdl.K_h, sdl.K_ESCAPE, sdl.K_SLASH, sdl.K_j} {
+	for _, key := range []sdl.Keycode{sdl.K_h, sdl.K_SLASH, sdl.K_j} {
 		g := &Game{scene: sceneHelp}
 		if g.handleKey(key) {
 			t.Fatalf("key %v on help reported quit", key)

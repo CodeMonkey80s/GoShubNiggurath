@@ -70,8 +70,19 @@ func TestSceneExamineSpaceReturnsToPlaying(t *testing.T) {
 	}
 }
 
+func TestSceneExamineEscapeReturnsToPlaying(t *testing.T) {
+	g := &Game{scene: sceneExamine}
+
+	if g.handleKey(sdl.K_ESCAPE) {
+		t.Fatal("escape on examine reported quit")
+	}
+	if g.scene != scenePlaying {
+		t.Fatalf("scene = %v after escape, want playing", g.scene)
+	}
+}
+
 func TestSceneExamineIgnoresOtherKeys(t *testing.T) {
-	for _, key := range []sdl.Keycode{sdl.K_h, sdl.K_ESCAPE, sdl.K_x, sdl.K_j} {
+	for _, key := range []sdl.Keycode{sdl.K_h, sdl.K_x, sdl.K_j} {
 		g := &Game{scene: sceneExamine}
 		if g.handleKey(key) {
 			t.Fatalf("key %v on examine reported quit", key)
