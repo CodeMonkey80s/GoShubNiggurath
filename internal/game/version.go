@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"os/exec"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
@@ -11,9 +12,20 @@ import (
 
 const fallbackVersion = "v0"
 
-// latestVersion reads the most recent reachable git tag and validates that it
-// uses the game's monotonic vN version scheme.
+// injectedVersion can be set at build time with
+// -ldflags "-X lab47v1/internal/game.injectedVersion=vN".
+var injectedVersion string
+
+// latestVersion returns the build-time injected version when present, then a
+// valid module/VCS tag from build info, and finally falls back to reading the
+// most recent reachable git tag during development.
 func latestVersion(logger *slog.Logger) string {
+	if version := injectedVersion; isValidVersion(version) {
+		return version
+	}
+	if version := buildInfoVersion(); isValidVersion(version) {
+		return version
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
@@ -29,6 +41,24 @@ func latestVersion(logger *slog.Logger) string {
 		return fallbackVersion
 	}
 	return version
+}
+
+// buildInfoVersion extracts a valid version tag from the compiled module
+// metadata when the binary was built with VCS stamping.
+func buildInfoVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return ""
+	}
+	if isValidVersion(info.Main.Version) {
+		return info.Main.Version
+	}
+	for _, setting := range info.Settings {
+		if setting.Key == "vcs.tag" && isValidVersion(setting.Value) {
+			return setting.Value
+		}
+	}
+	return ""
 }
 
 // isValidVersion reports whether version is a monotonic tag of the form vN
