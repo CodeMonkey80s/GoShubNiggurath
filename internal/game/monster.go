@@ -125,10 +125,11 @@ func (m *monster) confused() bool {
 	return m.confusedTurns > 0
 }
 
-// confuse marks the monster confused for bleatConfuseTurns turns and clears
+// confuse adds bleatConfuseTurns turns to the monster's confusion and clears
 // its pursuit state so it reacquires a target normally after recovering.
+// Repeated hits stack, extending the confusion further each time.
 func (m *monster) confuse() {
-	m.confusedTurns = bleatConfuseTurns
+	m.confusedTurns += bleatConfuseTurns
 	m.pursuing = false
 	m.hasTarget = false
 	m.repositioning = false

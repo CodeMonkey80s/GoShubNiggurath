@@ -92,7 +92,7 @@ func TestStompRevealsLurkerWhileStunned(t *testing.T) {
 		g.advanceTurn()
 	}
 	if m.stunned() {
-		t.Fatal("Lurker is still stunned after four turns")
+		t.Fatal("Lurker is still stunned after six turns")
 	}
 	if g.monsterVisible(m) {
 		t.Fatal("Lurker should disappear again once Stomp wears off")

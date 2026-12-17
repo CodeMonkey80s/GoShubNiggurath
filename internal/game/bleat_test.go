@@ -222,7 +222,7 @@ func TestBleatConfusionExpiresAfterFiveTurns(t *testing.T) {
 	}
 }
 
-func TestBleatRefreshesConfusionDuration(t *testing.T) {
+func TestBleatConfusionDurationStacksOnRepeatedHits(t *testing.T) {
 	grid := []string{
 		"#####",
 		"#.@.#",
@@ -232,11 +232,15 @@ func TestBleatRefreshesConfusionDuration(t *testing.T) {
 	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 3, Speed: 100}, 1, 1)
 
 	g.handleKeyMod(sdl.K_h, sdl.KMOD_SHIFT) // one confused turn elapsed
-	g.advanceTurn()                         // two
-	g.handleKeyMod(sdl.K_h, sdl.KMOD_SHIFT) // refreshed: one confused turn elapsed again
+	g.advanceTurn()                         // another turn elapsed
+	if m.confusedTurns != bleatConfuseTurns-2 {
+		t.Fatalf("confusedTurns = %d after advancing, want %d", m.confusedTurns, bleatConfuseTurns-2)
+	}
 
-	if m.confusedTurns != bleatConfuseTurns-1 {
-		t.Fatalf("confusedTurns = %d after refresh, want %d", m.confusedTurns, bleatConfuseTurns-1)
+	g.handleKeyMod(sdl.K_h, sdl.KMOD_SHIFT) // adds another bleatConfuseTurns and consumes a turn
+	want := (bleatConfuseTurns - 2) + (bleatConfuseTurns - 1)
+	if m.confusedTurns != want {
+		t.Fatalf("confusedTurns = %d after second hit, want %d", m.confusedTurns, want)
 	}
 }
 

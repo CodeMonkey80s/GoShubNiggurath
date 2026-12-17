@@ -29,7 +29,7 @@ const (
 	healFlashDuration = 300 * time.Millisecond
 
 	// stompStunTurns is how many turns a monster caught by Stomp misses.
-	stompStunTurns = 4
+	stompStunTurns = 6
 
 	// bleatConfuseTurns is how many turns a monster hit by Bleat stays
 	// confused.

@@ -57,7 +57,7 @@ func TestStompKeyStunsAllNeighboursAndSpendsAP(t *testing.T) {
 	if distant.stunned() {
 		t.Fatal("stomp stunned a monster outside the surrounding tiles")
 	}
-	// The stomp turn itself is one of the four skipped turns, so the timer
+	// The stomp turn itself is one of the skipped turns, so the timer
 	// has already ticked down once during advanceTurn.
 	if north.stunnedTurns != stompStunTurns-1 {
 		t.Fatalf("stunnedTurns = %d, want %d", north.stunnedTurns, stompStunTurns-1)
@@ -67,14 +67,14 @@ func TestStompKeyStunsAllNeighboursAndSpendsAP(t *testing.T) {
 	}
 }
 
-func TestStompStunsForFourTurns(t *testing.T) {
+func TestStompStunsForSixTurns(t *testing.T) {
 	g, player := newStompTestGame(t)
 
 	m := g.spawnMonster(config.Monster{Glyph: "B", HP: 3, Speed: 100}, 2, 1)
 	startX, startY := m.x, m.y
 
 	g.stompPlayer()
-	// Let the remaining three stunned turns pass; the monster must stay put
+	// Let the remaining stunned turns pass; the monster must stay put
 	// and never hit the player.
 	for i := range stompStunTurns - 1 {
 		if m.stunnedTurns != stompStunTurns-1-i {
@@ -87,10 +87,10 @@ func TestStompStunsForFourTurns(t *testing.T) {
 		t.Fatalf("monster moved or attacked while stunned: pos (%d,%d), player HP %d", m.x, m.y, player.HP)
 	}
 	if m.stunned() {
-		t.Fatal("monster is still stunned after four turns")
+		t.Fatal("monster is still stunned after six turns")
 	}
 
-	// On the fifth turn the monster is free to act again.
+	// On the seventh turn the monster is free to act again.
 	g.advanceTurn()
 	if player.HP != 4 {
 		t.Fatalf("player HP = %d after stun expired, want 4 (monster should attack)", player.HP)
