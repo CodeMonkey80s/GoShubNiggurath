@@ -313,7 +313,7 @@ func TestShoggothDoesNotTeleportAboveTwoHP(t *testing.T) {
 	}
 }
 
-func TestSloughLeavesNoCorpseOrBloodButKeepsDeathSound(t *testing.T) {
+func TestSloughLeavesNoCorpseButKeepsDeathSound(t *testing.T) {
 	audio := &recordingAudio{}
 	g := newAudioTestGame(t, audio)
 	m := g.spawnMonster(sloughDef(), 3, 1)
@@ -323,9 +323,6 @@ func TestSloughLeavesNoCorpseOrBloodButKeepsDeathSound(t *testing.T) {
 	wantSingleCue(t, audio, soundCueEnemyDeath)
 	if g.corpseCount(3, 1) != 0 {
 		t.Fatal("Slough left a corpse")
-	}
-	if g.isBloody(3, 1) || g.isBloody(2, 1) || g.isBloody(4, 1) || g.isBloody(3, 0) || g.isBloody(3, 2) {
-		t.Fatal("Slough splashed blood on death")
 	}
 	if !m.dead {
 		t.Fatal("Slough not marked dead after removal")

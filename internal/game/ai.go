@@ -577,10 +577,9 @@ const (
 )
 
 // attackPlayer applies one monster hit to the player on the current turn:
-// 1 HP damage, a floating red "1", a bright-red bloodied state for
-// bloodiedTurns and a permanent blood splatter on the player's tile. Reaching
-// zero HP ends the run via the death scene with the attacking monster as the
-// death cause.
+// 1 HP damage, a floating red "1" and a bright-red bloodied state for
+// bloodiedTurns. Reaching zero HP ends the run via the death scene with the
+// attacking monster as the death cause.
 func (g *Game) attackPlayer(attacker *monster) {
 	g.attackPlayerOnTurn(g.turn, damageSourceMonster, attacker)
 }
@@ -597,11 +596,9 @@ func (g *Game) attackPlayerOnTurn(hitTurn int, source damageSource, attacker *mo
 	if !g.bloodDisabled {
 		g.player.bloodiedUntil = hitTurn + bloodiedTurns
 	}
-	g.splashBlood(g.player.X, g.player.Y)
 	g.spawnFloater(g.player.X, g.player.Y, "1", g.bloodBrightColor())
 	if g.player.HP <= 0 {
 		g.recordDeathCause(source, attacker)
-		g.splashBloodCross(g.player.X, g.player.Y)
 		g.killPlayer()
 	}
 }
@@ -643,9 +640,7 @@ func (g *Game) drainPlayerAbility(n int) int {
 }
 
 // killPlayer ends the run: the player's sprite settles on its tile, turns into
-// a blood-red corpse glyph and the death screen replaces the play scene. Blood
-// splashing on death is handled by the caller so quitting via ESC leaves no
-// splatter.
+// a blood-red corpse glyph and the death screen replaces the play scene.
 func (g *Game) killPlayer() {
 	if g.deathCause == "" {
 		g.deathCause = deathCauseSuicide

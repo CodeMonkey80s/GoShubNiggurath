@@ -52,10 +52,9 @@ type Config struct {
 	PlayerHP    int    `toml:"player_hp"`
 	PlayerAP    int    `toml:"player_ap"`
 
-	BloodEnabled *bool   `toml:"blood_enabled"`
-	BloodBright  string  `toml:"blood_bright"`
-	BloodDim     string  `toml:"blood_dim"`
-	BloodSplash  *string `toml:"blood_splash"`
+	BloodEnabled *bool  `toml:"blood_enabled"`
+	BloodBright  string `toml:"blood_bright"`
+	BloodDim     string `toml:"blood_dim"`
 
 	// OptionMapAlwaysExplored and OptionMapAlwaysVisible are reserved
 	// placeholders and currently have no gameplay effect.

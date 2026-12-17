@@ -48,10 +48,8 @@ type Game struct {
 	beams       []*beam
 	frenzies    []*frenzyBurst
 	floaters    []*floater
-	// bloody marks cells splattered with blood; corpses maps cells to the
-	// number of monster corpses stacked on them. acid maps cells to the turn
-	// on which their acid pool expires.
-	bloody  map[pos]bool
+	// corpses maps cells to the number of monster corpses stacked on them.
+	// acid maps cells to the turn on which their acid pool expires.
 	corpses map[pos]int
 	acid    map[pos]int
 
@@ -159,7 +157,6 @@ func (g *Game) loggerOrDefault() *slog.Logger {
 }
 
 func logConfig(logger *slog.Logger, cfg *config.Config, settings gameSettings) {
-	bloodSplash := bloodSplashString(settings.bloodSplash)
 	bloodEnabled := !settings.bloodDisabled
 
 	logger.Info("configuration loaded",
@@ -192,7 +189,6 @@ func logConfig(logger *slog.Logger, cfg *config.Config, settings gameSettings) {
 			"blood_enabled", bloodEnabled,
 			"blood_bright", cfg.BloodBright,
 			"blood_dim", cfg.BloodDim,
-			"blood_splash", bloodSplash,
 		),
 		slog.Group("options",
 			"map_always_explored", cfg.OptionMapAlwaysExplored,
@@ -242,7 +238,6 @@ func newGame(logger *slog.Logger, cfg *config.Config, tiles *config.TileSet, gam
 		seed:         seed,
 		rng:          rng,
 		monsterPos:   make(map[pos]*monster),
-		bloody:       make(map[pos]bool),
 		corpses:      make(map[pos]int),
 		gameSettings: settings,
 		scene:        sceneTitle,
@@ -585,7 +580,7 @@ func (g *Game) drawMonsters() error {
 }
 
 // tileAppearance resolves the glyph and colors used to draw the map cell
-// (col, row) for map glyph key, including pod, blood and acid overrides.
+// (col, row) for map glyph key, including pod and acid overrides.
 func (g *Game) tileAppearance(col, row int, key rune) (rune, sdl.Color, sdl.Color) {
 	glyph := key
 	var fg, bg sdl.Color
@@ -611,10 +606,6 @@ func (g *Game) tileAppearance(col, row int, key rune) (rune, sdl.Color, sdl.Colo
 		bg = colorBlack
 	}
 
-	if g.isBloody(col, row) {
-		fg = g.bloodBrightColor()
-		bg = g.bloodDimColor()
-	}
 	if g.isAcid(col, row) {
 		glyph = acidGlyph
 		fg = colorAcid

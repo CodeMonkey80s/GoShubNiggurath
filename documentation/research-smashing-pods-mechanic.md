@@ -8,7 +8,7 @@ pod configurations this does not feel like there is an incentive to do so.
 ### Why smashing currently lacks incentive
 
 - **Smashing destroys the held monster without a corpse.** `destroyPod` clears
-  the pre-rolled monster and swaps the tile; no corpse or blood is created.
+  the pre-rolled monster and swaps the tile; no corpse is created.
   Letting the pod spawn and killing the monster yields a corpse (`+1 AP` when
   consumed). For a `total = 1` pod, smashing trades a guaranteed future corpse
   for nothing and costs a full bump/turn.
@@ -100,7 +100,7 @@ stream), regardless of pod configuration.
 - Once charged, the 4-turn countdown continues regardless of range or line of
   sight. After spawning, the pod goes dim cyan, waits out cooldown if any, then
   can charge again.
-- Smashing a charged pod kills the contained monster without blood or a corpse
+- Smashing a charged pod kills the contained monster without a corpse
   and grants +1 ability point (up to the AP cap).
 - Smashing an empty dim-cyan pod is free (does not consume a turn), yields no
   AP, and prevents the pod from charging or spawning later.

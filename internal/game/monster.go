@@ -191,11 +191,10 @@ func (g *Game) spawnMonster(def config.Monster, x, y int) *monster {
 	return m
 }
 
-// attackMonster applies one point of damage to the monster: it flashes bloody
-// red, a floating red "1" rises off it, and it dies when its HP reaches zero.
-// A monster left with 1 HP turns bright red for bloodiedTurns and splashes
-// blood on its tile; a killed monster leaves a corpse and splashes blood on
-// its tile and cardinal neighbours.
+// attackMonster applies one point of damage to the monster: it flashes red,
+// a floating red "1" rises off it, and it dies when its HP reaches zero.
+// A monster left with 1 HP turns bright red for bloodiedTurns; a killed
+// monster leaves a corpse.
 func (g *Game) attackMonster(m *monster) {
 	// Player attacks resolve before advanceTurn increments g.turn, so the hit
 	// belongs to the upcoming turn.
@@ -222,7 +221,6 @@ func (g *Game) attackMonsterOnTurn(m *monster, hitTurn int) {
 		if !g.bloodDisabled {
 			m.bloodiedUntil = hitTurn + bloodiedTurns
 		}
-		g.splashBlood(m.x, m.y)
 		if m.def.Name == sloughName {
 			m.recoilTurns = sloughRecoilTurns
 		}
@@ -230,8 +228,7 @@ func (g *Game) attackMonsterOnTurn(m *monster, hitTurn int) {
 }
 
 // killMonster kills a monster immediately on the upcoming turn, leaving a
-// corpse and splashing blood around its tile. A Bloater also leaves its acid
-// pool behind.
+// corpse. A Bloater also leaves its acid pool behind.
 func (g *Game) killMonster(m *monster) {
 	g.killMonsterOnTurn(m, g.turn+1)
 }
@@ -245,7 +242,6 @@ func (g *Game) killMonsterOnTurn(m *monster, hitTurn int) {
 	}
 	if m.def.Name != sloughName {
 		g.placeCorpse(m.x, m.y)
-		g.splashBloodCross(m.x, m.y)
 	}
 	g.removeMonster(m)
 }
@@ -324,9 +320,6 @@ func (g *Game) drawMonster(m *monster) error {
 	bg := colorBlack
 	if tile, ok := g.tileAt(m.x, m.y); ok {
 		bg = g.tileColor(tile.Bg, colorBlack)
-	}
-	if g.isBloody(m.x, m.y) {
-		bg = g.bloodDimColor()
 	}
 	return g.drawGlyph(m.x, m.y, glyph, color, bg)
 }

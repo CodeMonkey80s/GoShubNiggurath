@@ -168,13 +168,12 @@ Questions:
 #& ---------------------------------------------------------------------------------------------------------------------
 
 Two blood colors: bright red, dim red.
-When a monster is attacked and left with 1 HP, it turns bright red for 3 turns and its tile turns bloody
-(foreground bloody red, background dim red).
-A killed monster leaves a corpse % on the ground (except Slough) and splashes blood on its tile and configured
-cardinal neighbours (blood_splash, default NSEW). Single corpse glyph is dim blood red,
+When a monster is attacked and left with 1 HP, it turns bright red for 3 turns.
+A killed monster leaves a corpse % on the ground (except Slough). Single corpse glyph is dim blood red,
 tile background is dim red. Another monster dying on the same tile stacks into a corpse pile:
 tile background stays the same, corpse glyph turns bright blood red, consumes in 1 turn and refills all ability points.
-Blood visuals can be disabled with blood_enabled = false in config; corpses and piles still render in red.
+Bloodied tints and corpse tile backgrounds can be disabled with blood_enabled = false in config;
+corpses and piles still render in red.
 
 #& Maps
 #& ---------------------------------------------------------------------------------------------------------------------

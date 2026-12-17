@@ -86,7 +86,6 @@ func TestSpaceOnExitTravelsToNextMap(t *testing.T) {
 		beams:       []*beam{{}},
 		frenzies:    []*frenzyBurst{{}},
 		floaters:    []*floater{{}},
-		bloody:      map[pos]bool{{x: 1, y: 1}: true},
 		corpses:     map[pos]int{{x: 1, y: 1}: 1},
 		acid:        map[pos]int{{x: 1, y: 1}: 5},
 	}
@@ -172,7 +171,7 @@ func TestSpaceOnExitTravelsToNextMap(t *testing.T) {
 		t.Fatalf("player alpha after travel = %d, want 255", alpha)
 	}
 	if g.turn != 0 || len(g.monsters) != 0 || len(g.projectiles) != 0 || len(g.beams) != 0 || len(g.frenzies) != 0 || len(g.floaters) != 0 ||
-		len(g.bloody) != 0 || len(g.corpses) != 0 || len(g.acid) != 0 {
+		len(g.corpses) != 0 || len(g.acid) != 0 {
 		t.Fatalf("world state was not reset after travel")
 	}
 	if g.player.facing != (pos{}) {

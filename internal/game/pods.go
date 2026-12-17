@@ -417,7 +417,7 @@ func (g *Game) podContainsMonster(x, y int) bool {
 }
 
 // destroyPod smashes a pod tile in one hit. A contained monster is killed
-// without leaving a corpse or blood and grants the player one ability point
+// without leaving a corpse and grants the player one ability point
 // (up to the AP cap). The pod tile becomes its destroyed variant.
 func (g *Game) destroyPod(x, y int) {
 	tile, ok := g.tileAt(x, y)

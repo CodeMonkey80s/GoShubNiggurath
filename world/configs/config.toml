@@ -65,15 +65,11 @@ player_color = "#ffeeff"
 player_hp = 3
 player_ap = 3
 
-# Blood colors. Bright is used for bloodied entities, blood splatter glyphs and
+# Blood colors. Bright is used for bloodied entities, damage flashes and
 # stacked corpse piles; dim is used for single corpse glyphs and as the
-# background of bloodied and corpse tiles.
-# Set blood_enabled = false to disable tile splashes and bloodied entities;
-# corpses still render in dim/bright blood red.
+# background of corpse tiles when blood visuals are enabled.
+# Set blood_enabled = false to disable bloodied tints and the dim-red corpse
+# tile background; corpse glyphs still render in dim/bright blood red.
 blood_enabled = false
 blood_bright = "#880000"
 blood_dim = "#220000"
-
-# Cardinal directions around a splashed tile that also receive blood: any
-# combination of N, S, E, W. The splashed tile itself is always bloodied.
-blood_splash = ""

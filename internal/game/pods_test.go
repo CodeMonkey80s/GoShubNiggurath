@@ -739,7 +739,6 @@ func newPodDestructionTestGame(t *testing.T, grid []string, pods []config.PodRul
 		player:      player,
 		rng:         rand.New(rand.NewSource(1)),
 		monsterPos:  make(map[pos]*monster),
-		bloody:      make(map[pos]bool),
 		corpses:     make(map[pos]int),
 		scene:       scenePlaying,
 	}
@@ -816,8 +815,8 @@ func TestBumpChargedPodKillsContainedMonsterAndGrantsAP(t *testing.T) {
 	if len(g.monsters) != 0 {
 		t.Fatalf("monsters = %d, want 0 (contained monster should be killed)", len(g.monsters))
 	}
-	if len(g.corpses) != 0 || len(g.bloody) != 0 {
-		t.Fatalf("corpses = %v, bloody = %v; want no corpse or blood for contained monster", g.corpses, g.bloody)
+	if len(g.corpses) != 0 {
+		t.Fatalf("corpses = %v; want no corpse for contained monster", g.corpses)
 	}
 	if player.AP != 2 {
 		t.Fatalf("AP = %d, want 2 (smashing charged pod grants +1 AP)", player.AP)

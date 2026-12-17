@@ -48,7 +48,7 @@ in `internal/game`, `internal/config` and `world/configs` / `world/maps`.
 | Ability rejected (not enough AP, disabled, no facing/teleport destination, full HP) | `activateAbility` / `regeneratePlayer` | silent no-op | optional `sfx_ability_denied` |
 | Stunned turn skipped | `skipStunnedPlayerTurn` | turn advances, `z` floater | optional `sfx_stunned_turn_skipped` |
 | Press Esc during play | `killPlayer` | player becomes corpse, death screen | `sfx_player_death` |
-| Die from damage | `attackPlayerOnTurn` -> `killPlayer` | blood splat, corpse, death screen | `sfx_player_hurt` + `sfx_player_death` |
+| Die from damage | `attackPlayerOnTurn` -> `killPlayer` | corpse, death screen | `sfx_player_hurt` + `sfx_player_death` |
 | Open help (`?`), HUD help (`@`) or examine (`x`) | `handleKeyMod` | overlay scene | optional `sfx_ui_open` |
 | Close help / HUD help / examine (space) | `handleKeyMod` | return to play | optional `sfx_ui_close` |
 | Start from title (space) | `handleKeyMod` | title fade out -> play | optional `sfx_title_start` |
@@ -64,7 +64,7 @@ needed for ignored input.
 - Pods start dim cyan. Trigger conditions charge a pod for 4 turns, turning it
   light cyan; the held monster spawns when the countdown reaches zero.
 - Smashing an empty pod is free, spends no turn and gives no AP.
-- Smashing a charged pod kills the held monster without corpse/blood, gives
+- Smashing a charged pod kills the held monster without a corpse, gives
   `+1` AP (up to cap), and spends a turn.
 - Stomp destroys every adjacent pod (empty or charged), triggering the same
   empty/charged outcomes.
@@ -92,8 +92,8 @@ barrier opening).
 - Any monster can be damaged by player bump attacks, Frenzy, Teleport
   destination kill, Red Ivy or Caustic friendly fire. Frenzy also executes
   stunned or confused monsters immediately.
-- A killed monster leaves a corpse and blood, except a Slough which leaves no
-  corpse; stacked corpses form a pile.
+- A killed monster leaves a corpse, except a Slough which leaves no corpse;
+  stacked corpses form a pile.
 - Bloater takes damage or dies from any source and places/refreshes an acid
   pool on its tile, including on its killing hit and on Frenzy executions or
   Teleport destination kills.
@@ -159,7 +159,7 @@ Current definitions in `world/configs/monsters.toml`:
   hold before the win screen.
 - Frenzy burst lasts 220 ms; Bleat beam lasts 340 ms; projectiles fly for
   180 ms (damage resolves immediately at fire time).
-- Blood splashes, hit flashes and floating damage numbers are visual
+- Bloodied tints, hit flashes and floating damage numbers are visual
   duplicates of combat events; they should reuse the same combat/hurt cues
   rather than introduce separate sounds.
 - No separate sound is needed for a corpse pile existing; consuming it can
