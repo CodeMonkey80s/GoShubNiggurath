@@ -53,16 +53,19 @@ Map should be always visible. Modal elements should be displayed on the map with
 #& Keybindings
 #& ---------------------------------------------------------------------------------------------------------------------
 
-hjkl            - movement (or attack in that direction)
-enter           - consume corpse
+hjkl/arrows     - movement (or attack in that direction)
+space           - consume corpse or wait (also uses a forward exit)
+?               - show keybindings
+@               - explain HUD
 x               - examine surroundings (prints information about surround tiles/monsters)
-X               - examine level (prints verbose information about the tiles/monsters on the level)
+esc             - die
+m s t b f r     - activate abilities
 
 #& Shub Characteristics
 #& ---------------------------------------------------------------------------------------------------------------------
 
 *** Basic Characteristics
-fov             - should we use limited fov?
+fov             - not implemented; the full map is always visible
 health points   - how much damage can Shub receive
 action points   - how much action points can be spent on abilities
 
@@ -70,68 +73,87 @@ action points   - how much action points can be spent on abilities
 ■■■ 012345 ■■■
 ■■■ mstbfr ■■■
 
-Key        Cost
-m   0      -      - ability: mutate       -- enable further Shub mutations (improved abilities)
-s   1      1      - ability: stomp        -- stun enemies around for N turns
-t   2      1      - ability: teleport     -- blink in the facing direction and kill the monster landed on
-b   3      1      - ability: bleat        -- enemies in the facing direction are confused for N turns and wander randomly, but mostly just wait
-f   4      2      - ability: frenzy       -- Shub attacks all surrounding enemies with her tentacles, executing stunned/confused ones
-r   5      1      - ability: regenerate   -- Shub regenerates all health points (also removes poison)
+The HUD shows current/max HP, enabled ability keys (or numbers when option_hud_ability_keys
+is off), and current/max AP. Abilities are bright when affordable and dim otherwise.
 
-Mutate is available when Shub has certain number of ap (3ap, 7ap, 15ap)
-Each corpse consumed +1ap (consuming corpse when ap is at [level] does not do anything)
+Key   #   Cost   Ability
+m     0   3*     mutate      - raise max HP or max AP (alternates, max HP first)
+s     1   1      stomp       - stun all 8 adjacent enemies for 6 turns and smash adjacent pods
+t     2   1      teleport    - blink up to 4 tiles in facing direction; kill monster landed on;
+                                stun 8 neighbours of landing tile for 2 turns
+b     3   1      bleat       - confuse enemies along a line in facing direction for 5 turns
+                                (stacks); clears acid on the beam
+f     4   2      frenzy      - damage all 8 surrounding enemies; execute stunned/confused ones
+r     5   1      regenerate  - restore all health points (no poison system currently)
+
+Mutate costs 3, 3, 4, 4, 5, 5, ... (base 3 + mutations/2) and alternates raising max HP
+and max AP, starting with max HP. It does not improve other abilities yet.
+Each corpse consumed restores 1 AP up to max AP; at max AP it only waits.
 Two or more corpses stacked on one tile form a corpse pile: corpse glyph turns bright red,
-consuming it takes 1 turn and refills all ability points.
-Each ability cost -1ap.
-
-Maximum number of hp is 9.
-Maximum number of ap is [level]
+consuming it takes 1 turn and refills all ability points (if below max; at max the pile is kept).
+Bleat and Teleport use the player's last movement direction (including blocked bumps and pod
+smashes) as facing. Before any move they are denied. Facing resets when entering a new map.
+Neither HP nor AP currently has a hard cap.
 
 
 #& Game Loop
 #& ---------------------------------------------------------------------------------------------------------------------
 
-1 Fast (2x)
-2 Normal (player)
-3 Slow (1/2)
-
-             1         2         3
-    123456789012345678901234567890123456 ---> time
-1   XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-2   .X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X
-3   ...X...X...X...X...X...X...X...X...X
+The world advances one turn per player action. Each entity accumulates speed energy
+per turn, with an action costing 100 energy:
+Fast (200)   - acts twice per turn
+Normal (100) - acts once per turn (player and most monsters)
+Slow (50)    - acts once every two turns
 
 #& Enemies
 #& ---------------------------------------------------------------------------------------------------------------------
 
 #* Basic
-Z Zombie    hp:2    s:100   follows player when flood-fill route to player
-B Bloater   hp:5    s:50    follows player only when LOS, wander otherwise
+Z Zombie    hp:1    s:100   follows player along any walkable path (no LOS needed);
+                            attacks when adjacent, wanders otherwise
+B Bloater   hp:5    s:50    follows player only when LOS, wanders otherwise;
+                            leaves acid on its tile whenever hit or killed
 
 #* Special
-F Mindflyer hp:1    s:200   teleporting
-C Caustic   hp:1    s:100   shooting
-L Lurker    hp:2    s:100   invisible
+F Mindflyer hp:2    s:200   drains 1 AP on contact, then teleports away and flees 10 turns;
+                            wanders nearby and teleports far after 20 non-pursuing turns
+C Caustic   hp:1    s:100   closes in, then fires cardinal shot when aligned at range <=5
+                            on a 4-turn cooldown; hits first monster or player, walls block
+L Lurker    hp:2    s:100   invisible after 4 turns and while idle; reveals while attacking,
+                            stunned or confused; attacks then repositions to another side
+H Hound     hp:1    s:200   seeks and eats nearest corpse, flees 10 turns after eating;
+                            hunts the player when no corpses remain
 
 #* Static
-I Ivy (Blue)   hp:1        charges when enemy in LOS, 2 turns, then fires, enemy hit is stunned 
-I Ivy (Red)    hp:1        charges when enemy in LOS, 2 turns, then fires, enemy hit is damaged
+I Ivy (Blue)   hp:1   s:100 static; same row/column LOS; charges 2 turns, then fires;
+                            stuns player 2 actions or monster 4 turns
+I Ivy (Red)    hp:1   s:100 static; same row/column LOS; charges 2 turns, then fires;
+                            deals 1 damage to player or first monster
 
 #* Bosses
-S Shoggoth    hp:6    s:100   spawning Slough every turn up to 7 total, regenerate hp every 2 turns,
-                              teleport away from player when hp below 2, at least 10 tiles away
-s Slough      hp:2    s:100   leaves no corpse
+S Shoggoth    hp:6    s:100   spawns Sloughs on free adjacent cells up to 7 living,
+                              regenerates 1 HP every 2 turns, teleports at <=2 HP to at least
+                              10 tiles from player, otherwise retreats
+s Slough      hp:2    s:100   default LOS chase/wander; leaves no corpse
 
 #& Dungeon Elements
 #& ---------------------------------------------------------------------------------------------------------------------
 
-N Locker    when smashed, a corpse or two can fall out (defined in map config)
-% Corpse    a corpse lying around
-Ω Portal    teleports monsters from one portal to other (defined in map config)
-            when monster wonder it can actively look for portal to move to other part of the map
-            
+0 Pod       monster spawner; charges 4 turns once trigger gates hold, then spawns.
+            Smashing an empty pod is free and spends no turn; smashing a charged pod kills
+            its held monster and grants +1 AP. Destroyed pods become P. Spent pods with an
+            endless table keep spawning on an interval (capped by max_alive).
+Y Terminal  destructible; each bump removes 1 HP; at 0 HP it and its linked target change tiles
+D Barrier   hazardous non-walkable energy barrier; turns into walkable d when linked terminal dies
+L Locker    walkable decor only; not smashable in current implementation
+% Corpse    corpse marker; two or more stack into a bright-red corpse pile
+< Spawn     player starting cell / starting lift (exactly one per map)
+> Exit      forward lift/exit (rendered as Ω); stand on it and press Space to travel to the
+            next map, or win on the final map
+[ ]         non-walkable mechanism trim beside lifts
+
 Questions:
-- Why do player smashes Pods? To limit spawning of monsters behind him, but why?
+- Why does the player smash pods? To limit spawning behind them; charged pods also grant +1 AP.
 
 
 ................┌[Zombie]........
@@ -146,18 +168,25 @@ Questions:
 #& ---------------------------------------------------------------------------------------------------------------------
 
 Two blood colors: bright red, dim red.
-When monster is attacked and have only 1hp, it turns bright red, also tile it's standing on and north, south, east
-and west of it turns bloody (foreground bloody red, background dim red).
-Killed monster leaves a corpse % on the ground. Single corpse glyph is dim blood red,
+When a monster is attacked and left with 1 HP, it turns bright red for 3 turns and its tile turns bloody
+(foreground bloody red, background dim red).
+A killed monster leaves a corpse % on the ground (except Slough) and splashes blood on its tile and configured
+cardinal neighbours (blood_splash, default NSEW). Single corpse glyph is dim blood red,
 tile background is dim red. Another monster dying on the same tile stacks into a corpse pile:
 tile background stays the same, corpse glyph turns bright blood red, consumes in 1 turn and refills all ability points.
+Blood visuals can be disabled with blood_enabled = false in config; corpses and piles still render in red.
 
-#* TODO?
+#* Maps
 #* ---------------------------------------------------------------------------------------------------------------------
 
+Current maps (all 48x27):
+map: 01-Quarters.toml       -- starting map; Zombie/Bloater/Hound pods, terminal-opened barrier
+map: 02-UTurn.toml          -- three-tile service corridor with pod banks; Mindflyer/Hound pods
+map: 03-Corridor.toml       -- corridors; Bloater/Mindflyer/Caustic/Lurker/Hound pods
 map: 04-Vivarium.toml       -- lots of lurkers, Ivies, zombies
-map: 05-Panopticon.toml     -- lots of bloaters
-map: 06-Reactor.toml        -- lots of lurkers, Shoggoths + Slough at the center, end
+map: 05-Panopticon.toml     -- lots of bloaters; Shoggoths + Sloughs at the center; final exit -> win
+
+TODO: 06-Reactor.toml (not implemented; Shoggoth/Slough content currently lives on Panopticon)
 
 #& Resources:
 #& ---------------------------------------------------------------------------------------------------------------------
