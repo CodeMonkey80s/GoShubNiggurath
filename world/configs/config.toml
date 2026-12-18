@@ -66,6 +66,10 @@ player_color = "#ffeeff"
 player_hp = 3
 player_ap = 3
 
+# Red edge vignette pulse when the player's health drops to 1 HP.
+# Set low_health_vignette = false to disable the effect.
+low_health_vignette = true
+
 # Blood colors. Bright is used for bloodied entities, damage flashes and
 # stacked corpse piles; dim is used for single corpse glyphs and as the
 # background of corpse tiles when blood visuals are enabled.

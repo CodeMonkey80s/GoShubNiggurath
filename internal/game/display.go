@@ -12,12 +12,13 @@ import (
 
 // display owns the SDL window, renderer, fonts and optional CRT overlay.
 type display struct {
-	window        *sdl.Window
-	renderer      *sdl.Renderer
-	font          *Font
-	indicatorFont *Font
-	overlay       *sdl.Texture
-	scale         int32
+	window            *sdl.Window
+	renderer          *sdl.Renderer
+	font              *Font
+	indicatorFont     *Font
+	overlay           *sdl.Texture
+	lowHealthVignette *sdl.Texture
+	scale             int32
 
 	// mapLayer caches the static map tiles in a texture. It is rebuilt when
 	// mapLayerDirty is set (on map change or a tile mutation).
@@ -110,6 +111,17 @@ func (d *display) init(cfg *config.Config, logger *slog.Logger) error {
 		}
 	}
 
+	if cfg.LowHealthVignette {
+		d.lowHealthVignette, err = createLowHealthVignette(
+			d.renderer, cfg.ResolutionWidth, cfg.ResolutionHeight,
+			colorLowHealthVignette, lowHealthVignetteMaxAlpha,
+		)
+		if err != nil {
+			d.Close()
+			return err
+		}
+	}
+
 	width, height := d.window.GetSize()
 	logger.Info("window created",
 		"width",
@@ -146,6 +158,10 @@ func (d *display) Close() {
 	if d.overlay != nil {
 		_ = d.overlay.Destroy()
 		d.overlay = nil
+	}
+	if d.lowHealthVignette != nil {
+		_ = d.lowHealthVignette.Destroy()
+		d.lowHealthVignette = nil
 	}
 	if d.indicatorFont != nil {
 		d.indicatorFont.Destroy()

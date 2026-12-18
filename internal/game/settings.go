@@ -12,10 +12,11 @@ import (
 // Resolving them separately keeps newGame free of parsing/fallback logic and
 // makes the resolution testable without touching SDL.
 type gameSettings struct {
-	bloodBright   sdl.Color
-	bloodDim      sdl.Color
-	bloodDisabled bool
-	playerColor   sdl.Color
+	bloodBright       sdl.Color
+	bloodDim          sdl.Color
+	bloodDisabled     bool
+	lowHealthVignette bool
+	playerColor       sdl.Color
 
 	overlayTint sdl.Color
 	titleTint   sdl.Color
@@ -30,11 +31,12 @@ type gameSettings struct {
 // falling back to defaults for invalid values.
 func resolveSettings(cfg *config.Config, logger *slog.Logger) gameSettings {
 	s := gameSettings{
-		bloodBright: colorOption(logger, "blood_bright", cfg.BloodBright, colorBloodyRed),
-		bloodDim:    colorOption(logger, "blood_dim", cfg.BloodDim, colorBloodDim),
-		playerColor: colorOption(logger, "player_color", cfg.PlayerColor, colorWhite),
-		overlayTint: resolveTint(logger, cfg.OverlayTint, defaultOverlayTint, "overlay_tint"),
-		themeColors: buildThemeColors(cfg, logger),
+		bloodBright:       colorOption(logger, "blood_bright", cfg.BloodBright, colorBloodyRed),
+		bloodDim:          colorOption(logger, "blood_dim", cfg.BloodDim, colorBloodDim),
+		lowHealthVignette: cfg.LowHealthVignette,
+		playerColor:       colorOption(logger, "player_color", cfg.PlayerColor, colorWhite),
+		overlayTint:       resolveTint(logger, cfg.OverlayTint, defaultOverlayTint, "overlay_tint"),
+		themeColors:       buildThemeColors(cfg, logger),
 	}
 	s.titleTint = resolveTint(logger, cfg.TitleTint, s.overlayTint, "title_tint")
 	s.deathTint = resolveTint(logger, cfg.DeathTint, s.overlayTint, "death_tint")

@@ -24,12 +24,16 @@ func TestResolveSettingsAcceptsNamedColorsAndDefaults(t *testing.T) {
 	if empty.themeColors[themePrimary] != colorWhite {
 		t.Fatalf("theme default primary = %+v, want white", empty.themeColors[themePrimary])
 	}
+	if empty.lowHealthVignette {
+		t.Fatal("lowHealthVignette should default to false when not configured")
+	}
 
 	named := resolveSettings(&config.Config{
-		PlayerColor:  "red",
-		BloodBright:  "  crimson ",
-		ThemePrimary: "blue",
-		TitleTint:    "black",
+		PlayerColor:       "red",
+		BloodBright:       "  crimson ",
+		ThemePrimary:      "blue",
+		TitleTint:         "black",
+		LowHealthVignette: true,
 	}, logger)
 	if named.playerColor != namedColors["red"] {
 		t.Fatalf("playerColor = %+v, want red", named.playerColor)
@@ -42,5 +46,8 @@ func TestResolveSettingsAcceptsNamedColorsAndDefaults(t *testing.T) {
 	}
 	if named.themeColors[themePrimary] != namedColors["blue"] {
 		t.Fatalf("theme primary = %+v, want blue", named.themeColors[themePrimary])
+	}
+	if !named.lowHealthVignette {
+		t.Fatal("lowHealthVignette = false, want true")
 	}
 }

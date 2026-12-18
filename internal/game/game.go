@@ -81,6 +81,10 @@ type Game struct {
 	// animTime accumulates frame time for looping status animations such as
 	// the stunned indicator's bob.
 	animTime time.Duration
+
+	// lowHealthFlashFor is the remaining time of the red edge vignette pulse
+	// shown when the player's health drops to 1 HP.
+	lowHealthFlashFor time.Duration
 }
 
 // Run boots the game, runs the main loop and always releases resources.
@@ -200,6 +204,7 @@ func logConfig(logger *slog.Logger, cfg *config.Config, settings gameSettings) {
 		slog.Group("options",
 			"hud_ability_keys", cfg.OptionHudAbilityKeys,
 			"indicator_size", cfg.IndicatorSize,
+			"low_health_vignette", cfg.LowHealthVignette,
 			"sounds", cfg.Sounds,
 		),
 		slog.Group("scenes",
@@ -473,6 +478,7 @@ func filterActive[T any](items []T, keep func(T) bool) []T {
 // damage numbers) by dt.
 func (g *Game) update(dt time.Duration) {
 	g.animTime += dt
+	g.updateLowHealthFlash(dt)
 	switch g.scene {
 	case sceneTitle:
 		if g.titleExiting {
@@ -623,6 +629,9 @@ func (g *Game) render() error {
 	}
 
 	if g.scene == scenePlaying {
+		if err := g.drawLowHealthVignette(); err != nil {
+			return err
+		}
 		if err := g.drawHUD(); err != nil {
 			return err
 		}

@@ -18,6 +18,8 @@ type Config struct {
 	ScanlinesTint     string `toml:"scanlines_tint"`
 	ScanlinesVignette bool   `toml:"scanlines_vignette"`
 
+	LowHealthVignette bool `toml:"low_health_vignette"`
+
 	Sounds bool `toml:"sounds"`
 
 	OverlayTint string `toml:"overlay_tint"`

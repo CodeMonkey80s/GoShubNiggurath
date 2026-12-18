@@ -588,6 +588,9 @@ func (g *Game) attackPlayerOnTurn(hitTurn int, source damageSource, attacker *mo
 		return
 	}
 	g.player.HP--
+	if g.player.HP == 1 {
+		g.triggerLowHealthFlash()
+	}
 	g.playSound(soundCueHurt)
 	if !g.bloodDisabled {
 		g.player.bloodiedUntil = hitTurn + bloodiedTurns
@@ -644,6 +647,7 @@ func (g *Game) killPlayer() {
 	}
 	g.cancelTravelFade()
 	g.clearPendingInput()
+	g.lowHealthFlashFor = 0
 	if g.player != nil && !g.player.dead {
 		g.playSound(soundCuePlayerDeath)
 		g.playMusic(musicCueDeath)
