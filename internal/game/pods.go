@@ -147,6 +147,9 @@ func newPodSystem(gameMap *config.Map, monsters *config.MonsterSet, rng *rand.Ra
 // monster set, returning its weighted choices and their total weight. label
 // names the list in error messages (for example "pods[0].endless").
 func resolveMonsterChoices(mapName, label string, spawns []config.MonsterSpawn, monsters *config.MonsterSet) ([]monsterChoice, float64, error) {
+	if monsters == nil && len(spawns) > 0 {
+		return nil, 0, fmt.Errorf("map %q: %s references monsters but monster set is nil", mapName, label)
+	}
 	choices := make([]monsterChoice, 0, len(spawns))
 	var totalWeight float64
 	for _, spawn := range spawns {

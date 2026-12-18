@@ -51,14 +51,14 @@ func (g *Game) forwardExitTarget() (string, bool) {
 // beginTravelFade starts the screen fade-out at a forward exit. The map
 // transition happens in updateTravelFade once the screen is fully covered.
 func (g *Game) beginTravelFade(target string) {
+	if g.player == nil {
+		return
+	}
 	g.clearPendingInput()
 	g.travelTarget = target
 	g.travelPhase = travelFadingOut
 	g.travelFadeElapsed = 0
 	g.playSound(soundCueTravel)
-	if g.player == nil {
-		return
-	}
 	g.player.teleportFromX, g.player.teleportFromY = g.player.X, g.player.Y
 	g.player.teleportElapsed = 0
 	g.player.teleporting = true
@@ -94,13 +94,11 @@ func (g *Game) updateTravelFade(dt time.Duration) {
 		}
 
 		target := g.travelTarget
+		g.travelFadeElapsed = 0
+		g.travelPhase = travelFadingIn
 		if winExit {
 			g.travelTarget = ""
 			g.travelPhase = travelIdle
-			g.travelFadeElapsed = 0
-		} else {
-			g.travelFadeElapsed = 0
-			g.travelPhase = travelFadingIn
 		}
 		if err := g.travelForward(target); err != nil {
 			g.logTravelError(err)

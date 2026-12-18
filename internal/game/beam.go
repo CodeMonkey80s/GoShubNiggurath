@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"math"
 	"time"
 
@@ -66,19 +67,10 @@ func (g *Game) drawBeam(b *beam) error {
 		return nil
 	}
 
-	stepX, stepY := 0, 0
-	if dx := b.toX - b.fromX; dx != 0 {
-		if dx > 0 {
-			stepX = 1
-		} else {
-			stepX = -1
-		}
-	} else if dy := b.toY - b.fromY; dy != 0 {
-		if dy > 0 {
-			stepY = 1
-		} else {
-			stepY = -1
-		}
+	stepX := cmp.Compare(b.toX, b.fromX)
+	stepY := 0
+	if stepX == 0 {
+		stepY = cmp.Compare(b.toY, b.fromY)
 	}
 
 	glyph := '─'
@@ -89,11 +81,11 @@ func (g *Game) drawBeam(b *beam) error {
 	shape := clamp01(float64(b.elapsed) / float64(beamExtendDuration))
 	reached := length
 	alpha := uint8(255)
-	if b.elapsed < beamExtendDuration {
-		reached = int(math.Ceil(shape * float64(length)))
-	} else {
+	if b.elapsed >= beamExtendDuration {
 		fade := clamp01(float64(b.elapsed-beamExtendDuration) / float64(beamFadeDuration))
 		alpha = uint8(math.Round(255 * (1 - fade)))
+	} else {
+		reached = int(math.Ceil(shape * float64(length)))
 	}
 	reached = min(max(reached, 0), length)
 

@@ -120,15 +120,7 @@ func (g *Game) actMonster(m *monster) {
 	if m.def.Kind() == config.BehaviorZombie {
 		pursues = g.hasWalkablePath(pos{x: m.x, y: m.y}, playerPos)
 	}
-	if pursues {
-		if !m.pursuing {
-			g.spawnMonsterFloater(m, "!", colorOrange)
-			g.playSound(soundCueEnemyAlert)
-			m.pursuing = true
-		}
-		m.target = playerPos
-		m.hasTarget = true
-	} else {
+	if !pursues {
 		if m.pursuing {
 			g.spawnMonsterFloater(m, "?", colorOrange)
 			g.playSound(soundCueEnemyLostTarget)
@@ -143,13 +135,29 @@ func (g *Game) actMonster(m *monster) {
 			m.target = target
 			m.hasTarget = true
 		}
+		g.moveMonsterTowardTarget(m, playerPos, func() { g.attackPlayer(m) })
+		return
 	}
 
-	if m.target == playerPos {
-		dx, dy := g.player.X-m.x, g.player.Y-m.y
+	if !m.pursuing {
+		g.spawnMonsterFloater(m, "!", colorOrange)
+		g.playSound(soundCueEnemyAlert)
+		m.pursuing = true
+	}
+	m.target = playerPos
+	m.hasTarget = true
+	g.moveMonsterTowardTarget(m, playerPos, func() { g.attackPlayer(m) })
+}
+
+// moveMonsterTowardTarget attacks target when adjacent and m is aimed at it,
+// otherwise takes one pathfinding step toward m.target, clearing the target
+// when no step is available. onAttack runs after the bump animation starts.
+func (g *Game) moveMonsterTowardTarget(m *monster, target pos, onAttack func()) {
+	if m.target == target {
+		dx, dy := target.x-m.x, target.y-m.y
 		if abs(dx)+abs(dy) == 1 {
 			m.bump(dx, dy)
-			g.attackPlayer(m)
+			onAttack()
 			return
 		}
 	}
@@ -189,6 +197,9 @@ func (g *Game) actConfused(m *monster) {
 // teleporting away and avoiding the player for mindflyerFleeTurns turns.
 // Otherwise it wanders near itself and periodically teleports far away.
 func (g *Game) actMindflyer(m *monster) {
+	if g.player == nil {
+		return
+	}
 	playerPos := pos{x: g.player.X, y: g.player.Y}
 
 	// After a drain the Mindflyer retreats until the flee window closes.
@@ -197,15 +208,7 @@ func (g *Game) actMindflyer(m *monster) {
 		return
 	}
 
-	if g.hasLineOfSight(m.x, m.y, g.player.X, g.player.Y) {
-		if !m.pursuing {
-			g.spawnMonsterFloater(m, "!", colorOrange)
-			g.playSound(soundCueEnemyAlert)
-			m.pursuing = true
-		}
-		m.target = playerPos
-		m.hasTarget = true
-	} else {
+	if !g.hasLineOfSight(m.x, m.y, g.player.X, g.player.Y) {
 		if m.pursuing {
 			g.spawnMonsterFloater(m, "?", colorOrange)
 			g.playSound(soundCueEnemyLostTarget)
@@ -225,24 +228,18 @@ func (g *Game) actMindflyer(m *monster) {
 			m.target = target
 			m.hasTarget = true
 		}
-	}
-
-	if m.target == playerPos {
-		dx, dy := g.player.X-m.x, g.player.Y-m.y
-		if abs(dx)+abs(dy) == 1 {
-			m.bump(dx, dy)
-			g.mindflyerDrain(m)
-			return
-		}
-	}
-
-	step, ok := g.nextStep(pos{x: m.x, y: m.y}, m.target)
-	if !ok || !g.monsterCanEnter(step.x, step.y) {
-		m.hasTarget = false
+		g.moveMonsterTowardTarget(m, playerPos, func() { g.mindflyerDrain(m) })
 		return
 	}
 
-	g.moveMonsterTo(m, step)
+	if !m.pursuing {
+		g.spawnMonsterFloater(m, "!", colorOrange)
+		g.playSound(soundCueEnemyAlert)
+		m.pursuing = true
+	}
+	m.target = playerPos
+	m.hasTarget = true
+	g.moveMonsterTowardTarget(m, playerPos, func() { g.mindflyerDrain(m) })
 }
 
 // actMindflyerFlee moves the Mindflyer one step away from the player during
@@ -269,18 +266,11 @@ func (g *Game) mindflyerDrain(m *monster) {
 // randomly chosen side of the player before attacking again. Status floaters
 // are suppressed while hidden so they do not reveal its position.
 func (g *Game) actLurker(m *monster) {
+	if g.player == nil {
+		return
+	}
 	playerPos := pos{x: g.player.X, y: g.player.Y}
-	if g.hasLineOfSight(m.x, m.y, g.player.X, g.player.Y) {
-		if !m.pursuing {
-			if g.monsterVisible(m) {
-				g.spawnMonsterFloater(m, "!", colorOrange)
-				g.playSound(soundCueEnemyAlert)
-			}
-			m.pursuing = true
-		}
-		m.target = playerPos
-		m.hasTarget = true
-	} else {
+	if !g.hasLineOfSight(m.x, m.y, g.player.X, g.player.Y) {
 		if m.pursuing {
 			if g.monsterVisible(m) {
 				g.spawnMonsterFloater(m, "?", colorOrange)
@@ -308,27 +298,28 @@ func (g *Game) actLurker(m *monster) {
 		return
 	}
 
+	if !m.pursuing {
+		if g.monsterVisible(m) {
+			g.spawnMonsterFloater(m, "!", colorOrange)
+			g.playSound(soundCueEnemyAlert)
+		}
+		m.pursuing = true
+	}
+	m.target = playerPos
+	m.hasTarget = true
+
 	if m.repositioning && g.actLurkerReposition(m, playerPos) {
 		return
 	}
 
-	dx, dy := g.player.X-m.x, g.player.Y-m.y
-	if abs(dx)+abs(dy) == 1 {
-		m.bump(dx, dy)
+	g.moveMonsterTowardTarget(m, playerPos, func() {
 		g.attackPlayer(m)
+		dx, dy := playerPos.x-m.x, playerPos.y-m.y
 		m.lastAttackDir = pos{x: -dx, y: -dy}
 		m.repositioning = true
 		m.repositionDir = pos{}
 		m.hasTarget = false
-		return
-	}
-
-	step, ok := g.nextStep(pos{x: m.x, y: m.y}, m.target)
-	if !ok || !g.monsterCanEnter(step.x, step.y) {
-		m.hasTarget = false
-		return
-	}
-	g.moveMonsterTo(m, step)
+	})
 }
 
 // actLurkerReposition takes one step toward the adjacent tile on the Lurker's
@@ -403,6 +394,9 @@ func (g *Game) lurkerRepositionDir(m *monster, playerPos pos) (pos, bool) {
 // the distance. Otherwise it awaits for causticAwaitTurns and then walks to a
 // random nearby cell.
 func (g *Game) actCaustic(m *monster) {
+	if g.player == nil {
+		return
+	}
 	playerPos := pos{x: g.player.X, y: g.player.Y}
 	if g.hasLineOfSight(m.x, m.y, g.player.X, g.player.Y) {
 		if !m.pursuing {
@@ -422,10 +416,10 @@ func (g *Game) actCaustic(m *monster) {
 		m.nextWanderTurn = g.turn + causticAwaitTurns
 	}
 
+	if !m.hasTarget && g.turn < m.nextWanderTurn {
+		return
+	}
 	if !m.hasTarget {
-		if g.turn < m.nextWanderTurn {
-			return
-		}
 		target, ok := g.randomWanderTargetAround(pos{x: m.x, y: m.y}, causticWanderRadius)
 		if !ok {
 			m.nextWanderTurn = g.turn + causticAwaitTurns

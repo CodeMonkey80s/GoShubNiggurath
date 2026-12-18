@@ -351,14 +351,13 @@ func abilityCost(id int, p *Player) int {
 // affordable, spends the energy and AP cost, runs apply and consumes one turn.
 // A failed energy spend still advances the world so time can pass.
 func (g *Game) activateAbility(id int, pre func() bool, apply func()) {
+	if g.player == nil || id < 0 || id >= abilityCount {
+		return
+	}
 	if g.player.busy() {
 		return
 	}
-	if !g.player.Abilities[id] {
-		g.playSound(soundCueAbilityDenied)
-		return
-	}
-	if !abilityAvailable(id, g.player) {
+	if !g.player.Abilities[id] || !abilityAvailable(id, g.player) {
 		g.playSound(soundCueAbilityDenied)
 		return
 	}
@@ -512,22 +511,23 @@ func (g *Game) consumePlayer() {
 	}
 	at := pos{x: g.player.X, y: g.player.Y}
 	count := g.corpseCount(at.x, at.y)
-	consumed := false
-	if count > 0 && g.player.AP < g.player.MaxAP {
-		consumed = true
-		delete(g.corpses, at)
-		gained := 1
-		if count >= 2 {
-			gained = g.player.MaxAP - g.player.AP
-			g.player.AP = g.player.MaxAP
-			g.playSound(soundCueConsumePile)
-		} else {
-			g.player.AP++
-			g.playSound(soundCueConsumeCorpse)
-		}
-		g.spawnFloater(g.player.X, g.player.Y, strconv.Itoa(gained), g.themeColors[themeAbility])
+	if count <= 0 || g.player.AP >= g.player.MaxAP {
+		g.waitPlayerWithSound(true)
+		return
 	}
-	g.waitPlayerWithSound(!consumed)
+
+	delete(g.corpses, at)
+	gained := 1
+	if count >= 2 {
+		gained = g.player.MaxAP - g.player.AP
+		g.player.AP = g.player.MaxAP
+		g.playSound(soundCueConsumePile)
+	} else {
+		g.player.AP++
+		g.playSound(soundCueConsumeCorpse)
+	}
+	g.spawnFloater(g.player.X, g.player.Y, strconv.Itoa(gained), g.themeColors[themeAbility])
+	g.waitPlayerWithSound(false)
 }
 
 // blinkDestination ray-casts up to teleportDistance tiles in the player's
@@ -620,55 +620,64 @@ func (g *Game) movePlayer(dx, dy int) {
 		return
 	}
 
-	// Resolve the player's action before monsters take their turns.
+	// Moving onto a monster attacks it: the monster takes one damage and
+	// the player stays put with a bump animation.
 	if m := g.monsterAt(x, y); m != nil {
-		// Moving onto a monster attacks it: the monster takes one damage and
-		// the player stays put with a bump animation.
 		g.attackMonster(m)
 		g.player.bump(dx, dy)
-	} else {
-		tile, ok := g.tileAt(x, y)
-		if !ok || !tile.IsWalkable {
-			g.player.bump(dx, dy)
-			handled := false
-			if ok && tile.IsTerminal {
-				if t := g.terminalAt(x, y); t != nil {
-					g.damageTerminal(t)
-					handled = true
-				}
-			}
-			if ok && tile.IsPod {
-				g.destroyPod(x, y)
-				handled = true
-			}
-			if !handled {
-				g.playSound(soundCueBump)
-			}
-			if ok && tile.IsHazardous {
-				// This hit resolves before advanceTurn increments the turn, so
-				// attribute it to the upcoming turn like player attacks.
-				g.attackPlayerOnTurn(g.nextTurn(), damageSourceHazard, nil)
-			}
-		} else {
-			g.player.fromX, g.player.fromY = g.player.X, g.player.Y
-			g.player.X, g.player.Y = x, y
-			g.player.elapsed = 0
-			g.player.animating = true
-			g.playSound(soundCuePlayerMove)
-			if tile.IsHazardous {
-				g.attackPlayerOnTurn(g.nextTurn(), damageSourceHazard, nil)
-			}
-			g.triggerAcid(x, y, g.nextTurn())
-		}
-	}
-
-	// Death ends the action before the turn advances, so pods and monsters do
-	// not act after the killing blow.
-	if g.scene == sceneDeath {
+		g.finishPlayerAction()
 		return
 	}
 
-	// Every move attempt (including a blocked one) advances a turn, so pods
-	// roll to spawn and monsters act after the player.
+	tile, ok := g.tileAt(x, y)
+	if !ok || !tile.IsWalkable {
+		g.bumpBlockedTile(x, y, dx, dy, tile, ok)
+		g.finishPlayerAction()
+		return
+	}
+
+	g.player.fromX, g.player.fromY = g.player.X, g.player.Y
+	g.player.X, g.player.Y = x, y
+	g.player.elapsed = 0
+	g.player.animating = true
+	g.playSound(soundCuePlayerMove)
+	if tile.IsHazardous {
+		g.attackPlayerOnTurn(g.nextTurn(), damageSourceHazard, nil)
+	}
+	g.triggerAcid(x, y, g.nextTurn())
+	g.finishPlayerAction()
+}
+
+// bumpBlockedTile plays the bump animation and resolves any terminal, pod or
+// hazard effects on a tile the player could not walk into.
+func (g *Game) bumpBlockedTile(x, y, dx, dy int, tile config.Tile, ok bool) {
+	g.player.bump(dx, dy)
+	handled := false
+	if ok && tile.IsTerminal {
+		if t := g.terminalAt(x, y); t != nil {
+			g.damageTerminal(t)
+			handled = true
+		}
+	}
+	if ok && tile.IsPod {
+		g.destroyPod(x, y)
+		handled = true
+	}
+	if !handled {
+		g.playSound(soundCueBump)
+	}
+	if ok && tile.IsHazardous {
+		// This hit resolves before advanceTurn increments the turn, so
+		// attribute it to the upcoming turn like player attacks.
+		g.attackPlayerOnTurn(g.nextTurn(), damageSourceHazard, nil)
+	}
+}
+
+// finishPlayerAction advances the turn unless the action killed the player;
+// death ends the action before pods and monsters act.
+func (g *Game) finishPlayerAction() {
+	if g.scene == sceneDeath {
+		return
+	}
 	g.advanceTurn()
 }

@@ -21,6 +21,9 @@ type Font struct {
 // background transparent and pre-scales it by scale so rendering is always a
 // 1:1 copy.
 func loadFont(renderer *sdl.Renderer, path string, scale int32) (*Font, error) {
+	if scale <= 0 {
+		return nil, fmt.Errorf("loading font image %q: scale %d must be positive", path, scale)
+	}
 	surface, err := img.Load(path)
 	if err != nil {
 		return nil, fmt.Errorf("loading font image %q: %w", path, err)

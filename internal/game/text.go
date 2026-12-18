@@ -48,6 +48,9 @@ var (
 // buildThemeColors resolves the configured theme_* colors into an sdl.Color map
 // keyed by their tag name. Empty or invalid values fall back to the defaults.
 func buildThemeColors(cfg *config.Config, logger *slog.Logger) map[string]sdl.Color {
+	if cfg == nil {
+		cfg = &config.Config{}
+	}
 	return map[string]sdl.Color{
 		themePrimary:        themeColor(cfg.ThemePrimary, colorWhite, themePrimary, logger),
 		themePrimaryShade:   themeColor(cfg.ThemePrimaryShade, colorGrey, themePrimaryShade, logger),

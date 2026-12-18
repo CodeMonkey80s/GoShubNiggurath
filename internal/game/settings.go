@@ -30,6 +30,9 @@ type gameSettings struct {
 // resolveSettings parses every color, tint and option from cfg, warning and
 // falling back to defaults for invalid values.
 func resolveSettings(cfg *config.Config, logger *slog.Logger) gameSettings {
+	if cfg == nil {
+		cfg = &config.Config{}
+	}
 	s := gameSettings{
 		bloodBright:       colorOption(logger, "blood_bright", cfg.BloodBright, colorBloodyRed),
 		bloodDim:          colorOption(logger, "blood_dim", cfg.BloodDim, colorBloodDim),

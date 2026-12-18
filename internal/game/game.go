@@ -294,6 +294,12 @@ func newMapRuntime(gameMap *config.Map, tiles *config.TileSet, monsterDefs *conf
 // validateMap enforces map dimensions, known glyphs, spawn/elevator placement
 // and a walkable route from spawn to the forward exit.
 func validateMap(m *config.Map, tiles *config.TileSet, monsterDefs *config.MonsterSet) error {
+	if m == nil {
+		return fmt.Errorf("invalid map: nil map")
+	}
+	if tiles == nil {
+		return fmt.Errorf("invalid map %q: nil tile set", m.Name)
+	}
 	if len(m.Grid) != viewportRows {
 		return fmt.Errorf("invalid map %q: has %d rows, want %d", m.Name, len(m.Grid), viewportRows)
 	}
@@ -339,20 +345,20 @@ func validateMap(m *config.Map, tiles *config.TileSet, monsterDefs *config.Monst
 			if !inBounds {
 				return false
 			}
-			if tile, ok := tiles.LookupRune(key); ok {
-				if tile.IsWalkable {
-					return true
-				}
-				// A barrier opened by destroying a linked terminal becomes
-				// walkable, so count it as passable when checking reachability.
-				if tile.DestroysInto != "" {
-					if next, _, ok := tiles.ByID(tile.DestroysInto); ok && next.IsWalkable {
-						return true
-					}
-				}
+			tile, ok := tiles.LookupRune(key)
+			if !ok {
+				return monsterGlyph(key)
+			}
+			if tile.IsWalkable {
+				return true
+			}
+			// A barrier opened by destroying a linked terminal becomes
+			// walkable, so count it as passable when checking reachability.
+			if tile.DestroysInto == "" {
 				return false
 			}
-			return monsterGlyph(key)
+			next, _, ok := tiles.ByID(tile.DestroysInto)
+			return ok && next.IsWalkable
 		}
 		if !reachableFromCell(m, spawnX, spawnY, exitGlyph, walkable) {
 			return fmt.Errorf("invalid map %q: forward exit %q is not reachable from spawn", m.Name, exitGlyph)
@@ -713,26 +719,20 @@ func (g *Game) drawMonsters() error {
 // baseTileAppearance resolves the static glyph and colors for map glyph key,
 // without dynamic charged-pod or acid overrides.
 func (g *Game) baseTileAppearance(key rune) (rune, sdl.Color, sdl.Color) {
-	glyph := key
-	var fg, bg sdl.Color
-
-	if g.tiles != nil {
-		if tile, ok := g.tiles.LookupRune(key); ok {
-			glyph = firstRune(tile.Glyph, glyph)
-			fg = g.tileColor(tile.Fg, colorWhite)
-			bg = g.tileColor(tile.Bg, colorBlack)
-			if tile.IsPod {
-				fg = colorPodEmpty
-			}
-		} else {
-			glyph = '?'
-			fg = colorYellow
-			bg = colorBlack
-		}
-	} else {
-		fg = colorWhite
-		bg = colorBlack
+	if g.tiles == nil {
+		return key, colorWhite, colorBlack
 	}
+	tile, ok := g.tiles.LookupRune(key)
+	if !ok {
+		return '?', colorYellow, colorBlack
+	}
+
+	glyph := firstRune(tile.Glyph, key)
+	fg := g.tileColor(tile.Fg, colorWhite)
+	if tile.IsPod {
+		fg = colorPodEmpty
+	}
+	bg := g.tileColor(tile.Bg, colorBlack)
 	return glyph, fg, bg
 }
 
@@ -740,14 +740,15 @@ func (g *Game) baseTileAppearance(key rune) (rune, sdl.Color, sdl.Color) {
 // (col, row) for map glyph key, including pod and acid overrides.
 func (g *Game) tileAppearance(col, row int, key rune) (rune, sdl.Color, sdl.Color) {
 	glyph, fg, bg := g.baseTileAppearance(key)
-	if g.tiles != nil {
-		if tile, ok := g.tiles.LookupRune(key); ok && tile.IsPod && g.podContainsMonster(col, row) {
-			fg = colorPodCharged
-		}
-	}
 	if g.isAcid(col, row) {
-		glyph = acidGlyph
-		fg = colorAcid
+		return acidGlyph, colorAcid, bg
+	}
+	if g.tiles == nil {
+		return glyph, fg, bg
+	}
+	tile, ok := g.tiles.LookupRune(key)
+	if ok && tile.IsPod && g.podContainsMonster(col, row) {
+		fg = colorPodCharged
 	}
 	return glyph, fg, bg
 }
