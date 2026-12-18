@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math/rand"
 
-	"lab47v1/internal/config"
+	"github.com/CodeMonkey80s/GoShubNiggurath/internal/config"
 )
 
 // monsterChoice is one resolved monster option and its relative weight.

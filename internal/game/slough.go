@@ -1,6 +1,6 @@
 package game
 
-import "lab47v1/internal/config"
+import "github.com/CodeMonkey80s/GoShubNiggurath/internal/config"
 
 const (
 	// sloughName identifies the Slough among the monster definitions.

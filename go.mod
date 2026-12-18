@@ -1,4 +1,4 @@
-module lab47v1
+module github.com/CodeMonkey80s/GoShubNiggurath
 
 go 1.27
 

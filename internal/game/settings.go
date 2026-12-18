@@ -5,7 +5,7 @@ import (
 
 	"github.com/veandco/go-sdl2/sdl"
 
-	"lab47v1/internal/config"
+	"github.com/CodeMonkey80s/GoShubNiggurath/internal/config"
 )
 
 // gameSettings holds the validated visual options resolved from config.toml.

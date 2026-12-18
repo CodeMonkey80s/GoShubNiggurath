@@ -13,7 +13,7 @@ import (
 const fallbackVersion = "v0"
 
 // injectedVersion can be set at build time with
-// -ldflags "-X lab47v1/internal/game.injectedVersion=vN".
+// -ldflags "-X github.com/CodeMonkey80s/GoShubNiggurath/internal/game.injectedVersion=vN".
 var injectedVersion string
 
 // latestVersion returns the build-time injected version when present, then a

@@ -6,7 +6,7 @@ import (
 
 	"github.com/veandco/go-sdl2/sdl"
 
-	"lab47v1/internal/config"
+	"github.com/CodeMonkey80s/GoShubNiggurath/internal/config"
 )
 
 // hitFlashDuration is how long a monster stays tinted bloody red after a hit.

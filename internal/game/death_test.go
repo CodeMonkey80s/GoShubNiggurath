@@ -5,7 +5,7 @@ import (
 
 	"github.com/veandco/go-sdl2/sdl"
 
-	"lab47v1/internal/config"
+	"github.com/CodeMonkey80s/GoShubNiggurath/internal/config"
 )
 
 func requireDeathCause(t *testing.T, g *Game, cause, monster string) {

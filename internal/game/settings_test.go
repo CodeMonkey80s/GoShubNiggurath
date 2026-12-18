@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"testing"
 
-	"lab47v1/internal/config"
+	"github.com/CodeMonkey80s/GoShubNiggurath/internal/config"
 )
 
 func TestResolveSettingsAcceptsNamedColorsAndDefaults(t *testing.T) {

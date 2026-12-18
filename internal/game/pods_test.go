@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"lab47v1/internal/config"
+	"github.com/CodeMonkey80s/GoShubNiggurath/internal/config"
 )
 
 // testMonsters loads a small monster set for spawn tests.

@@ -50,8 +50,8 @@ theme_health 			= "#ff0000"  # bright blood   - current health points
 theme_health_shade 		= "#440000"  # shadowy blood  - maximum health points
 theme_ability           = "#eeeeee"
 theme_ability_shade     = "#666666"
-theme_action 			= "#eeeeee"  # bright blue    - current action points
-theme_action_shade 		= "#666666"  # shadowy blue   - maximum action points
+theme_action 			= "#ffbbff"  # bright blue    - current action points
+theme_action_shade 		= "#664466"  # shadowy blue   - maximum action points
 
 # Floating indicators (damage/heal numbers, alerts) size as a fraction of a
 # tile. Snapped to whole font pixels for crisp bitmap rendering.

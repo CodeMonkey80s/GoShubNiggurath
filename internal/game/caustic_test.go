@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"lab47v1/internal/config"
+	"github.com/CodeMonkey80s/GoShubNiggurath/internal/config"
 )
 
 func TestCausticAwaitsSevenTurnsThenWanders(t *testing.T) {

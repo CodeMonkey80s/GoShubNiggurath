@@ -1,6 +1,6 @@
 package game
 
-import "lab47v1/internal/config"
+import "github.com/CodeMonkey80s/GoShubNiggurath/internal/config"
 
 // floorGlyph is the walkable floor tile that replaces monster spawn markers
 // once the monster has been placed.

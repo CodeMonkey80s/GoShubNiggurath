@@ -1,4 +1,4 @@
-# golangci-lint configuration for lab47v1.
+# golangci-lint configuration for github.com/CodeMonkey80s/GoShubNiggurath.
 #
 # Requires golangci-lint v2.x.
 version: "2"

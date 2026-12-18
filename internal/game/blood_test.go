@@ -3,7 +3,7 @@ package game
 import (
 	"testing"
 
-	"lab47v1/internal/config"
+	"github.com/CodeMonkey80s/GoShubNiggurath/internal/config"
 )
 
 func newBloodTestGame(t *testing.T, player *Player) *Game {

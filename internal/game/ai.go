@@ -3,7 +3,7 @@ package game
 import (
 	"strconv"
 
-	"lab47v1/internal/config"
+	"github.com/CodeMonkey80s/GoShubNiggurath/internal/config"
 )
 
 const (

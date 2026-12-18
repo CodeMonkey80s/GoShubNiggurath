@@ -7,7 +7,7 @@ import (
 	"github.com/veandco/go-sdl2/img"
 	"github.com/veandco/go-sdl2/sdl"
 
-	"lab47v1/internal/config"
+	"github.com/CodeMonkey80s/GoShubNiggurath/internal/config"
 )
 
 // display owns the SDL window, renderer, fonts and optional CRT overlay.
@@ -53,7 +53,7 @@ func (d *display) init(cfg *config.Config, logger *slog.Logger) error {
 
 	var err error
 	d.window, err = sdl.CreateWindow(
-		"lab47v1",
+		"github.com/CodeMonkey80s/GoShubNiggurath",
 		sdl.WINDOWPOS_CENTERED, sdl.WINDOWPOS_CENTERED,
 		cfg.ResolutionWidth, cfg.ResolutionHeight,
 		windowFlags,

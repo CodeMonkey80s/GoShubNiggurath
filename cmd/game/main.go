@@ -1,4 +1,4 @@
-// Command game runs the lab47v1 game.
+// Command game runs the github.com/CodeMonkey80s/GoShubNiggurath game.
 package main
 
 import (
@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"os"
 
-	"lab47v1/internal/game"
+	"github.com/CodeMonkey80s/GoShubNiggurath/internal/game"
 )
 
 func main() {

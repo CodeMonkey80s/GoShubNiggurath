@@ -1,6 +1,6 @@
 package game
 
-import "lab47v1/internal/config"
+import "github.com/CodeMonkey80s/GoShubNiggurath/internal/config"
 
 // tileAtMap returns the tile definition for the cell (x, y) of m and whether
 // the cell is inside the map.

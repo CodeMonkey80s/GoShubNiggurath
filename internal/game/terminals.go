@@ -3,7 +3,7 @@ package game
 import (
 	"fmt"
 
-	"lab47v1/internal/config"
+	"github.com/CodeMonkey80s/GoShubNiggurath/internal/config"
 )
 
 // terminal is a live destructible terminal in the current map. Each bump by
