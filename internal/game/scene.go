@@ -209,6 +209,16 @@ func (g *Game) handleKeyMod(sym sdl.Keycode, mod sdl.Keymod) bool {
 		switch sym {
 		case sdl.K_ESCAPE:
 			g.killPlayer()
+		case sdl.K_1:
+			g.handleMapNumberKey(1)
+		case sdl.K_2:
+			g.handleMapNumberKey(2)
+		case sdl.K_3:
+			g.handleMapNumberKey(3)
+		case sdl.K_4:
+			g.handleMapNumberKey(4)
+		case sdl.K_5:
+			g.handleMapNumberKey(5)
 		case sdl.K_SPACE:
 			g.consumePlayer()
 		case sdl.K_h, sdl.K_LEFT:

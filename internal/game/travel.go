@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -157,7 +158,12 @@ func (g *Game) travelForward(target string) error {
 	if err != nil {
 		return err
 	}
+	return g.enterLoadedMap(nextMap)
+}
 
+// enterLoadedMap initializes a loaded map's runtime state and places the
+// player at its spawn cell, preserving player stats.
+func (g *Game) enterLoadedMap(nextMap *config.Map) error {
 	placements := resolveMapMonsterSpawns(nextMap, g.monsterDefs)
 	podSystem, terminals, err := newMapRuntime(nextMap, g.tiles, g.monsterDefs, g.rng)
 	if err != nil {
@@ -171,6 +177,50 @@ func (g *Game) travelForward(target string) error {
 	g.enterMap(nextMap, podSystem, terminals, spawnX, spawnY)
 	g.spawnMapMonsters(placements)
 	return nil
+}
+
+// handleMapNumberKey loads and enters the numbered map, logging failures
+// without interrupting play.
+func (g *Game) handleMapNumberKey(number int) {
+	g.clearPendingInput()
+	if err := g.loadMapByNumber(number); err != nil {
+		g.logTravelError(err)
+	}
+}
+
+// loadMapByNumber loads the map whose file in the current map directory is
+// numbered with the given one-based index and enters it, preserving player
+// stats and resetting per-map world state.
+func (g *Game) loadMapByNumber(number int) error {
+	if g.player == nil {
+		return fmt.Errorf("loading map %d: no player", number)
+	}
+	dir := g.mapDirectory()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return fmt.Errorf("loading map %d from %q: %w", number, dir, err)
+	}
+
+	prefix := fmt.Sprintf("%02d-", number)
+	var matches []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if strings.HasPrefix(name, prefix) && strings.HasSuffix(name, ".toml") {
+			matches = append(matches, name)
+		}
+	}
+	if len(matches) != 1 {
+		return fmt.Errorf("loading map %d from %q: found %d matching files, want 1", number, dir, len(matches))
+	}
+
+	nextMap, err := g.loadNextMap(matches[0])
+	if err != nil {
+		return err
+	}
+	return g.enterLoadedMap(nextMap)
 }
 
 // enterMap swaps in a newly loaded map and resets all per-map world state,

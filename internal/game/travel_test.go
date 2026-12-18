@@ -179,6 +179,65 @@ func TestSpaceOnExitTravelsToNextMap(t *testing.T) {
 	}
 }
 
+func TestNumberKeysLoadMapsPreservingPlayerStats(t *testing.T) {
+	dir := t.TempDir()
+	for i := 1; i <= 5; i++ {
+		writeTestMap(t, dir, fmt.Sprintf("%02d-map%d", i, i), ".<..", nil)
+	}
+	t.Chdir(dir)
+
+	g := &Game{
+		scene:   scenePlaying,
+		tiles:   testTiles(t),
+		gameMap: loadTestMap(t, "01-map1.toml"),
+		player: &Player{
+			Name: "Shub-1", X: 2, Y: 1,
+			HP: 2, MaxHP: 5, AP: 2, MaxAP: 4, Mutations: 1,
+			Abilities:     [abilityCount]bool{abilityTeleport: true},
+			bloodiedUntil: 9, stunnedTurns: 2,
+			facing: pos{x: 1, y: 0},
+			speed:  moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+		rng:         rand.New(rand.NewSource(1)),
+		turn:        7,
+		monsterPos:  map[pos]*monster{{x: 1, y: 1}: {}},
+		monsters:    []*monster{{}},
+		projectiles: []*projectile{{}},
+		beams:       []*beam{{}},
+		frenzies:    []*frenzyBurst{{}},
+		floaters:    []*floater{{}},
+		corpses:     map[pos]int{{x: 1, y: 1}: 1},
+		acid:        map[pos]int{{x: 1, y: 1}: 5},
+	}
+
+	keys := []sdl.Keycode{sdl.K_2, sdl.K_3, sdl.K_4, sdl.K_5, sdl.K_1}
+	for i, key := range keys {
+		if g.handleKey(key) {
+			t.Fatalf("key %v reported quit", key)
+		}
+		wantName := fmt.Sprintf("%02d-map%d", (i+1)%5+1, (i+1)%5+1)
+		if g.gameMap.Name != wantName {
+			t.Fatalf("after key %v map = %q, want %q", key, g.gameMap.Name, wantName)
+		}
+		if g.player.X != 2 || g.player.Y != 1 {
+			t.Fatalf("after key %v spawn = (%d, %d), want (2, 1)", key, g.player.X, g.player.Y)
+		}
+		if g.player.Name != "Shub-1" || g.player.HP != 2 || g.player.MaxHP != 5 ||
+			g.player.AP != 2 || g.player.MaxAP != 4 || g.player.Mutations != 1 ||
+			!g.player.Abilities[abilityTeleport] {
+			t.Fatalf("player stats not preserved after key %v: %+v", key, g.player)
+		}
+		if g.player.bloodiedUntil != 0 || g.player.stunnedTurns != 0 || g.player.facing != (pos{}) {
+			t.Fatalf("player transient state not reset after key %v: %+v", key, g.player)
+		}
+		if g.turn != 0 || len(g.monsters) != 0 || len(g.projectiles) != 0 || len(g.beams) != 0 ||
+			len(g.frenzies) != 0 || len(g.floaters) != 0 || len(g.corpses) != 0 || len(g.acid) != 0 {
+			t.Fatalf("world state not reset after key %v", key)
+		}
+	}
+}
+
 func TestSpaceOnExitLoadsRelativeMapWithExtension(t *testing.T) {
 	dir := t.TempDir()
 	writeTestMap(t, dir, "second.toml", "..<.", nil)
