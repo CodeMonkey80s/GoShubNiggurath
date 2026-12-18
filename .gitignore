@@ -2,3 +2,7 @@
 world/saves/*
 !world/saves/.gitkeep
 *.log
+bin/
+game
+coverage.out
+coverage.html

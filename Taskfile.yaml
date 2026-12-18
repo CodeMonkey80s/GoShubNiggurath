@@ -1,0 +1,120 @@
+version: '3'
+
+vars:
+  BIN: bin/game
+  GOLANGCI_LINT_VERSION: v2.14.0
+  GOVULNCHECK_VERSION: v1.11.0
+  GOIMPORTS_VERSION: v0.54.0
+
+tasks:
+  validate:
+    desc: Run all read-only checks (same gate as CI)
+    deps:
+      - fmt:check
+      - vet
+      - lint
+      - test
+      - vuln
+      - tidy:check
+
+  fix:
+    desc: Auto-format and auto-fix issues
+    cmds:
+      - go mod tidy
+      - goimports -w .
+      - golangci-lint run --fix
+
+  fmt:
+    desc: Format code with goimports
+    cmds:
+      - goimports -w .
+
+  fmt:check:
+    desc: Verify formatting (gofmt and goimports)
+    cmds:
+      - |
+        if [ -n "$(gofmt -l .)" ]; then
+          echo "gofmt needed:" >&2
+          gofmt -l . >&2
+          exit 1
+        fi
+      - |
+        if [ -n "$(goimports -l .)" ]; then
+          echo "goimports needed:" >&2
+          goimports -l . >&2
+          exit 1
+        fi
+
+  vet:
+    desc: Run go vet
+    cmds:
+      - go vet ./...
+
+  lint:
+    desc: Run golangci-lint
+    cmds:
+      - golangci-lint run
+
+  test:
+    desc: Run tests with the race detector
+    cmds:
+      - go test -race ./...
+
+  test:cover:
+    desc: Run tests and generate HTML coverage report
+    cmds:
+      - go test -coverprofile=coverage.out ./...
+      - go tool cover -html=coverage.out -o coverage.html
+
+  vuln:
+    desc: Check for known vulnerabilities
+    cmds:
+      - govulncheck ./...
+
+  tidy:check:
+    desc: Verify go.mod and go.sum are tidy
+    cmds:
+      - go mod tidy -diff
+
+  build:
+    desc: Build the game binary
+    cmds:
+      - mkdir -p bin
+      - go build -o {{.BIN}} ./cmd/game
+
+  run:
+    desc: Run the game
+    cmds:
+      - go run ./cmd/game
+
+  clean:
+    desc: Remove build and coverage artifacts
+    cmds:
+      - rm -rf bin game coverage.out coverage.html
+
+  tools:install:
+    desc: Install pinned dev tools
+    cmds:
+      - go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}}
+      - go install golang.org/x/vuln/cmd/govulncheck@{{.GOVULNCHECK_VERSION}}
+      - go install golang.org/x/tools/cmd/goimports@{{.GOIMPORTS_VERSION}}
+
+  ci:
+    desc: Build and run the full validation gate
+    cmds:
+      - task: build
+      - task: validate
+
+  tag:
+    desc: Tag HEAD with the next monotonic version (vN+1)
+    cmds:
+      - |
+        set -e
+        if [ -n "$(git status --porcelain)" ]; then
+          echo "working tree not clean; commit changes first" >&2
+          exit 1
+        fi
+        latest=$(git tag --list 'v[0-9]*' | sed 's/^v//' | sort -n | tail -n1)
+        next=$(( ${latest:-0} + 1 ))
+        git tag "v${next}"
+        echo "tagged v${next}"
