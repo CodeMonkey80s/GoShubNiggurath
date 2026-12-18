@@ -33,10 +33,10 @@ func TestParseRichTextPlain(t *testing.T) {
 }
 
 func TestParseRichTextColorTags(t *testing.T) {
-	segs := parseRichText("{theme_primary}Lab47{theme_secondary}Shub", colorWhite, testResolveThemeColor())
+	segs := parseRichText("{theme_primary}GoShub{theme_secondary}Shub", colorWhite, testResolveThemeColor())
 
 	want := []richTextSegment{
-		{color: colorWhite, text: "Lab47"},
+		{color: colorWhite, text: "GoShub"},
 		{color: colorOrange, text: "Shub"},
 	}
 	if len(segs) != len(want) {
