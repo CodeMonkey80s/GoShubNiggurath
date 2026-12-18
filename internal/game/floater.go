@@ -76,7 +76,8 @@ func (g *Game) updateFloaters(dt time.Duration) {
 
 // floaterDest computes the destination rectangle for a floater in pixels:
 // horizontally centered over the tile the indicator belongs to, starting
-// directly above that tile and rising with its animation progress.
+// directly above that tile and rising with its animation progress. The width
+// grows with the number of glyphs in the floater text.
 func (g *Game) floaterDest(f *floater, indicator *Font) sdl.Rect {
 	t := clamp01(float64(f.age) / float64(f.life))
 
@@ -88,19 +89,21 @@ func (g *Game) floaterDest(f *floater, indicator *Font) sdl.Rect {
 
 	tileW := float64(g.display.font.cellWidth)
 	tileH := float64(g.display.font.cellHeight)
+	glyphs := max(len([]rune(f.text)), 1)
 	indW := float64(indicator.cellWidth)
 	indH := float64(indicator.cellHeight)
+	width := indicator.cellWidth * int32(glyphs)
 
 	return sdl.Rect{
-		X: int32(math.Round((x+0.5)*tileW - indW/2)),
+		X: int32(math.Round((x+0.5)*tileW - indW*float64(glyphs)/2)),
 		Y: int32(math.Round(y*tileH - indH)),
-		W: indicator.cellWidth,
+		W: width,
 		H: indicator.cellHeight,
 	}
 }
 
 // drawFloater renders a floater at its current risen position with fading
-// alpha.
+// alpha, drawing every glyph in its text left to right.
 func (g *Game) drawFloater(f *floater) error {
 	indicator := g.indicatorGlyphFont()
 	if indicator == nil {
@@ -111,6 +114,16 @@ func (g *Game) drawFloater(f *floater) error {
 	alpha := uint8(255 * (1 - t))
 	dest := g.floaterDest(f, indicator)
 
-	r := firstRune(f.text, '?')
-	return g.blitGlyphAlphaFrom(indicator, dest, r, f.color, alpha)
+	runes := []rune(f.text)
+	if len(runes) == 0 {
+		runes = []rune{'?'}
+	}
+	for i, r := range runes {
+		glyphDest := dest
+		glyphDest.X += int32(i) * indicator.cellWidth
+		if err := g.blitGlyphAlphaFrom(indicator, glyphDest, r, f.color, alpha); err != nil {
+			return err
+		}
+	}
+	return nil
 }

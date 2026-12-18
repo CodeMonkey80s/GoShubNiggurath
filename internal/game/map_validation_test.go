@@ -44,6 +44,14 @@ func TestValidateMapAcceptsReachableExit(t *testing.T) {
 	}
 }
 
+func TestValidateMapRejectsRuntimeTerminalError(t *testing.T) {
+	m := validationTestMap(".<..>", map[string]string{">": "win"})
+	m.Terminals = []config.Terminal{{X: 2, Y: 1, TX: 3, TY: 1, HP: 1}}
+	if err := validateMap(m, testTiles(t), nil); err == nil || !strings.Contains(err.Error(), "not a terminal tile") {
+		t.Fatalf("validateMap error = %v, want terminal tile error", err)
+	}
+}
+
 func TestShippedMapsValidate(t *testing.T) {
 	tiles, err := config.LoadTiles("../../world/configs/tiles.toml")
 	if err != nil {

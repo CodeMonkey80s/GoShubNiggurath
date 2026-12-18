@@ -205,6 +205,9 @@ func (g *Game) attackMonster(m *monster) {
 // attacks that resolve during advanceTurn (such as a Caustic shot) to use the
 // current turn and keep the bloodied duration identical.
 func (g *Game) attackMonsterOnTurn(m *monster, hitTurn int) {
+	if m == nil || m.dead {
+		return
+	}
 	m.hp--
 	m.hitFor = hitFlashDuration
 	g.playSound(soundCueAttack)
@@ -236,6 +239,9 @@ func (g *Game) killMonster(m *monster) {
 // killMonsterOnTurn kills a monster immediately and attributes any Bloater
 // acid pool to hitTurn.
 func (g *Game) killMonsterOnTurn(m *monster, hitTurn int) {
+	if m == nil || m.dead {
+		return
+	}
 	g.playSound(soundCueEnemyDeath)
 	if m.def.Kind() == config.BehaviorBloater {
 		g.placeAcid(m.x, m.y, hitTurn)

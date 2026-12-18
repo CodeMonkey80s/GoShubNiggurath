@@ -51,27 +51,7 @@ func allAbilityIDs() []int {
 // drawStartingHUD renders the HUD row for the given player state using the
 // same layout as the in-game bottom HUD, with ability letters always shown.
 func (g *Game) drawStartingHUD(row float64, p *Player) error {
-	abilities := allAbilityIDs()
-	hpWidth := p.MaxHP
-	abWidth := len(abilities)
-	apWidth := p.MaxAP
-
-	total := hpWidth + 1 + abWidth + 1 + apWidth
-	x := float64(viewportCols-total) / 2
-
-	if err := g.drawVitalsBar(x, row, p.HP, p.MaxHP, true,
-		g.themeColors[themeHealth], g.themeColors[themeHealthShade]); err != nil {
-		return err
-	}
-
-	x += float64(hpWidth + 1)
-	if err := g.drawAbilitiesFor(x, row, abilities, p, true); err != nil {
-		return err
-	}
-
-	x += float64(abWidth + 1)
-	return g.drawVitalsBar(x, row, p.AP, p.MaxAP, false,
-		g.themeColors[themeAction], g.themeColors[themeActionShade])
+	return g.drawHUDRow(row, p, allAbilityIDs(), true)
 }
 
 // hudHelpLegendLines returns the colored legend explaining the HUD squares,

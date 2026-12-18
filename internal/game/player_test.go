@@ -503,6 +503,30 @@ func TestConsumePlayerAtMaxAbilityPointsOnlyAdvancesTurn(t *testing.T) {
 	}
 }
 
+func TestConsumeOnForwardExitLeavesCorpseAndStartsTravel(t *testing.T) {
+	g := &Game{
+		tiles:   testTiles(t),
+		gameMap: &config.Map{Grid: []string{"#####", "#.<.>", "#####"}, Elevators: map[string]string{">": "win"}},
+		player: &Player{
+			X: 4, Y: 1, AP: 1, MaxAP: 3,
+			speed: moveDuration, bumpSpeed: bumpDuration,
+			energy: turnMeter{speed: playerSpeed, amount: energyPerAction},
+		},
+		corpses: map[pos]int{{x: 4, y: 1}: 1},
+	}
+
+	g.consumePlayer()
+	if g.travelTarget != "win" {
+		t.Fatalf("travel target = %q, want win", g.travelTarget)
+	}
+	if g.turn != 0 || g.player.AP != 1 {
+		t.Fatalf("turn = %d, AP = %d; want 0, 1 (exit must not consume the corpse for free)", g.turn, g.player.AP)
+	}
+	if !g.hasCorpse(4, 1) {
+		t.Fatal("corpse on the exit was consumed before traveling")
+	}
+}
+
 func TestConsumePlayerWithoutCorpseActsAsWait(t *testing.T) {
 	g := &Game{
 		tiles:   testTiles(t),

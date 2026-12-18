@@ -74,27 +74,33 @@ func (g *Game) drawBottomHUD() error {
 		return err
 	}
 
-	abilities := g.enabledAbilities()
-	hpWidth := g.player.MaxHP
-	abWidth := len(abilities)
-	apWidth := g.player.MaxAP
+	keys := g.cfg != nil && g.cfg.OptionHudAbilityKeys
+	return g.drawHUDRow(row, g.player, g.enabledAbilities(), keys)
+}
 
-	// One empty tile separates each group.
+// drawHUDRow renders the health bar, ability glyphs and action-point bar as
+// one centered row for the given player state. Each group is separated by one
+// empty tile.
+func (g *Game) drawHUDRow(row float64, p *Player, abilities []int, keys bool) error {
+	hpWidth := p.MaxHP
+	abWidth := len(abilities)
+	apWidth := p.MaxAP
+
 	total := hpWidth + 1 + abWidth + 1 + apWidth
 	x := float64(viewportCols-total) / 2
 
-	if err := g.drawVitalsBar(x, row, g.player.HP, g.player.MaxHP, true,
+	if err := g.drawVitalsBar(x, row, p.HP, p.MaxHP, true,
 		g.themeColors[themeHealth], g.themeColors[themeHealthShade]); err != nil {
 		return err
 	}
 
 	x += float64(hpWidth + 1)
-	if err := g.drawAbilities(x, row, abilities); err != nil {
+	if err := g.drawAbilitiesFor(x, row, abilities, p, keys); err != nil {
 		return err
 	}
 
 	x += float64(abWidth + 1)
-	return g.drawVitalsBar(x, row, g.player.AP, g.player.MaxAP, false,
+	return g.drawVitalsBar(x, row, p.AP, p.MaxAP, false,
 		g.themeColors[themeAction], g.themeColors[themeActionShade])
 }
 
@@ -108,14 +114,6 @@ func (g *Game) enabledAbilities() []int {
 		}
 	}
 	return ids
-}
-
-// drawAbilities renders each enabled ability on the HUD row, using either its
-// assigned key or its ability number depending on option_hud_ability_keys. An
-// ability is bright when usable with the current AP and shaded otherwise.
-func (g *Game) drawAbilities(x, row float64, abilities []int) error {
-	keys := g.cfg != nil && g.cfg.OptionHudAbilityKeys
-	return g.drawAbilitiesFor(x, row, abilities, g.player, keys)
 }
 
 // drawAbilitiesFor renders ability glyphs for a specific player state, using

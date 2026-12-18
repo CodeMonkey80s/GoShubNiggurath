@@ -202,6 +202,47 @@ func TestHoundMovesTowardNearestCorpse(t *testing.T) {
 	}
 }
 
+func TestHoundSkipsUnreachableCorpseForReachableOne(t *testing.T) {
+	grid := []string{
+		"##########",
+		"#...#....#",
+		"##########",
+	}
+	player := &Player{X: 8, Y: 1, HP: 3}
+	g := newAITestGame(t, grid, player)
+	g.scene = scenePlaying
+	// The corpse at (3,1) is closer in Manhattan distance (tie broken
+	// left-to-right) but lies across a wall; the corpse at (7,1) is reachable.
+	g.corpses = map[pos]int{
+		{x: 3, y: 1}: 1,
+		{x: 7, y: 1}: 1,
+	}
+	m := g.spawnMonster(houndDef(), 5, 1)
+
+	g.actMonster(m)
+	if m.x != 6 || m.y != 1 {
+		t.Fatalf("Hound moved to (%d,%d), want (6,1) toward the reachable corpse at (7,1)", m.x, m.y)
+	}
+}
+
+func TestHoundHuntsPlayerWhenCorpseIsUnreachable(t *testing.T) {
+	grid := []string{
+		"##########",
+		"#...#....#",
+		"##########",
+	}
+	player := &Player{X: 8, Y: 1, HP: 3}
+	g := newAITestGame(t, grid, player)
+	g.scene = scenePlaying
+	g.corpses = map[pos]int{{x: 2, y: 1}: 1}
+	m := g.spawnMonster(houndDef(), 5, 1)
+
+	g.actMonster(m)
+	if m.x != 6 || m.y != 1 {
+		t.Fatalf("Hound moved to (%d,%d), want (6,1) hunting the player instead of stalling on an unreachable corpse", m.x, m.y)
+	}
+}
+
 func TestHoundResumesHuntingAfterFleeWindow(t *testing.T) {
 	grid := []string{
 		"#######",

@@ -18,6 +18,24 @@ func newAITestGame(t *testing.T, grid []string, player *Player) *Game {
 	}
 }
 
+func TestMonsterActsWhileTeleportAnimationPlays(t *testing.T) {
+	grid := []string{
+		"#####",
+		"#...#",
+		"#####",
+	}
+	player := &Player{X: 3, Y: 1, HP: 3}
+	g := newAITestGame(t, grid, player)
+	g.scene = scenePlaying
+	m := g.spawnMonster(config.Monster{Glyph: "B", Name: "Bloater", HP: 3, Speed: 100}, 1, 1)
+	m.teleporting = true
+
+	g.actMonster(m)
+	if m.x != 2 || m.y != 1 {
+		t.Fatalf("teleporting monster stayed at (%d, %d), want it to act and move to (2, 1)", m.x, m.y)
+	}
+}
+
 func TestMonsterChasesAndAttacksPlayer(t *testing.T) {
 	grid := []string{
 		"#####",

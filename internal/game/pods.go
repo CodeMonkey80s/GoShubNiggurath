@@ -80,6 +80,9 @@ func newPodSystem(gameMap *config.Map, monsters *config.MonsterSet, rng *rand.Ra
 		return nil, fmt.Errorf("map %q: monster set is nil", gameMap.Name)
 	}
 
+	// Each pod cell belongs to at most one rule, even when several rules
+	// match the same glyph.
+	claimed := make(map[pos]bool)
 	for i := range gameMap.Pods {
 		cfg := &gameMap.Pods[i]
 
@@ -105,7 +108,12 @@ func newPodSystem(gameMap *config.Map, monsters *config.MonsterSet, rng *rand.Ra
 			continue
 		}
 
-		cells := matchingCells(gameMap, cfg.Glyph)
+		var cells []pos
+		for _, c := range matchingCells(gameMap, cfg.Glyph) {
+			if !claimed[c] {
+				cells = append(cells, c)
+			}
+		}
 		if len(cells) == 0 {
 			continue
 		}
@@ -118,6 +126,7 @@ func newPodSystem(gameMap *config.Map, monsters *config.MonsterSet, rng *rand.Ra
 			endlessTotalWeight: endlessTotalWeight,
 		}
 		for _, c := range selectCells(cells, cfg.Count, rng) {
+			claimed[c] = true
 			pod := &livePod{
 				x:               c.x,
 				y:               c.y,

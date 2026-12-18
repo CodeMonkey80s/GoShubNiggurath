@@ -132,6 +132,50 @@ func TestNewPodSystemSelectsCount(t *testing.T) {
 	}
 }
 
+func TestNewPodSystemDoesNotAssignSamePodToTwoRules(t *testing.T) {
+	gameMap := &config.Map{
+		Name: "test",
+		Grid: []string{"0000"},
+		Pods: []config.PodRule{
+			{
+				Glyph:    "0",
+				Count:    2,
+				Monsters: []config.MonsterSpawn{{Name: "Bloater", Weight: 1}},
+				Trigger:  &config.Trigger{},
+			},
+			{
+				Glyph:    "0",
+				Count:    2,
+				Monsters: []config.MonsterSpawn{{Name: "Zombie", Weight: 1}},
+				Trigger:  &config.Trigger{},
+			},
+		},
+	}
+
+	ps, err := newPodSystem(gameMap, testMonsters(t), rand.New(rand.NewSource(1)))
+	if err != nil {
+		t.Fatalf("newPodSystem: %v", err)
+	}
+	if len(ps.rules) != 2 {
+		t.Fatalf("rules = %d, want 2", len(ps.rules))
+	}
+	seen := make(map[pos]bool)
+	total := 0
+	for _, rule := range ps.rules {
+		for _, pod := range rule.pods {
+			at := pos{x: pod.x, y: pod.y}
+			if seen[at] {
+				t.Fatalf("pod cell %+v assigned to multiple rules", at)
+			}
+			seen[at] = true
+			total++
+		}
+	}
+	if total != 4 {
+		t.Fatalf("live pods = %d, want 4", total)
+	}
+}
+
 func TestNewPodSystemCountZeroUsesAll(t *testing.T) {
 	gameMap := &config.Map{
 		Name: "test",

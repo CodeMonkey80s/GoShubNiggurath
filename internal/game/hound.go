@@ -21,7 +21,7 @@ func (g *Game) actHound(m *monster) {
 		return
 	}
 
-	if target, ok := g.nearestCorpse(pos{x: m.x, y: m.y}); ok {
+	if target, ok := g.nearestReachableCorpse(pos{x: m.x, y: m.y}); ok {
 		g.actHoundSeek(m, target)
 		return
 	}
@@ -93,13 +93,22 @@ func (g *Game) houndEat(m *monster, at pos) {
 	g.spawnFloater(at.x, at.y, string(corpseGlyph), g.bloodBrightColor())
 }
 
-// nearestCorpse returns the corpse cell nearest to from by Manhattan distance,
-// or false when the map holds no corpses. Ties break toward the top-left.
-func (g *Game) nearestCorpse(from pos) (pos, bool) {
+// nearestReachableCorpse returns the corpse cell nearest to from by Manhattan
+// distance that the Hound can path to, or false when none is reachable. Ties
+// break toward the top-left.
+func (g *Game) nearestReachableCorpse(from pos) (pos, bool) {
 	var best pos
 	found := false
 	bestDist := 0
-	for p := range g.corpses {
+	for p, count := range g.corpses {
+		if count <= 0 {
+			continue
+		}
+		if p != from {
+			if _, ok := g.nextStep(from, p); !ok {
+				continue
+			}
+		}
 		dist := abs(p.x-from.x) + abs(p.y-from.y)
 		closer := dist < bestDist
 		tie := dist == bestDist && (p.x < best.x || (p.x == best.x && p.y < best.y))

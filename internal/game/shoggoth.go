@@ -101,36 +101,9 @@ func (g *Game) teleportShoggoth(m *monster) bool {
 // shoggothTeleportMinDistance Manhattan tiles from the player. If the map has
 // no such cell it falls back to the farthest available cells from the player.
 func (g *Game) randomShoggothTeleportTarget(from pos) (pos, bool) {
-	if g.rng == nil || g.gameMap == nil || g.player == nil {
+	if g.player == nil {
 		return pos{}, false
 	}
 	playerPos := pos{x: g.player.X, y: g.player.Y}
-
-	var distant, all []pos
-	maxDist := -1
-	g.forEachFreeWalkableCell(from, func(p pos) {
-		dist := abs(p.x-playerPos.x) + abs(p.y-playerPos.y)
-		all = append(all, p)
-		if dist >= shoggothTeleportMinDistance {
-			distant = append(distant, p)
-		}
-		if dist > maxDist {
-			maxDist = dist
-		}
-	})
-
-	if len(distant) > 0 {
-		return distant[g.rng.Intn(len(distant))], true
-	}
-	if len(all) == 0 {
-		return pos{}, false
-	}
-
-	var farthest []pos
-	for _, p := range all {
-		if abs(p.x-playerPos.x)+abs(p.y-playerPos.y) == maxDist {
-			farthest = append(farthest, p)
-		}
-	}
-	return farthest[g.rng.Intn(len(farthest))], true
+	return g.randomDistantFreeCell(from, playerPos, shoggothTeleportMinDistance)
 }

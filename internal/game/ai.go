@@ -83,9 +83,6 @@ func (g *Game) actMonster(m *monster) {
 	if g.player == nil || g.scene == sceneDeath {
 		return
 	}
-	if m.teleporting {
-		return
-	}
 	if m.confused() {
 		g.actConfused(m)
 		return
@@ -822,6 +819,13 @@ func (g *Game) teleportMonster(m *monster, target pos) {
 // mindflyerTeleportMinDistance Manhattan tiles from from. If the map has no
 // such cell it falls back to the farthest available cells.
 func (g *Game) randomMindflyerTeleportTarget(from pos) (pos, bool) {
+	return g.randomDistantFreeCell(from, from, mindflyerTeleportMinDistance)
+}
+
+// randomDistantFreeCell picks a random free walkable cell (other than from)
+// at least minDist Manhattan tiles from center. When no cell is far enough it
+// falls back to the cells farthest from center.
+func (g *Game) randomDistantFreeCell(from, center pos, minDist int) (pos, bool) {
 	if g.rng == nil || g.gameMap == nil {
 		return pos{}, false
 	}
@@ -829,9 +833,9 @@ func (g *Game) randomMindflyerTeleportTarget(from pos) (pos, bool) {
 	var distant, all []pos
 	maxDist := -1
 	g.forEachFreeWalkableCell(from, func(p pos) {
-		dist := abs(p.x-from.x) + abs(p.y-from.y)
+		dist := abs(p.x-center.x) + abs(p.y-center.y)
 		all = append(all, p)
-		if dist >= mindflyerTeleportMinDistance {
+		if dist >= minDist {
 			distant = append(distant, p)
 		}
 		if dist > maxDist {
@@ -848,7 +852,7 @@ func (g *Game) randomMindflyerTeleportTarget(from pos) (pos, bool) {
 
 	var farthest []pos
 	for _, p := range all {
-		if abs(p.x-from.x)+abs(p.y-from.y) == maxDist {
+		if abs(p.x-center.x)+abs(p.y-center.y) == maxDist {
 			farthest = append(farthest, p)
 		}
 	}

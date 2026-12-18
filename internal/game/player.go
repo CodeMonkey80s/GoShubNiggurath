@@ -505,6 +505,10 @@ func (g *Game) consumePlayer() {
 	if g.player.busy() {
 		return
 	}
+	if target, ok := g.forwardExitTarget(); ok {
+		g.beginTravelFade(target)
+		return
+	}
 	at := pos{x: g.player.X, y: g.player.Y}
 	count := g.corpseCount(at.x, at.y)
 	consumed := false

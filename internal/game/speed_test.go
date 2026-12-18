@@ -95,6 +95,14 @@ func TestFloaterDestCenteredAboveTile(t *testing.T) {
 	if got != want {
 		t.Fatalf("floaterDest at end = %+v, want %+v", got, want)
 	}
+
+	// Multi-glyph floaters (such as "-1") widen around the same center.
+	f = &floater{x: 2, y: 3, text: "-1", life: 500}
+	got = g.floaterDest(f, g.display.indicatorFont)
+	want = sdl.Rect{X: 76, Y: 96, W: 48, H: 24}
+	if got != want {
+		t.Fatalf("multi-glyph floaterDest = %+v, want %+v", got, want)
+	}
 }
 
 func TestPlayerActionConsumesAndRestoresEnergy(t *testing.T) {

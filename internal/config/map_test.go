@@ -459,6 +459,24 @@ terminals = [
 	}
 }
 
+func TestLoadMapTriggerMinTurnAboveMaxTurn(t *testing.T) {
+	data := `
+name = "test"
+
+grid = ["###"]
+
+[[pods]]
+monsters = [{ name = "Zombie", weight = 1 }]
+
+[pods.trigger]
+min_turn = 5
+max_turn = 2
+`
+	if _, err := loadMapFile(t, data); err == nil {
+		t.Fatal("LoadMap succeeded with min_turn above max_turn, want error")
+	}
+}
+
 // TestLoadDrownedOfficeMap parses the shipped map to catch TOML regressions
 // (for example, a [trigger] table written as top-level instead of [pods.trigger]).
 func TestLoadDrownedOfficeMap(t *testing.T) {

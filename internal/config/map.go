@@ -274,6 +274,9 @@ func validateTrigger(name string, i int, t *Trigger) error {
 	if t.MaxTurn < 0 {
 		return fmt.Errorf("map %q: pods[%d].trigger.max_turn must not be negative", name, i)
 	}
+	if t.MinTurn > 0 && t.MaxTurn > 0 && t.MinTurn > t.MaxTurn {
+		return fmt.Errorf("map %q: pods[%d].trigger.min_turn %d must not exceed max_turn %d", name, i, t.MinTurn, t.MaxTurn)
+	}
 	if t.MaxAlive < 0 {
 		return fmt.Errorf("map %q: pods[%d].trigger.max_alive must not be negative", name, i)
 	}

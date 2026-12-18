@@ -353,6 +353,12 @@ func validateMap(m *config.Map, tiles *config.TileSet, monsterDefs *config.Monst
 			return fmt.Errorf("invalid map %q: forward exit %q is not reachable from spawn", m.Name, exitGlyph)
 		}
 	}
+	// Validate runtime map definitions too (pod monster references and
+	// terminal tile links) so a broken map fails at startup rather than when
+	// the player tries to travel to it.
+	if _, _, err := newMapRuntime(m, tiles, monsterDefs, rand.New(rand.NewSource(0))); err != nil {
+		return fmt.Errorf("invalid map %q: %w", m.Name, err)
+	}
 	return nil
 }
 
