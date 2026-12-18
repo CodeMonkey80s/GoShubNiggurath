@@ -115,7 +115,7 @@ Current definitions in `world/configs/monsters.toml`:
 | Ivy (Red) | 1 | 100 | Static; same targeting/charge; fires projectile that deals 1 damage to player or first monster |
 | Hound | 1 | 200 | Seeks and eats nearest corpse, flees 10 turns after eating, otherwise hunts and attacks the player |
 | Shoggoth | 6 | 100 | Spawns Sloughs on free adjacent cells up to 7 total, regenerates 1 HP every 2 turns, teleports at least 10 tiles from the player when at <= 2 HP, otherwise retreats |
-| Slough | 2 | 100 | Default chase/wander behavior; recoils away for 2 actions when hit to 1 HP, then re-engages; leaves no corpse when killed |
+| Slough | 2 | 100 | Default chase/wander behavior; recoils away for 12 actions when hit to 1 HP, then re-engages; leaves no corpse when killed |
 
 ### Shared monster events
 

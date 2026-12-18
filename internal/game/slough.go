@@ -7,7 +7,7 @@ const (
 	sloughName = "Slough"
 	// sloughRecoilTurns is how many of its own actions a Slough spends
 	// retreating away from the player after being hit to 1 HP.
-	sloughRecoilTurns = 2
+	sloughRecoilTurns = 12
 )
 
 // actSloughRecoil spends one action stepping a wounded Slough away from the

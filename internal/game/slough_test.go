@@ -24,9 +24,9 @@ func TestSloughRecoilsWhenHitToHalfHealth(t *testing.T) {
 
 func TestSloughRecoilRetreatsThenReengages(t *testing.T) {
 	grid := []string{
-		"#########",
-		"#.......#",
-		"#########",
+		"###################",
+		"#.................#",
+		"###################",
 	}
 	player := &Player{X: 1, Y: 1, HP: 3}
 	g := newAITestGame(t, grid, player)
