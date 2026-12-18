@@ -33,6 +33,11 @@
 - Use monotonic integer versioning, not semantic versioning: v1, v2, v3, ... (strictly incremental, no gaps).
 - Each commit increases the version by one.
 
+## Changelog
+
+- `CHANGELOG.md` is generated from git history; do not edit it by hand. Keep commit subjects imperative and descriptive, since they become the changelog bullets.
+- At the end of adding a feature, commit the change, run `task changelog`, and amend the commit to include the updated `CHANGELOG.md` (`git add CHANGELOG.md && git commit --amend --no-edit`). Alternatively, run `task tag`, which refreshes the changelog for the next version, amends the commit, and tags it.
+
 ## This File
 
 - Do not update this file unless specifically asked to.

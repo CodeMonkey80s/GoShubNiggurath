@@ -16,6 +16,7 @@ tasks:
       - test
       - vuln
       - tidy:check
+      - changelog:check
 
   fix:
     desc: Auto-format and auto-fix issues
@@ -99,6 +100,20 @@ tasks:
       - go install golang.org/x/vuln/cmd/govulncheck@{{.GOVULNCHECK_VERSION}}
       - go install golang.org/x/tools/cmd/goimports@{{.GOIMPORTS_VERSION}}
 
+  changelog:
+    desc: Regenerate CHANGELOG.md from git tags and commits
+    cmds:
+      - sh scripts/changelog.sh > CHANGELOG.md
+
+  changelog:check:
+    desc: Verify CHANGELOG.md matches git history
+    cmds:
+      - |
+        tmp=$(mktemp)
+        trap 'rm -f "$tmp"' EXIT
+        sh scripts/changelog.sh > "$tmp"
+        diff -u CHANGELOG.md "$tmp"
+
   ci:
     desc: Build and run the full validation gate
     cmds:
@@ -106,7 +121,7 @@ tasks:
       - task: validate
 
   tag:
-    desc: Tag HEAD with the next monotonic version (vN+1)
+    desc: Refresh CHANGELOG.md, amend HEAD, and tag the next monotonic version (vN+1)
     cmds:
       - |
         set -e
@@ -114,7 +129,16 @@ tasks:
           echo "working tree not clean; commit changes first" >&2
           exit 1
         fi
-        latest=$(git tag --list 'v[0-9]*' | sed 's/^v//' | sort -n | tail -n1)
+        latest=$(git tag --list 'v*' | sed -n 's/^v\([0-9][0-9]*\)$/\1/p' | sort -n | tail -n1)
+        if [ -n "$latest" ] && [ "$(git rev-parse "v${latest}^{commit}")" = "$(git rev-parse HEAD)" ]; then
+          echo "HEAD is already tagged v${latest}" >&2
+          exit 1
+        fi
         next=$(( ${latest:-0} + 1 ))
+        CHANGELOG_VERSION="v${next}" sh scripts/changelog.sh > CHANGELOG.md
+        git add CHANGELOG.md
+        if ! git diff --cached --quiet; then
+          git commit --amend --no-edit
+        fi
         git tag "v${next}"
         echo "tagged v${next}"
