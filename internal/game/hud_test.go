@@ -31,21 +31,19 @@ func TestAbilityGlyph(t *testing.T) {
 	tests := []struct {
 		name string
 		id   int
-		keys bool
 		want rune
 	}{
-		{name: "number", id: abilityStomp, keys: false, want: '1'},
-		{name: "key", id: abilityStomp, keys: true, want: 's'},
-		{name: "last key", id: abilityRegenerate, keys: true, want: 'r'},
-		{name: "first key", id: abilityMutate, keys: true, want: 'm'},
-		{name: "invalid", id: abilityCount, keys: true, want: '?'},
-		{name: "negative", id: -1, keys: false, want: '?'},
+		{name: "key", id: abilityStomp, want: 's'},
+		{name: "last key", id: abilityRegenerate, want: 'r'},
+		{name: "first key", id: abilityMutate, want: 'm'},
+		{name: "invalid", id: abilityCount, want: '?'},
+		{name: "negative", id: -1, want: '?'},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := abilityGlyph(tt.id, tt.keys); got != tt.want {
-				t.Errorf("abilityGlyph(%d, %v) = %q, want %q", tt.id, tt.keys, got, tt.want)
+			if got := abilityGlyph(tt.id); got != tt.want {
+				t.Errorf("abilityGlyph(%d) = %q, want %q", tt.id, got, tt.want)
 			}
 		})
 	}

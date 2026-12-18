@@ -202,7 +202,6 @@ func logConfig(logger *slog.Logger, cfg *config.Config, settings gameSettings) {
 			"blood_dim", cfg.BloodDim,
 		),
 		slog.Group("options",
-			"hud_ability_keys", cfg.OptionHudAbilityKeys,
 			"indicator_size", cfg.IndicatorSize,
 			"low_health_vignette", cfg.LowHealthVignette,
 			"sounds", cfg.Sounds,

@@ -51,7 +51,7 @@ func allAbilityIDs() []int {
 // drawStartingHUD renders the HUD row for the given player state using the
 // same layout as the in-game bottom HUD, with ability letters always shown.
 func (g *Game) drawStartingHUD(row float64, p *Player) error {
-	return g.drawHUDRow(row, p, allAbilityIDs(), true)
+	return g.drawHUDRow(row, p, allAbilityIDs())
 }
 
 // hudHelpLegendLines returns the colored legend explaining the HUD squares,
@@ -76,7 +76,7 @@ func hudHelpLegendLines(cfg *config.Config) []string {
 			color = themeAbilityShade
 		}
 		lines = append(lines, fmt.Sprintf("{%s}%c{theme_primary}  %s",
-			color, abilityGlyph(id, true), abilityHelpDescriptions[id]))
+			color, abilityGlyph(id), abilityHelpDescriptions[id]))
 	}
 	return lines
 }

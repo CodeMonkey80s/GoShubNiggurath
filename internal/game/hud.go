@@ -74,14 +74,13 @@ func (g *Game) drawBottomHUD() error {
 		return err
 	}
 
-	keys := g.cfg != nil && g.cfg.OptionHudAbilityKeys
-	return g.drawHUDRow(row, g.player, g.enabledAbilities(), keys)
+	return g.drawHUDRow(row, g.player, g.enabledAbilities())
 }
 
-// drawHUDRow renders the health bar, ability glyphs and action-point bar as
-// one centered row for the given player state. Each group is separated by one
+// drawHUDRow renders the health bar, ability keys and action-point bar as one
+// centered row for the given player state. Each group is separated by one
 // empty tile.
-func (g *Game) drawHUDRow(row float64, p *Player, abilities []int, keys bool) error {
+func (g *Game) drawHUDRow(row float64, p *Player, abilities []int) error {
 	hpWidth := p.MaxHP
 	abWidth := len(abilities)
 	apWidth := p.MaxAP
@@ -95,7 +94,7 @@ func (g *Game) drawHUDRow(row float64, p *Player, abilities []int, keys bool) er
 	}
 
 	x += float64(hpWidth + 1)
-	if err := g.drawAbilitiesFor(x, row, abilities, p, keys); err != nil {
+	if err := g.drawAbilitiesFor(x, row, abilities, p); err != nil {
 		return err
 	}
 
@@ -116,15 +115,14 @@ func (g *Game) enabledAbilities() []int {
 	return ids
 }
 
-// drawAbilitiesFor renders ability glyphs for a specific player state, using
-// keys instead of numbers when keys is true.
-func (g *Game) drawAbilitiesFor(x, row float64, abilities []int, p *Player, keys bool) error {
+// drawAbilitiesFor renders ability keys for a specific player state.
+func (g *Game) drawAbilitiesFor(x, row float64, abilities []int, p *Player) error {
 	for i, id := range abilities {
 		color := g.themeColors[themeAbilityShade]
 		if abilityAvailable(id, p) {
 			color = g.themeColors[themeAbility]
 		}
-		if err := g.blitGlyphAt(x+float64(i), row, abilityGlyph(id, keys), color); err != nil {
+		if err := g.blitGlyphAt(x+float64(i), row, abilityGlyph(id), color); err != nil {
 			return err
 		}
 	}
@@ -132,15 +130,9 @@ func (g *Game) drawAbilitiesFor(x, row float64, abilities []int, p *Player, keys
 }
 
 // abilityGlyph returns the glyph shown on the HUD for an ability: its assigned
-// key when keys is true, otherwise its ability number.
-func abilityGlyph(id int, keys bool) rune {
-	if id < 0 || id >= abilityCount {
-		return '?'
-	}
-	if keys {
-		return abilityKey(id)
-	}
-	return '0' + rune(id)
+// key.
+func abilityGlyph(id int) rune {
+	return abilityKey(id)
 }
 
 // abilityAvailable reports whether the player can afford an ability.

@@ -109,7 +109,7 @@ func TestHUDHelpLegendExplainsValuesAndAbilities(t *testing.T) {
 	}
 
 	for id := range abilityCount {
-		key := string(abilityGlyph(id, true))
+		key := string(abilityGlyph(id))
 		desc := abilityHelpDescriptions[id]
 		found := false
 		for _, line := range legend {

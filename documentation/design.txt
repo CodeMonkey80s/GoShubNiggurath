@@ -74,8 +74,8 @@ action points   - how much action points can be spent on abilities
 ■■■ 012345 ■■■
 ■■■ mstbfr ■■■
 
-The HUD shows current/max HP, enabled ability keys (or numbers when option_hud_ability_keys
-is off), and current/max AP. Abilities are bright when affordable and dim otherwise.
+The HUD shows current/max HP, enabled ability keys, and current/max AP. Abilities are
+bright when affordable and dim otherwise.
 
 Key   #   Cost   Ability
 m     0   3*     mutate      - raise max HP or max AP (alternates, max HP first)

@@ -59,8 +59,6 @@ type Config struct {
 	BloodBright  string `toml:"blood_bright"`
 	BloodDim     string `toml:"blood_dim"`
 
-	OptionHudAbilityKeys bool `toml:"option_hud_ability_keys"`
-
 	IndicatorSize float64 `toml:"indicator_size"`
 }
 
